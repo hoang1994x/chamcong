@@ -1,6 +1,7 @@
 import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { HrmIntegrationService } from '../hrm/services/hrm-integration.service';
+import { AttendanceSettingsService } from '../settings/services/attendance-settings.service';
 
 export interface AuthUserProfile {
   employeeCode: string;
@@ -19,6 +20,7 @@ export class AuthService {
   constructor(
     private readonly configService: ConfigService,
     private readonly hrmService: HrmIntegrationService,
+    private readonly settingsService: AttendanceSettingsService,
   ) {}
 
   private getHrmBaseUrl(): string {
@@ -146,13 +148,55 @@ export class AuthService {
       }
     }
 
-    const role = this.mapHrmRole(
+    let role = this.mapHrmRole(
       hrmUserData?.roles ||
         hrmUserData?.role ||
         jwtPayload?.roles ||
         jwtPayload?.role ||
         'employee',
     );
+
+    const resolvedCode = String(matchedEmp?.employeeCode || codeCandidate || usernameOrCode || '').trim();
+    const resolvedUsername = String(
+      hrmUserData?.username || jwtPayload?.username || usernameOrCode || '',
+    ).trim();
+    const candidateKeys = new Set<string>();
+    for (const raw of [resolvedCode, resolvedUsername, codeCandidate, usernameOrCode]) {
+      const lower = String(raw || '').trim().toLowerCase();
+      if (!lower) continue;
+      candidateKeys.add(lower);
+      candidateKeys.add(lower.replace(/^0+/, '') || '0');
+    }
+
+    try {
+      const localAccounts = await this.settingsService.listUserAccounts();
+      const matchedAcc = localAccounts.find((acc) => {
+        if (!acc.active) return false;
+        const u = String(acc.username || '').trim().toLowerCase();
+        const c = String(acc.employeeCode || '').trim().toLowerCase();
+        return (
+          (u && (candidateKeys.has(u) || candidateKeys.has(u.replace(/^0+/, '') || '0'))) ||
+          (c && (candidateKeys.has(c) || candidateKeys.has(c.replace(/^0+/, '') || '0')))
+        );
+      });
+      if (matchedAcc?.role) {
+        role = this.mapHrmRole(matchedAcc.role);
+      }
+    } catch {
+      // Fallback to HRM role when local account table is unavailable
+    }
+
+    const adminOverrides = String(this.configService.get<string>('ADMIN_USERNAMES') || '')
+      .split(',')
+      .map((s) => s.trim().toLowerCase())
+      .filter(Boolean);
+    if (
+      adminOverrides.some(
+        (entry) => candidateKeys.has(entry) || candidateKeys.has(entry.replace(/^0+/, '') || '0'),
+      )
+    ) {
+      role = 'admin';
+    }
 
     const primaryBase = this.getHrmBaseUrl();
     const rawAvatar =
