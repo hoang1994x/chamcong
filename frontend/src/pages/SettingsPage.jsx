@@ -92,6 +92,7 @@ export default function SettingsPage({ embeddedTab }) {
     lateGraceMinutes: 5,
     earlyLeaveGraceMinutes: 5,
     standardHoursPerDay: 8,
+    requireGpsVerification: true,
   });
 
   // Shifts state
@@ -1432,6 +1433,79 @@ export default function SettingsPage({ embeddedTab }) {
 
       {activeTab === 'locations' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
+          {/* Cài đặt xác minh GPS toàn hệ thống */}
+          <div
+            className="panel"
+            style={{
+              background: general.requireGpsVerification !== false ? '#f0fdf4' : '#fffbeb',
+              borderColor: general.requireGpsVerification !== false ? '#86efac' : '#fde68a',
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              flexWrap: 'wrap',
+              gap: '12px',
+              padding: '16px 20px',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'flex-start', gap: '10px', maxWidth: '640px' }}>
+              <MapPin
+                size={20}
+                style={{
+                  color: general.requireGpsVerification !== false ? '#16a34a' : '#d97706',
+                  marginTop: '2px',
+                  flexShrink: 0,
+                }}
+              />
+              <div>
+                <div style={{ fontSize: '0.95rem', fontWeight: 700 }}>
+                  Xác minh vị trí GPS khi chấm công di động
+                </div>
+                <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)', marginTop: '2px' }}>
+                  {general.requireGpsVerification !== false
+                    ? 'Đang BẬT: Nhân viên bắt buộc phải bật định vị và đứng trong bán kính cho phép của địa điểm công ty mới chấm công được.'
+                    : 'Đang TẮT: Bỏ qua kiểm tra khoảng cách GPS (cho phép chấm công từ xa hoặc khi thiết bị không bắt được GPS).'}
+                </div>
+              </div>
+            </div>
+            <label
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '8px',
+                cursor: readOnly ? 'not-allowed' : 'pointer',
+                fontSize: '0.88rem',
+                fontWeight: 600,
+              }}
+            >
+              <input
+                type="checkbox"
+                disabled={readOnly || loading}
+                checked={general.requireGpsVerification !== false}
+                onChange={async (e) => {
+                  if (readOnly) return;
+                  const nextValue = e.target.checked;
+                  const nextGeneral = { ...general, requireGpsVerification: nextValue };
+                  setGeneral(nextGeneral);
+                  try {
+                    await apiPut('/api/v1/settings/general', nextGeneral);
+                    showToast(
+                      nextValue
+                        ? 'Đã BẬT bắt buộc xác minh vị trí GPS khi chấm công!'
+                        : 'Đã TẮT bắt buộc xác minh vị trí GPS khi chấm công!',
+                      'success',
+                    );
+                  } catch (err) {
+                    setGeneral(general);
+                    showToast(`Lỗi lưu cài đặt GPS: ${err.message}`, 'error');
+                  }
+                }}
+              />
+              <span style={{ color: general.requireGpsVerification !== false ? '#15803d' : '#b45309' }}>
+                {general.requireGpsVerification !== false ? 'Bắt buộc GPS' : 'Không bắt buộc GPS'}
+              </span>
+            </label>
+          </div>
+
           {/* Danh sách địa điểm hiện có */}
           <div className="panel">
             <div className="panel-title" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>

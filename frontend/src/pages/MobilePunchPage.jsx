@@ -11,7 +11,6 @@ import {
   CheckCircle2,
   AlertTriangle,
   RefreshCw,
-  Sparkles,
   ShieldCheck,
   Eye,
   X,
@@ -60,8 +59,8 @@ export default function MobilePunchPage() {
   const [distance, setDistance] = useState(null);
   const [isInsideGeofence, setIsInsideGeofence] = useState(false);
 
-  // Chế độ thử nghiệm: Bỏ qua kiểm tra bán kính GPS để test mọi lúc
-  const [testModeBypassGps, setTestModeBypassGps] = useState(true);
+  // Cấu hình xác minh GPS từ Cài đặt hệ thống
+  const [requireGpsVerification, setRequireGpsVerification] = useState(true);
 
   // Punching state
   const [isPunching, setIsPunching] = useState(false);
@@ -77,11 +76,17 @@ export default function MobilePunchPage() {
     return () => clearInterval(timer);
   }, []);
 
-  // 2. Fetch locations & Today punches
+  // 2. Fetch locations, GPS verification setting & Today punches
   const loadLocations = useCallback(async () => {
     try {
-      const res = await apiGet('/api/v1/locations');
-      setLocations(res || []);
+      const [locRes, genRes] = await Promise.all([
+        apiGet('/api/v1/locations'),
+        apiGet('/api/v1/settings/general').catch(() => null),
+      ]);
+      setLocations(locRes || []);
+      if (genRes && typeof genRes.requireGpsVerification === 'boolean') {
+        setRequireGpsVerification(genRes.requireGpsVerification);
+      }
     } catch (err) {
       console.warn('Lỗi tải danh sách địa điểm:', err);
     }
@@ -228,13 +233,13 @@ export default function MobilePunchPage() {
       return;
     }
 
-    if (!coords && !testModeBypassGps) {
+    if (requireGpsVerification && !coords) {
       showToast('Đang chờ lấy vị trí GPS, vui lòng thử lại sau vài giây!', 'error');
       requestLocation();
       return;
     }
 
-    if (!testModeBypassGps && !isInsideGeofence) {
+    if (requireGpsVerification && !isInsideGeofence) {
       showToast(
         `Vị trí không hợp lệ! Bạn đang cách ${nearestLocation?.name || 'công ty'} ${distance}m (bán kính cho phép: ${nearestLocation?.radiusMeters}m).`,
         'error',
@@ -291,7 +296,7 @@ export default function MobilePunchPage() {
       ctx.fillStyle = '#10b981';
       ctx.font = 'bold 15px Inter, sans-serif';
       ctx.textAlign = 'left';
-      const watermarkText = `[${punchType === 'in' ? 'CHECK-IN' : 'CHECK-OUT'}] ${user.employeeName} (${user.employeeCode}) • ${currentTime.toLocaleString('vi-VN')} • GPS: ${coords ? `${coords.lat.toFixed(5)}, ${coords.lng.toFixed(5)}` : 'Test Mode'}`;
+      const watermarkText = `[${punchType === 'in' ? 'CHECK-IN' : 'CHECK-OUT'}] ${user.employeeName} (${user.employeeCode}) • ${currentTime.toLocaleString('vi-VN')} • GPS: ${coords ? `${coords.lat.toFixed(5)}, ${coords.lng.toFixed(5)}` : 'Không bắt buộc GPS'}`;
       ctx.fillText(watermarkText, 14, canvas.height - 20);
 
       const photoBase64 = canvas.toDataURL('image/jpeg', 0.85);
@@ -348,39 +353,6 @@ export default function MobilePunchPage() {
         </div>
       )}
 
-      {/* Thanh cấu hình chế độ thử nghiệm */}
-      <div
-        className="panel"
-        style={{
-          marginBottom: '16px',
-          background: testModeBypassGps ? '#eff6ff' : '#f8fafc',
-          borderColor: testModeBypassGps ? '#93c5fd' : 'var(--border-color)',
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          flexWrap: 'wrap',
-          gap: '12px',
-          padding: '12px 18px',
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <Sparkles size={18} style={{ color: '#2563eb' }} />
-          <span style={{ fontSize: '0.88rem', fontWeight: 600 }}>
-            Chế độ thử nghiệm (Bỏ qua kiểm tra khoảng cách GPS):
-          </span>
-        </div>
-        <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', fontSize: '0.85rem' }}>
-          <input
-            type="checkbox"
-            checked={testModeBypassGps}
-            onChange={(e) => setTestModeBypassGps(e.target.checked)}
-          />
-          <strong style={{ color: testModeBypassGps ? '#1d4ed8' : 'var(--text-muted)' }}>
-            {testModeBypassGps ? 'Đang BẬT (Cho phép chấm thử ở bất kỳ đâu)' : 'TẮT (Bắt buộc trong bán kính GPS)'}
-          </strong>
-        </label>
-      </div>
-
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '20px' }}>
         {/* Khung Camera & Thao tác bấm công */}
         <div className="panel" style={{ textAlign: 'center' }}>
@@ -407,7 +379,7 @@ export default function MobilePunchPage() {
               background: '#0f172a',
               boxShadow: '0 8px 24px rgba(0,0,0,0.12)',
               border: '3px solid',
-              borderColor: isInsideGeofence || testModeBypassGps ? '#10b981' : '#f59e0b',
+              borderColor: !requireGpsVerification || isInsideGeofence ? '#10b981' : '#f59e0b',
             }}
           >
             {/* Luôn giữ thẻ video trong DOM để không bị mất ref */}
@@ -576,13 +548,13 @@ export default function MobilePunchPage() {
                 <div>
                   <span>Trạng thái kiểm tra</span>
                   <span
-                    className={`badge-status ${isInsideGeofence || testModeBypassGps ? 'status-present' : 'status-absent'}`}
+                    className={`badge-status ${!requireGpsVerification || isInsideGeofence ? 'status-present' : 'status-absent'}`}
                     style={{ fontWeight: 700 }}
                   >
                     {isInsideGeofence
                       ? '✅ ĐÃ Ở TRONG VÙNG HỢP LỆ'
-                      : testModeBypassGps
-                      ? '⚡ ĐANG THỬ NGHIỆM (HỢP LỆ)'
+                      : !requireGpsVerification
+                      ? '🔓 KHÔNG BẮT BUỘC GPS (THEO CÀI ĐẶT)'
                       : '❌ NGOÀI BÁN KÍNH CHO PHÉP'}
                   </span>
                 </div>
@@ -603,7 +575,7 @@ export default function MobilePunchPage() {
 
             {todayPunches.length === 0 ? (
               <div className="panel-empty" style={{ padding: '24px 16px' }}>
-                Hôm nay bạn chưa thực hiện lần chấm công di động nào. Nhấn nút <strong>"Chấm CÔNG VÀO"</strong> ở khung bên trái để thử nghiệm!
+                Hôm nay bạn chưa thực hiện lần chấm công di động nào. Nhấn nút <strong>"Chấm CÔNG VÀO"</strong> ở khung bên trái để chấm công!
               </div>
             ) : (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>

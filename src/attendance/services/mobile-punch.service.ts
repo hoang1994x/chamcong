@@ -10,6 +10,7 @@ import { join } from 'node:path';
 import { createPool, Pool, PoolOptions, ResultSetHeader, RowDataPacket } from 'mysql2/promise';
 import { MobilePunchDto } from '../dto/mobile-punch.dto';
 import { LocationService } from './location.service';
+import { AttendanceSettingsService } from '../../settings/services/attendance-settings.service';
 
 export type MobilePunchRecord = {
   id: number;
@@ -59,6 +60,7 @@ export class MobilePunchService {
   constructor(
     configService: ConfigService,
     private readonly locationService: LocationService,
+    private readonly settingsService: AttendanceSettingsService,
   ) {
     const mysqlPort = Number.parseInt(
       configService.get<string>('MYSQL_PORT', '3306'),
@@ -119,19 +121,29 @@ export class MobilePunchService {
   ) {
     await this.ensureInitialized();
 
+    const generalSettings = await this.settingsService.getGeneralSettings();
+    const skipGeofence =
+      options?.skipGeofence ?? generalSettings.requireGpsVerification === false;
+
     // 1. Kiểm tra vị trí địa lý (Geofencing)
     const nearest = await this.locationService.findNearestLocation(
       dto.latitude,
       dto.longitude,
     );
 
-    if (!nearest) {
+    if (!nearest && !skipGeofence) {
       throw new BadRequestException('Hệ thống chưa thiết lập địa điểm công ty cho phép chấm công.');
     }
 
-    const { location, distanceMeters } = nearest;
+    const location = nearest?.location ?? {
+      code: null,
+      name: 'Chấm công từ xa (Tắt xác minh GPS)',
+      radiusMeters: 0,
+      allowedIps: null,
+    };
+    const distanceMeters = nearest?.distanceMeters ?? 0;
 
-    if (!options?.skipGeofence && distanceMeters > location.radiusMeters) {
+    if (!skipGeofence && distanceMeters > location.radiusMeters) {
       throw new BadRequestException(
         `Vị trí không hợp lệ! Bạn đang cách "${location.name}" ${distanceMeters}m (Bán kính cho phép: ${location.radiusMeters}m). Vui lòng đến đúng địa điểm công ty để chấm công!`,
       );

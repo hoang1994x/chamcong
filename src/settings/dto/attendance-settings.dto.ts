@@ -47,6 +47,10 @@ export class GeneralSettingsDto {
   @Min(1)
   @Max(24)
   standardHoursPerDay?: number;
+
+  @IsOptional()
+  @IsBoolean()
+  requireGpsVerification?: boolean;
 }
 
 export class WorkShiftDto {
