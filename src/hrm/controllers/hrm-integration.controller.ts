@@ -86,6 +86,15 @@ export class HrmIntegrationController {
     return this.hrmService.listEmployees({ search, department });
   }
 
+  @Get('departments')
+  @ApiOperation({
+    summary: 'Danh sách phòng ban đã đồng bộ từ HRM',
+    description: 'Trả về danh sách phòng ban hiện có trong bảng PHONGBAN sau khi đồng bộ từ HRM',
+  })
+  async listDepartments() {
+    return this.hrmService.listDepartments();
+  }
+
   @Get('config')
   @ApiOperation({
     summary: 'Cấu hình kết nối HRM',

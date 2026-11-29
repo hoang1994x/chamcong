@@ -5,7 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { createPool, Pool, PoolOptions, RowDataPacket } from 'mysql2/promise';
+import { createPool, Pool, PoolOptions, ResultSetHeader, RowDataPacket } from 'mysql2/promise';
 import { SyncHrmEmployeeDto } from '../dto/sync-hrm-employee.dto';
 
 type DepartmentRow = RowDataPacket & {
@@ -91,7 +91,7 @@ export class HrmIntegrationService {
     }
 
     // Resolve or auto-create department
-    let departmentCode = 'PB00001';
+    let departmentCode: string | null = null;
     if (dto.departmentCode || dto.departmentName) {
       departmentCode = await this.resolveDepartment(
         dto.departmentCode,
@@ -419,7 +419,7 @@ export class HrmIntegrationService {
       throw new NotFoundException(`Không tìm thấy nhân viên có mã ${employeeCode}`);
     }
 
-    let departmentCode: string | undefined;
+    let departmentCode: string | null = null;
     if (dto.departmentName) {
       departmentCode = await this.resolveDepartment(undefined, dto.departmentName);
     }
@@ -594,23 +594,24 @@ export class HrmIntegrationService {
   private async resolveDepartment(
     deptCode?: string,
     deptName?: string,
-  ): Promise<string> {
+  ): Promise<string | null> {
     const code = (deptCode || '').trim();
     const name = (deptName || deptCode || '').trim();
 
     if (!code && !name) {
-      return 'PB00001';
+      return null;
     }
 
-    // Check if department exists by code or name
+    // Check if department exists by code or case-insensitive trimmed name
     const [existing] = await this.pool.execute<DepartmentRow[]>(
       `
         SELECT MaPhongBan, TenPhongBan
         FROM PHONGBAN
-        WHERE MaPhongBan = ? OR TenPhongBan = ?
+        WHERE (? != '' AND MaPhongBan = ?)
+           OR LOWER(TRIM(TenPhongBan)) = LOWER(TRIM(?))
         LIMIT 1
       `,
-      [code, name],
+      [code, code, name],
     );
 
     if (existing.length > 0) {
@@ -630,6 +631,15 @@ export class HrmIntegrationService {
 
     this.logger.log(`Created new department: ${newCode} - ${name}`);
     return newCode;
+  }
+
+  async listDepartments() {
+    const [rows] = await this.pool.execute<RowDataPacket[]>(
+      `SELECT MaPhongBan AS departmentCode, TenPhongBan AS departmentName
+       FROM PHONGBAN
+       ORDER BY TenPhongBan ASC`,
+    );
+    return rows;
   }
 
   getHrmConfig() {
@@ -1113,20 +1123,12 @@ export class HrmIntegrationService {
     let updatedCount = 0;
     let insertedCount = 0;
     let deactivatedCount = 0;
+    const hrmDepartmentCodes = new Set<string>();
 
     for (const item of items) {
       const code = String(item.employeeCode || '').trim();
       const lookupCode = String(item.existingEmployeeCode || code).trim();
-      if (!code || item.action === 'SKIP') continue;
-
-      if (item.action === 'DEACTIVATE') {
-        await this.pool.execute(
-          `UPDATE NHANVIEN SET NghiViecTamThoi = 1, UserEnable = 'False' WHERE MaNhanVien = ?`,
-          [lookupCode],
-        );
-        deactivatedCount++;
-        continue;
-      }
+      if (!code) continue;
 
       let departmentCode: string | null = null;
       if (item.departmentCode?.trim() || item.departmentName?.trim()) {
@@ -1134,7 +1136,26 @@ export class HrmIntegrationService {
           item.departmentCode?.trim() || undefined,
           item.departmentName?.trim() || undefined,
         );
+        if (departmentCode) {
+          hrmDepartmentCodes.add(departmentCode);
+        }
       }
+
+      if (item.action === 'SKIP') continue;
+
+      if (item.action === 'DEACTIVATE') {
+        await this.pool.execute(
+          `UPDATE NHANVIEN
+           SET NghiViecTamThoi = 1,
+               UserEnable = 'False',
+               MaPhongBan = COALESCE(?, MaPhongBan)
+           WHERE MaNhanVien = ?`,
+          [departmentCode, lookupCode],
+        );
+        deactivatedCount++;
+        continue;
+      }
+
       const machineName = removeVietnameseTones(item.employeeName || code);
       const genderNum =
         item.gender === 'Nữ' ? 0 : item.gender === 'Nam' ? 1 : null;
@@ -1213,7 +1234,7 @@ export class HrmIntegrationService {
             item.email || null,
             item.phone || null,
             item.title || null,
-            departmentCode || 'PB00001',
+            departmentCode,
             genderNum,
             item.birthDate || null,
             item.idCard || null,
@@ -1225,12 +1246,37 @@ export class HrmIntegrationService {
       }
     }
 
+    let prunedDepartmentsCount = 0;
+    if (hrmDepartmentCodes.size > 0) {
+      const keptCodes = Array.from(hrmDepartmentCodes);
+      const placeholders = keptCodes.map(() => '?').join(', ');
+
+      // Gỡ tham chiếu phòng ban cũ (máy chấm công) khỏi nhân viên không thuộc HRM
+      await this.pool.execute(
+        `UPDATE NHANVIEN
+         SET MaPhongBan = NULL
+         WHERE MaPhongBan IS NOT NULL AND MaPhongBan NOT IN (${placeholders})`,
+        keptCodes,
+      );
+
+      // Xóa các phòng ban cũ không có trong danh sách trả về từ HRM
+      const [delResult] = await this.pool.execute<ResultSetHeader>(
+        `DELETE FROM PHONGBAN WHERE MaPhongBan NOT IN (${placeholders})`,
+        keptCodes,
+      );
+      prunedDepartmentsCount = delResult.affectedRows || 0;
+      if (prunedDepartmentsCount > 0) {
+        this.logger.log(`Pruned ${prunedDepartmentsCount} non-HRM departments from PHONGBAN.`);
+      }
+    }
+
     return {
       success: true,
       updatedCount,
       insertedCount,
       deactivatedCount,
-      message: `Đồng bộ DKPharma hoàn tất: Cập nhật ${updatedCount}, Thêm mới ${insertedCount}, Nghỉ việc ${deactivatedCount}.`,
+      prunedDepartmentsCount,
+      message: `Đồng bộ DKPharma hoàn tất: Cập nhật ${updatedCount}, Thêm mới ${insertedCount}, Nghỉ việc ${deactivatedCount}${prunedDepartmentsCount > 0 ? `, Đã dọn ${prunedDepartmentsCount} phòng ban cũ` : ''}.`,
     };
   }
 
@@ -1316,7 +1362,7 @@ export class HrmIntegrationService {
       await this.pool.execute(
         `INSERT INTO NHANVIEN
            (MaNhanVien, MaChamCong, TenNhanVien, TenChamCong, MaPhongBan, NghiViecTamThoi, UserEnable, MaCongTy)
-         VALUES (?, ?, ?, ?, 'PB00001', 0, 'True', 'CT00001')`,
+         VALUES (?, ?, ?, ?, NULL, 0, 'True', 'CT00001')`,
         [empCode, machineUserId, name, name],
       );
       insertedCount++;
