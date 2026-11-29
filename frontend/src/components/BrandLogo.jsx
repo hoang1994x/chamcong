@@ -1,15 +1,28 @@
-import React from 'react';
+import React, { useState } from 'react';
 
-/**
- * Logo DKPharma.
- * TODO: thay bằng file logo chính thức (đặt vào frontend/public/logo-dkpharma.svg rồi dùng <img>).
- */
 export default function BrandLogo({ compact = false }) {
+  const [imgError, setImgError] = useState(false);
+
+  if (imgError) {
+    return (
+      <div className="brand-mark" aria-label="DK Pharma">
+        <span className="brand-mark-dk">DK</span>
+        {!compact && <span className="brand-mark-pharma">Pharma</span>}
+      </div>
+    );
+  }
+
   return (
-    <div className="brand-mark" aria-label="DK Pharma">
-      <span className="brand-mark-dk">DK</span>
-      {!compact && <span className="brand-mark-pharma">Pharma</span>}
-    </div>
+    <img
+      src="/dkpharmalogo.png"
+      alt="DKPharma"
+      onError={() => setImgError(true)}
+      style={{
+        height: compact ? 28 : 34,
+        width: 'auto',
+        objectFit: 'contain',
+        display: 'block',
+      }}
+    />
   );
 }
-
