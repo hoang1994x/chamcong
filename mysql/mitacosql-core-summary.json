@@ -1,0 +1,19 @@
+{
+  "sourceDatabase": "MITACOSQL",
+  "sourceDialect": "sqlserver",
+  "targetDialect": "mysql",
+  "generatedAt": "2026-07-24T05:14:19.979Z",
+  "tables": {
+    "CONGTY": 1,
+    "KHUVUC": 1,
+    "PHONGBAN": 11,
+    "CHUCVU": 0,
+    "MAYCHAMCONG": 1,
+    "NHANVIEN": 144,
+    "CheckInOutTemp": 4,
+    "CheckInOut": 73556
+  },
+  "sourcePath": "C:\\Users\\Admin\\Desktop\\Cuong\\chamcong\\script.sql",
+  "sourceEncoding": "utf16le",
+  "outputPath": "C:\\Users\\Admin\\Desktop\\cham cong\\mysql\\mitacosql-core-data.sql"
+}

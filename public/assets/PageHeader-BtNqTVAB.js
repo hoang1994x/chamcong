@@ -1,0 +1,1 @@
+import{n as e,t}from"./jsx-runtime-DyZJNswf.js";e();var n=t();function r({title:e,subtitle:t,actions:r}){return(0,n.jsxs)(`div`,{className:`page-header`,children:[(0,n.jsxs)(`div`,{children:[(0,n.jsx)(`h1`,{className:`page-title`,children:e}),t&&(0,n.jsx)(`p`,{className:`page-subtitle`,children:t})]}),r&&(0,n.jsx)(`div`,{className:`page-actions`,children:r})]})}export{r as t};

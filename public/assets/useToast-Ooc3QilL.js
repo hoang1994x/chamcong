@@ -1,0 +1,1 @@
+import{i as e,n as t}from"./jsx-runtime-DyZJNswf.js";var n=e(t(),1);function r(){let[e,t]=(0,n.useState)([]);return{toasts:e,showToast:(0,n.useCallback)((e,n=`info`)=>{let r=Date.now()+Math.random();t(t=>[...t,{id:r,message:e,type:n}]),setTimeout(()=>t(e=>e.filter(e=>e.id!==r)),4e3)},[])}}export{r as t};

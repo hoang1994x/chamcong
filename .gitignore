@@ -1,0 +1,11 @@
+node_modules
+frontend/node_modules
+frontend/.vite
+dist
+.env
+data
+coverage
+.history
+public/uploads
+*.log
+*.xlsx

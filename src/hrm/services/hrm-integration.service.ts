@@ -1,0 +1,1339 @@
+import {
+  ConflictException,
+  Injectable,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { createPool, Pool, PoolOptions, RowDataPacket } from 'mysql2/promise';
+import { SyncHrmEmployeeDto } from '../dto/sync-hrm-employee.dto';
+
+type DepartmentRow = RowDataPacket & {
+  MaPhongBan: string;
+  TenPhongBan: string;
+};
+
+type EmployeeRow = RowDataPacket & {
+  MaNhanVien: string;
+  MaChamCong: number;
+  TenNhanVien: string;
+};
+
+function removeVietnameseTones(str: string): string {
+  let res = str;
+  res = res.replace(/à|á|ạ|ả|ã|â|ầ|ấ|ậ|ẩ|ẫ|ă|ằ|ắ|ặ|ẳ|ẵ/g, 'a');
+  res = res.replace(/è|é|ẹ|ẻ|ẽ|ê|ề|ế|ệ|ể|ễ/g, 'e');
+  res = res.replace(/ì|í|ị|ỉ|ĩ/g, 'i');
+  res = res.replace(/ò|ó|ọ|ỏ|õ|ô|ồ|ố|ộ|ổ|ỗ|ơ|ờ|ớ|ợ|ở|ỡ/g, 'o');
+  res = res.replace(/ù|ú|ụ|ủ|ũ|ư|ừ|ứ|ự|ử|ữ/g, 'u');
+  res = res.replace(/ỳ|ý|ỵ|ỷ|ỹ/g, 'y');
+  res = res.replace(/đ/g, 'd');
+  res = res.replace(/À|Á|Ạ|Ả|Ã|Â|Ầ|Ấ|Ậ|Ẩ|Ẫ|Ă|Ằ|Ắ|Ặ|Ẳ|Ẵ/g, 'A');
+  res = res.replace(/È|É|Ẹ|Ẻ|Ẽ|Ê|Ề|Ế|Ệ|Ể|Ễ/g, 'E');
+  res = res.replace(/Ì|Í|Ị|Ỉ|Ĩ/g, 'I');
+  res = res.replace(/Ò|Ó|Ọ|Ỏ|Õ|Ô|Ồ|Ố|Ộ|Ổ|Ỗ|Ơ|Ờ|Ớ|Ợ|Ở|Ỡ/g, 'O');
+  res = res.replace(/Ù|Ú|Ụ|Ủ|Ũ|Ư|Ừ|Ứ|Ự|Ử|Ữ/g, 'U');
+  res = res.replace(/Ỳ|Ý|Ỵ|Ỷ|Ỹ/g, 'Y');
+  res = res.replace(/Đ/g, 'D');
+  return res.trim();
+}
+
+@Injectable()
+export class HrmIntegrationService {
+  private readonly logger = new Logger(HrmIntegrationService.name);
+  private readonly pool: Pool;
+  private readonly configService: ConfigService;
+
+  constructor(configService: ConfigService) {
+    this.configService = configService;
+    const mysqlPort = Number.parseInt(
+      configService.get<string>('MYSQL_PORT', '3306'),
+      10,
+    );
+    const options: PoolOptions = {
+      host: configService.get<string>('MYSQL_HOST', '127.0.0.1'),
+      port: Number.isNaN(mysqlPort) ? 3306 : mysqlPort,
+      user: configService.get<string>('MYSQL_USER', 'root'),
+      password: configService.get<string>('MYSQL_PASSWORD', ''),
+      database: configService.get<string>('MYSQL_DATABASE', 'mitacosql'),
+      charset: 'utf8mb4',
+      connectionLimit: 10,
+      dateStrings: true,
+      waitForConnections: true,
+    };
+
+    this.pool = createPool(options);
+  }
+
+  async syncEmployee(dto: SyncHrmEmployeeDto) {
+    const action = dto.action || 'upsert';
+
+    if (action === 'delete' || dto.status === 'inactive') {
+      await this.pool.execute(
+        `
+          UPDATE NHANVIEN 
+          SET NghiViecTamThoi = 1, UserEnable = 'False'
+          WHERE MaChamCong = ? OR MaNhanVien = ?
+        `,
+        [dto.machineUserId, dto.employeeCode],
+      );
+
+      this.logger.log(
+        `HRM Deactivated Employee: ${dto.employeeCode} (MCC: ${dto.machineUserId})`,
+      );
+
+      return {
+        success: true,
+        action: 'deactivated',
+        employeeCode: dto.employeeCode,
+        machineUserId: dto.machineUserId,
+      };
+    }
+
+    // Resolve or auto-create department
+    let departmentCode = 'PB00001';
+    if (dto.departmentCode || dto.departmentName) {
+      departmentCode = await this.resolveDepartment(
+        dto.departmentCode,
+        dto.departmentName,
+      );
+    }
+
+    const machineName =
+      dto.machineName?.trim() || removeVietnameseTones(dto.employeeName);
+
+    // Check if employee exists by MaChamCong or MaNhanVien
+    const [existing] = await this.pool.execute<EmployeeRow[]>(
+      `
+        SELECT MaNhanVien, MaChamCong, TenNhanVien
+        FROM NHANVIEN
+        WHERE MaChamCong = ? OR MaNhanVien = ?
+        LIMIT 1
+      `,
+      [dto.machineUserId, dto.employeeCode],
+    );
+
+    const genderNum =
+      dto.gender === 'Nữ' ? 0 : dto.gender === 'Nam' ? 1 : null;
+
+    if (existing.length > 0) {
+      await this.pool.execute(
+        `
+          UPDATE NHANVIEN
+          SET 
+            MaNhanVien = ?,
+            TenNhanVien = ?,
+            TenChamCong = ?,
+            MaPhongBan = COALESCE(?, MaPhongBan),
+            UserEnable = 'True',
+            NghiViecTamThoi = 0,
+            Email = COALESCE(?, Email),
+            DienThoaiLienHe = COALESCE(?, DienThoaiLienHe),
+            ChucVu = COALESCE(?, ChucVu),
+            GioiTinh = COALESCE(?, GioiTinh),
+            NgaySinh = COALESCE(?, NgaySinh),
+            CMND = COALESCE(?, CMND),
+            NgayVaoLamViec = COALESCE(?, NgayVaoLamViec)
+          WHERE MaChamCong = ? OR MaNhanVien = ?
+        `,
+        [
+          dto.employeeCode,
+          dto.employeeName,
+          machineName,
+          departmentCode || null,
+          dto.email || null,
+          dto.phone || null,
+          dto.title || null,
+          genderNum,
+          dto.birthDate || null,
+          dto.idCard || null,
+          dto.hireDate || null,
+          dto.machineUserId,
+          dto.employeeCode,
+        ],
+      );
+
+      await this.upsertSalaryMetaFromSync(dto.employeeCode, dto);
+
+      this.logger.log(
+        `HRM Updated Employee: ${dto.employeeCode} - ${dto.employeeName} (MCC: ${dto.machineUserId})`,
+      );
+
+      return {
+        success: true,
+        action: 'updated',
+        employee: {
+          employeeCode: dto.employeeCode,
+          machineUserId: dto.machineUserId,
+          employeeName: dto.employeeName,
+          machineName,
+          departmentCode,
+        },
+      };
+    }
+
+    // Insert new employee
+    await this.pool.execute(
+      `
+        INSERT INTO NHANVIEN (
+          MaNhanVien,
+          TenNhanVien,
+          MaChamCong,
+          TenChamCong,
+          MaCongTy,
+          MaKhuVuc,
+          MaPhongBan,
+          UserEnable,
+          NghiViecTamThoi,
+          Email,
+          DienThoaiLienHe,
+          ChucVu,
+          GioiTinh,
+          NgaySinh,
+          CMND,
+          NgayVaoLamViec
+        ) VALUES (
+          ?, ?, ?, ?, 'CT00001', 'KV00001', ?, 'True', 0, ?, ?, ?, ?, ?, ?, ?
+        )
+      `,
+      [
+        dto.employeeCode,
+        dto.employeeName,
+        dto.machineUserId,
+        machineName,
+        departmentCode,
+        dto.email || null,
+        dto.phone || null,
+        dto.title || null,
+        genderNum,
+        dto.birthDate || null,
+        dto.idCard || null,
+        dto.hireDate || null,
+      ],
+    );
+
+    await this.upsertSalaryMetaFromSync(dto.employeeCode, dto);
+
+    this.logger.log(
+      `HRM Inserted New Employee: ${dto.employeeCode} - ${dto.employeeName} (MCC: ${dto.machineUserId})`,
+    );
+
+    return {
+      success: true,
+      action: 'inserted',
+      employee: {
+        employeeCode: dto.employeeCode,
+        machineUserId: dto.machineUserId,
+        employeeName: dto.employeeName,
+        machineName,
+        departmentCode,
+      },
+    };
+  }
+
+  async syncBatch(employees: SyncHrmEmployeeDto[]) {
+    const results = [];
+    for (const emp of employees) {
+      try {
+        const res = await this.syncEmployee(emp);
+        results.push(res);
+      } catch (err) {
+        results.push({
+          success: false,
+          employeeCode: emp.employeeCode,
+          machineUserId: emp.machineUserId,
+          error: err instanceof Error ? err.message : String(err),
+        });
+      }
+    }
+
+    return {
+      total: employees.length,
+      successCount: results.filter((r) => r.success).length,
+      failCount: results.filter((r) => !r.success).length,
+      results,
+    };
+  }
+
+  async listEmployees(query?: { search?: string; department?: string; status?: string }) {
+    let sql = `
+      SELECT
+        nv.MaNhanVien AS employeeCode,
+        nv.MaChamCong AS machineUserId,
+        nv.TenNhanVien AS employeeName,
+        nv.TenChamCong AS machineName,
+        CASE WHEN nv.GioiTinh = 0 THEN 'Nữ' ELSE 'Nam' END AS gender,
+        nv.ChucVu AS title,
+        nv.Email AS email,
+        nv.DienThoaiLienHe AS phone,
+        COALESCE(NULLIF(s.cccd, ''), nv.CMND) AS idCard,
+        DATE_FORMAT(nv.NgayVaoLamViec, '%Y-%m-%d') AS hireDate,
+        DATE_FORMAT(nv.NgaySinh, '%Y-%m-%d') AS birthDate,
+        nv.GhiChu AS note,
+        nv.MaPhongBan AS departmentCode,
+        pb.TenPhongBan AS departmentName,
+        COALESCE(s.luongCB, nv.LuongHopDong, nv.TienLuong, 0) AS luongCB,
+        COALESCE(s.luongBH, s.luongP2, s.luongCB, 0) AS luongBH,
+        COALESCE(s.pcChiuThue, 0) AS pcChiuThue,
+        COALESCE(s.pcKhongThue, 0) AS pcKhongThue,
+        COALESCE(s.soNPT, 0) AS soNPT,
+        s.mst AS mst,
+        s.nganHang AS nganHang,
+        s.stk AS stk,
+        CASE
+          WHEN nv.NghiViecTamThoi = 1 OR nv.UserEnable = 'False' THEN 'Nghỉ việc'
+          WHEN COALESCE(nv.NhanVienMoi, 0) = 1 THEN 'Thử việc'
+          ELSE 'Đang làm'
+        END AS workState,
+        CASE WHEN nv.NghiViecTamThoi = 1 OR nv.UserEnable = 'False' THEN 'inactive' ELSE 'active' END AS status
+      FROM NHANVIEN nv
+      LEFT JOIN PHONGBAN pb ON pb.MaPhongBan = nv.MaPhongBan
+      LEFT JOIN att_payroll_salaries s ON nv.MaNhanVien = s.employeeCode
+      WHERE 1=1
+    `;
+    const params: Array<string | number> = [];
+
+    if (query?.status === 'active') {
+      sql += ` AND COALESCE(nv.NghiViecTamThoi, 0) = 0 AND COALESCE(nv.UserEnable, 'True') <> 'False'`;
+    } else if (query?.status === 'inactive') {
+      sql += ` AND (nv.NghiViecTamThoi = 1 OR nv.UserEnable = 'False')`;
+    }
+
+    if (query?.department) {
+      sql += ` AND (pb.TenPhongBan = ? OR nv.MaPhongBan = ?)`;
+      params.push(query.department, query.department);
+    }
+
+    if (query?.search) {
+      sql += ` AND (nv.TenNhanVien LIKE ? OR nv.MaNhanVien LIKE ? OR CAST(nv.MaChamCong AS CHAR) LIKE ?)`;
+      const s = `%${query.search}%`;
+      params.push(s, s, s);
+    }
+
+    sql += ` ORDER BY status ASC, pb.TenPhongBan, nv.MaNhanVien, nv.MaChamCong`;
+
+    const [rows] = await this.pool.execute<RowDataPacket[]>(sql, params);
+    return rows;
+  }
+
+  async getEmployeeByCode(employeeCode: string) {
+    const [rows] = await this.pool.execute<RowDataPacket[]>(
+      `
+        SELECT
+          nv.MaNhanVien AS employeeCode,
+          nv.MaChamCong AS machineUserId,
+          nv.TenNhanVien AS employeeName,
+          nv.TenChamCong AS machineName,
+          nv.ChucVu AS title,
+          nv.Email AS email,
+          nv.DienThoaiLienHe AS phone,
+          nv.MaPhongBan AS departmentCode,
+          pb.TenPhongBan AS departmentName,
+          CASE WHEN nv.NghiViecTamThoi = 1 OR nv.UserEnable = 'False' THEN 'inactive' ELSE 'active' END AS status
+        FROM NHANVIEN nv
+        LEFT JOIN PHONGBAN pb ON pb.MaPhongBan = nv.MaPhongBan
+        WHERE nv.MaNhanVien = ? OR CAST(nv.MaChamCong AS CHAR) = ?
+        LIMIT 1
+      `,
+      [employeeCode, employeeCode],
+    );
+    if (rows.length === 0) {
+      throw new NotFoundException(`Không tìm thấy nhân viên có mã ${employeeCode}`);
+    }
+    return rows[0];
+  }
+
+  async deactivateEmployee(employeeCode: string) {
+    return this.updateEmployeeStatus(employeeCode, 'inactive');
+  }
+
+  async updateEmployeeStatus(
+    employeeCode: string,
+    status: 'active' | 'inactive',
+    note?: string,
+  ) {
+    const isInactive = status === 'inactive';
+    await this.pool.execute(
+      `
+        UPDATE NHANVIEN
+        SET NghiViecTamThoi = ?,
+            UserEnable = ?,
+            GhiChu = COALESCE(?, GhiChu)
+        WHERE MaNhanVien = ? OR CAST(MaChamCong AS CHAR) = ?
+      `,
+      [isInactive ? 1 : 0, isInactive ? 'False' : 'True', note?.trim() || null, employeeCode, employeeCode],
+    );
+    return {
+      success: true,
+      action: isInactive ? 'deactivated' : 'reactivated',
+      employeeCode,
+      status,
+    };
+  }
+
+  async batchUpdateEmployeeStatus(
+    employeeCodes: string[],
+    status: 'active' | 'inactive',
+    note?: string,
+  ) {
+    let count = 0;
+    for (const code of employeeCodes) {
+      if (code?.trim()) {
+        await this.updateEmployeeStatus(code.trim(), status, note);
+        count++;
+      }
+    }
+    return { success: true, count, status };
+  }
+
+  async updateEmployeeDetails(
+    employeeCode: string,
+    dto: {
+      employeeName?: string;
+      gender?: string;
+      birthDate?: string;
+      departmentName?: string;
+      title?: string;
+      phone?: string;
+      email?: string;
+      idCard?: string;
+      mst?: string;
+      hireDate?: string;
+      note?: string;
+      workState?: string;
+      status?: 'active' | 'inactive';
+      luongCB?: number;
+      luongBH?: number;
+      pcChiuThue?: number;
+      pcKhongThue?: number;
+      soNPT?: number;
+      nganHang?: string;
+      stk?: string;
+    },
+  ) {
+    const [existing] = await this.pool.execute<EmployeeRow[]>(
+      `SELECT MaNhanVien, MaChamCong FROM NHANVIEN WHERE MaNhanVien = ? LIMIT 1`,
+      [employeeCode],
+    );
+    if (existing.length === 0) {
+      throw new NotFoundException(`Không tìm thấy nhân viên có mã ${employeeCode}`);
+    }
+
+    let departmentCode: string | undefined;
+    if (dto.departmentName) {
+      departmentCode = await this.resolveDepartment(undefined, dto.departmentName);
+    }
+
+    let isInactive: boolean | undefined = dto.status ? dto.status === 'inactive' : undefined;
+    let isProbation: number | null = null;
+    if (dto.workState) {
+      if (dto.workState === 'Nghỉ việc') {
+        isInactive = true;
+        isProbation = 0;
+      } else if (dto.workState === 'Thử việc') {
+        isInactive = false;
+        isProbation = 1;
+      } else {
+        isInactive = false;
+        isProbation = 0;
+      }
+    }
+
+    const genderNum = dto.gender ? (dto.gender === 'Nữ' ? 0 : 1) : null;
+
+    await this.pool.execute(
+      `
+        UPDATE NHANVIEN
+        SET TenNhanVien = COALESCE(?, TenNhanVien),
+            GioiTinh = COALESCE(?, GioiTinh),
+            NgaySinh = COALESCE(?, NgaySinh),
+            MaPhongBan = COALESCE(?, MaPhongBan),
+            ChucVu = COALESCE(?, ChucVu),
+            DienThoaiLienHe = COALESCE(?, DienThoaiLienHe),
+            Email = COALESCE(?, Email),
+            CMND = COALESCE(?, CMND),
+            NgayVaoLamViec = COALESCE(?, NgayVaoLamViec),
+            GhiChu = ?,
+            NghiViecTamThoi = COALESCE(?, NghiViecTamThoi),
+            UserEnable = COALESCE(?, UserEnable),
+            NhanVienMoi = COALESCE(?, NhanVienMoi)
+        WHERE MaNhanVien = ?
+      `,
+      [
+        dto.employeeName?.trim() || null,
+        genderNum,
+        dto.birthDate || null,
+        departmentCode || null,
+        dto.title?.trim() ?? null,
+        dto.phone?.trim() ?? null,
+        dto.email?.trim() ?? null,
+        dto.idCard?.trim() ?? null,
+        dto.hireDate || null,
+        dto.note?.trim() || null,
+        isInactive === undefined ? null : isInactive ? 1 : 0,
+        isInactive === undefined ? null : isInactive ? 'False' : 'True',
+        isProbation,
+        employeeCode,
+      ],
+    );
+
+    if (
+      dto.luongCB != null ||
+      dto.luongBH != null ||
+      dto.pcChiuThue != null ||
+      dto.pcKhongThue != null ||
+      dto.soNPT != null ||
+      dto.mst !== undefined ||
+      dto.idCard !== undefined ||
+      dto.nganHang !== undefined ||
+      dto.stk !== undefined
+    ) {
+      await this.pool.execute(
+        `
+          INSERT INTO att_payroll_salaries
+            (employeeCode, luongCB, luongBH, pcChiuThue, pcKhongThue, soNPT, mst, cccd, nganHang, stk)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          ON DUPLICATE KEY UPDATE
+            luongCB = VALUES(luongCB),
+            luongBH = VALUES(luongBH),
+            pcChiuThue = VALUES(pcChiuThue),
+            pcKhongThue = VALUES(pcKhongThue),
+            soNPT = VALUES(soNPT),
+            mst = VALUES(mst),
+            cccd = VALUES(cccd),
+            nganHang = VALUES(nganHang),
+            stk = VALUES(stk)
+        `,
+        [
+          employeeCode,
+          Number(dto.luongCB ?? 0),
+          Number(dto.luongBH ?? 0),
+          Number(dto.pcChiuThue ?? 0),
+          Number(dto.pcKhongThue ?? 730000),
+          Number(dto.soNPT ?? 0),
+          dto.mst?.trim() || null,
+          dto.idCard?.trim() || null,
+          dto.nganHang?.trim() || null,
+          dto.stk?.trim() || null,
+        ],
+      );
+    }
+
+    return this.getEmployeeByCode(employeeCode);
+  }
+
+  async getNextMachineUserId(): Promise<{ nextId: number }> {
+    const [rows] = await this.pool.execute<RowDataPacket[]>(
+      `SELECT MAX(MaChamCong) AS maxId FROM NHANVIEN`,
+    );
+    const maxId = Number(rows[0]?.maxId ?? 0);
+    return { nextId: maxId + 1 };
+  }
+
+  async updateMachineUserId(dto: {
+    employeeCode: string;
+    newMachineUserId: number;
+    newMachineName?: string;
+  }) {
+    // 1. Kiểm tra mã mới đã bị nhân viên nào khác dùng chưa
+    const [conflict] = await this.pool.execute<EmployeeRow[]>(
+      `SELECT MaNhanVien, TenNhanVien, MaChamCong FROM NHANVIEN WHERE MaChamCong = ? AND MaNhanVien <> ? LIMIT 1`,
+      [dto.newMachineUserId, dto.employeeCode],
+    );
+
+    if (conflict.length > 0) {
+      throw new ConflictException(
+        `Mã máy #${dto.newMachineUserId} đang được gắn cho nhân viên ${conflict[0].TenNhanVien} (${conflict[0].MaNhanVien}). Vui lòng chọn mã khác!`,
+      );
+    }
+
+    // 2. Cập nhật mã máy cho nhân viên
+    const [oldEmp] = await this.pool.execute<EmployeeRow[]>(
+      `SELECT MaChamCong, TenNhanVien FROM NHANVIEN WHERE MaNhanVien = ? LIMIT 1`,
+      [dto.employeeCode],
+    );
+
+    if (oldEmp.length === 0) {
+      throw new NotFoundException(`Không tìm thấy nhân viên có mã ${dto.employeeCode}`);
+    }
+
+    const oldMachineUserId = oldEmp[0].MaChamCong;
+
+    await this.pool.execute(
+      `UPDATE NHANVIEN 
+       SET MaChamCong = ?, 
+           TenChamCong = COALESCE(?, TenChamCong)
+       WHERE MaNhanVien = ?`,
+      [dto.newMachineUserId, dto.newMachineName || null, dto.employeeCode],
+    );
+
+    // Cập nhật cả các bản ghi quẹt thẻ cũ (nếu có) từ mã cũ sang mã mới
+    if (oldMachineUserId && oldMachineUserId !== dto.newMachineUserId) {
+      await this.pool.execute(
+        `UPDATE CheckInOut SET MaChamCong = ? WHERE MaChamCong = ?`,
+        [dto.newMachineUserId, oldMachineUserId],
+      );
+      await this.pool.execute(
+        `UPDATE ApprovedRequests SET machineUserId = ? WHERE machineUserId = ?`,
+        [dto.newMachineUserId, oldMachineUserId],
+      );
+    }
+
+    this.logger.log(
+      `Updated machineUserId for ${dto.employeeCode}: ${oldMachineUserId} -> ${dto.newMachineUserId}`,
+    );
+
+    return {
+      success: true,
+      employeeCode: dto.employeeCode,
+      oldMachineUserId,
+      newMachineUserId: dto.newMachineUserId,
+    };
+  }
+
+  private async resolveDepartment(
+    deptCode?: string,
+    deptName?: string,
+  ): Promise<string> {
+    const code = (deptCode || '').trim();
+    const name = (deptName || deptCode || '').trim();
+
+    if (!code && !name) {
+      return 'PB00001';
+    }
+
+    // Check if department exists by code or name
+    const [existing] = await this.pool.execute<DepartmentRow[]>(
+      `
+        SELECT MaPhongBan, TenPhongBan
+        FROM PHONGBAN
+        WHERE MaPhongBan = ? OR TenPhongBan = ?
+        LIMIT 1
+      `,
+      [code, name],
+    );
+
+    if (existing.length > 0) {
+      return existing[0].MaPhongBan;
+    }
+
+    // Create new department code if not given (ensure max 7 chars for char(7))
+    const newCode = (code || `PB${Math.floor(Math.random() * 90000 + 10000)}`).slice(0, 7);
+
+    await this.pool.execute(
+      `
+        INSERT INTO PHONGBAN (MaPhongBan, MaCongTy, MaKhuVuc, TenPhongBan, SoTienSanLuong)
+        VALUES (?, 'CT00001', 'KV00001', ?, 0)
+      `,
+      [newCode, name || newCode],
+    );
+
+    this.logger.log(`Created new department: ${newCode} - ${name}`);
+    return newCode;
+  }
+
+  getHrmConfig() {
+    return {
+      baseUrl: this.configService.get<string>('HRM_API_BASE_URL', ''),
+      employeesPath: this.configService.get<string>(
+        'HRM_API_EMPLOYEES_PATH',
+        '/employees',
+      ),
+      hasToken: Boolean(this.configService.get<string>('HRM_API_TOKEN', '')),
+    };
+  }
+
+  async pullEmployeesFromHrm(options?: {
+    customUrl?: string;
+    customToken?: string;
+  }) {
+    const rawBaseUrl =
+      options?.customUrl ||
+      this.configService.get<string>('HRM_API_BASE_URL', '');
+    const baseUrl = (rawBaseUrl || '').trim();
+
+    if (!baseUrl) {
+      return {
+        success: false,
+        message:
+          'Chưa cấu hình HRM_API_BASE_URL trong .env hoặc chưa nhập URL. Vui lòng cung cấp URL API của hệ thống HRM.',
+        totalFetched: 0,
+        insertedCount: 0,
+        updatedCount: 0,
+      };
+    }
+
+    const path = this.configService.get<string>(
+      'HRM_API_EMPLOYEES_PATH',
+      '/employees',
+    );
+    const token =
+      options?.customToken || this.configService.get<string>('HRM_API_TOKEN', '');
+
+    const cleanBase = baseUrl.endsWith('/') ? baseUrl.slice(0, -1) : baseUrl;
+    const cleanPath = path.startsWith('/') ? path : `/${path}`;
+    const url = `${cleanBase}${cleanPath}`;
+
+    this.logger.log(`Pulling employees from HRM: ${url}`);
+
+    const headers: Record<string, string> = {
+      Accept: 'application/json',
+    };
+    if (token) {
+      headers['Authorization'] = `Bearer ${token}`;
+    }
+
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 15000);
+
+    let rawData: any;
+    try {
+      const res = await fetch(url, { headers, signal: controller.signal });
+      clearTimeout(timeout);
+      if (!res.ok) {
+        throw new Error(`HTTP Error ${res.status}: ${res.statusText}`);
+      }
+      rawData = await res.json();
+    } catch (err: any) {
+      clearTimeout(timeout);
+      this.logger.error(`Failed to pull employees from ${url}: ${err.message}`);
+      return {
+        success: false,
+        message: `Lỗi kết nối tới hệ thống HRM (${url}): ${err.message}`,
+        totalFetched: 0,
+        insertedCount: 0,
+        updatedCount: 0,
+        sourceUrl: url,
+      };
+    }
+
+    let items: any[] = [];
+    if (Array.isArray(rawData)) {
+      items = rawData;
+    } else if (Array.isArray(rawData?.data)) {
+      items = rawData.data;
+    } else if (Array.isArray(rawData?.employees)) {
+      items = rawData.employees;
+    } else if (Array.isArray(rawData?.items)) {
+      items = rawData.items;
+    }
+
+    const employeesDto: SyncHrmEmployeeDto[] = items.map((item) => {
+      const extra = this.extractFullUserFields(item);
+      return {
+        employeeCode: String(
+          item.employeeCode || item.code || item.username || item.MaNhanVien || '',
+        ).trim(),
+        employeeName: String(
+          item.employeeName || item.fullName || item.name || item.TenNhanVien || 'Không rõ',
+        ).trim(),
+        machineUserId: extra.machineUserId || 0,
+        machineName: item.machineName || item.TenChamCong,
+        departmentCode: extra.departmentCode || undefined,
+        departmentName: extra.departmentName || undefined,
+        title: extra.title || undefined,
+        email: extra.email || undefined,
+        phone: extra.phone || undefined,
+        gender: extra.gender || undefined,
+        birthDate: extra.birthDate || undefined,
+        idCard: extra.idCard || undefined,
+        mst: extra.mst || undefined,
+        hireDate: extra.hireDate || undefined,
+        nganHang: extra.nganHang || undefined,
+        stk: extra.stk || undefined,
+        status: item.status || (item.isActive === false ? 'inactive' : 'active'),
+        action: item.action || 'upsert',
+      };
+    });
+
+    const validDtos = employeesDto.filter(
+      (e) => e.machineUserId > 0 && e.employeeCode.trim() !== '',
+    );
+    const syncResult = await this.syncBatch(validDtos);
+
+    return {
+      success: true,
+      message: `Đã gọi API sang HRM kéo thành công ${items.length} nhân sự (Hợp lệ: ${validDtos.length}, Đã đồng bộ vào cơ sở dữ liệu chấm công).`,
+      totalFetched: items.length,
+      ...syncResult,
+      sourceUrl: url,
+    };
+  }
+
+  // =========================================================================
+  // ĐỒNG BỘ NHÂN SỰ TỪ DKPHARMA APP API (https://server.dkpharma.io.vn)
+  // Quy tắc khớp 1-1: user.username === NHANVIEN.MaNhanVien
+  // =========================================================================
+  private async fetchDkpharmaUsers(options?: {
+    baseUrl?: string;
+    username?: string;
+    password?: string;
+    token?: string;
+    appId?: string | number;
+  }) {
+    const rawBase =
+      options?.baseUrl?.trim() ||
+      this.configService.get<string>('HRM_API_BASE_URL', '') ||
+      'https://server.dkpharma.io.vn';
+    const baseUrl = rawBase.replace(/\/+$/, '');
+
+    let bearerToken =
+      options?.token?.trim() ||
+      this.configService.get<string>('HRM_API_TOKEN', '')?.trim() ||
+      '';
+
+    if (options?.username?.trim() && options?.password) {
+      const loginRes = await fetch(`${baseUrl}/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({
+          username: options.username.trim(),
+          password: options.password,
+        }),
+      });
+      if (!loginRes.ok) {
+        const errText = await loginRes.text().catch(() => '');
+        throw new Error(`Đăng nhập DKPharma App thất bại (${loginRes.status}): ${errText || loginRes.statusText}`);
+      }
+      const loginJson: any = await loginRes.json();
+      bearerToken =
+        loginJson?.access_token ||
+        loginJson?.accessToken ||
+        loginJson?.token ||
+        loginJson?.data?.access_token ||
+        loginJson?.data?.accessToken ||
+        loginJson?.data?.token ||
+        '';
+      if (!bearerToken) {
+        throw new Error('Đăng nhập thành công nhưng không nhận được Access Token từ API DKPharma.');
+      }
+    }
+
+    if (!bearerToken) {
+      throw new Error(
+        'Vui lòng nhập tài khoản DKPharma (Username & Password) hoặc Bearer Token để kết nối API.',
+      );
+    }
+
+    const endpoints = options?.appId
+      ? [`${baseUrl}/applications/${options.appId}/users`]
+      : [`${baseUrl}/users/with-deleted`, `${baseUrl}/users`];
+
+    let usersList: any[] | null = null;
+    let usedUrl = endpoints[0];
+    let lastError = '';
+
+    for (const url of endpoints) {
+      usedUrl = url;
+      const res = await fetch(url, {
+        headers: {
+          Accept: 'application/json',
+          Authorization: `Bearer ${bearerToken}`,
+        },
+      });
+      if (res.ok) {
+        const raw: any = await res.json();
+        if (Array.isArray(raw)) usersList = raw;
+        else if (Array.isArray(raw?.data)) usersList = raw.data;
+        else if (Array.isArray(raw?.items)) usersList = raw.items;
+        else if (Array.isArray(raw?.users)) usersList = raw.users;
+        break;
+      } else {
+        lastError = `HTTP ${res.status}: ${res.statusText}`;
+      }
+    }
+
+    if (!usersList) {
+      throw new Error(`Không thể kéo danh sách nhân sự từ ${usedUrl} (${lastError})`);
+    }
+
+    return { users: usersList, sourceUrl: usedUrl };
+  }
+
+  private normalizeDateYmd(val: any): string | null {
+    if (!val) return null;
+    const raw = String(val).trim();
+    if (!raw) return null;
+    if (/^\d{4}-\d{2}-\d{2}/.test(raw)) return raw.slice(0, 10);
+    const dmy = raw.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/);
+    if (dmy) {
+      return `${dmy[3]}-${dmy[2].padStart(2, '0')}-${dmy[1].padStart(2, '0')}`;
+    }
+    const parsed = new Date(raw);
+    if (!Number.isNaN(parsed.getTime())) {
+      return parsed.toISOString().slice(0, 10);
+    }
+    return null;
+  }
+
+  private normalizeGender(val: any): 'Nam' | 'Nữ' | null {
+    if (val === 0 || val === '0') return 'Nữ';
+    if (val === 1 || val === '1') return 'Nam';
+    if (!val) return null;
+    const s = String(val).trim().toLowerCase();
+    if (['nữ', 'nu', 'female', 'f'].includes(s)) return 'Nữ';
+    if (['nam', 'male', 'm'].includes(s)) return 'Nam';
+    return null;
+  }
+
+  private extractDepartmentInfo(u: any): { departmentCode: string | null; departmentName: string | null } {
+    const deptObj =
+      (u?.department && typeof u.department === 'object' ? u.department : null) ||
+      (u?.phongBan && typeof u.phongBan === 'object' ? u.phongBan : null) ||
+      (u?.boPhan && typeof u.boPhan === 'object' ? u.boPhan : null);
+
+    const departmentCode =
+      u?.departmentCode ||
+      u?.department_code ||
+      u?.MaPhongBan ||
+      deptObj?.code ||
+      deptObj?.departmentCode ||
+      deptObj?.MaPhongBan ||
+      null;
+
+    const rawName =
+      u?.departmentName ||
+      u?.department_name ||
+      u?.TenPhongBan ||
+      u?.deptName ||
+      (typeof u?.department === 'string' ? u.department : null) ||
+      (typeof u?.phongBan === 'string' ? u.phongBan : null) ||
+      (typeof u?.boPhan === 'string' ? u.boPhan : null) ||
+      deptObj?.name ||
+      deptObj?.title ||
+      deptObj?.departmentName ||
+      deptObj?.TenPhongBan ||
+      u?.office ||
+      null;
+
+    return {
+      departmentCode: departmentCode ? String(departmentCode).trim() : null,
+      departmentName: rawName ? String(rawName).trim() : null,
+    };
+  }
+
+  private extractFullUserFields(u: any) {
+    const { departmentCode, departmentName } = this.extractDepartmentInfo(u);
+    const titleRaw =
+      u?.position ||
+      u?.positionName ||
+      u?.title ||
+      u?.jobTitle ||
+      u?.chucVu ||
+      u?.ChucVu ||
+      (typeof u?.role === 'string' ? u.role : u?.role?.name) ||
+      null;
+    const bankObj = u?.bank && typeof u.bank === 'object' ? u.bank : null;
+
+    return {
+      departmentCode,
+      departmentName,
+      title: titleRaw ? String(titleRaw).trim() : null,
+      email: (u?.email || u?.workEmail || u?.Email || null)
+        ? String(u.email || u.workEmail || u.Email).trim()
+        : null,
+      phone: (u?.phone || u?.phoneNumber || u?.mobile || u?.sdt || u?.DienThoaiLienHe || null)
+        ? String(u.phone || u.phoneNumber || u.mobile || u.sdt || u.DienThoaiLienHe).trim()
+        : null,
+      gender: this.normalizeGender(u?.gender ?? u?.gioiTinh ?? u?.GioiTinh ?? u?.sex),
+      birthDate: this.normalizeDateYmd(u?.birthDate || u?.dob || u?.dateOfBirth || u?.ngaySinh || u?.NgaySinh || u?.birthday),
+      idCard: (u?.idCard || u?.cccd || u?.cmnd || u?.CMND || u?.identityNumber || u?.citizenId || null)
+        ? String(u.idCard || u.cccd || u.cmnd || u.CMND || u.identityNumber || u.citizenId).trim()
+        : null,
+      mst: (u?.mst || u?.taxCode || u?.maSoThue || null)
+        ? String(u.mst || u.taxCode || u.maSoThue).trim()
+        : null,
+      hireDate: this.normalizeDateYmd(u?.hireDate || u?.startDate || u?.joinDate || u?.ngayVaoLam || u?.NgayVaoLamViec),
+      nganHang: (u?.nganHang || u?.bankName || bankObj?.name || null)
+        ? String(u.nganHang || u.bankName || bankObj?.name).trim()
+        : null,
+      stk: (u?.stk || u?.bankAccount || u?.accountNumber || bankObj?.accountNumber || null)
+        ? String(u.stk || u.bankAccount || u.accountNumber || bankObj?.accountNumber).trim()
+        : null,
+      machineUserId: Number(u?.machineUserId || u?.machineCode || u?.attendanceCode || u?.MaChamCong || 0) || null,
+    };
+  }
+
+  private async upsertSalaryMetaFromSync(
+    employeeCode: string,
+    fields: { idCard?: string | null; mst?: string | null; nganHang?: string | null; stk?: string | null },
+  ) {
+    if (!fields.idCard && !fields.mst && !fields.nganHang && !fields.stk) return;
+    try {
+      await this.pool.execute(
+        `INSERT INTO att_payroll_salaries (employeeCode, cccd, mst, nganHang, stk)
+         VALUES (?, ?, ?, ?, ?)
+         ON DUPLICATE KEY UPDATE
+           cccd = COALESCE(NULLIF(?, ''), cccd),
+           mst = COALESCE(NULLIF(?, ''), mst),
+           nganHang = COALESCE(NULLIF(?, ''), nganHang),
+           stk = COALESCE(NULLIF(?, ''), stk)`,
+        [
+          employeeCode,
+          fields.idCard || '',
+          fields.mst || '',
+          fields.nganHang || '',
+          fields.stk || '',
+          fields.idCard || '',
+          fields.mst || '',
+          fields.nganHang || '',
+          fields.stk || '',
+        ],
+      );
+    } catch {
+      // Bỏ qua nếu bảng att_payroll_salaries chưa được khởi tạo
+    }
+  }
+
+  async previewDkpharmaSync(options?: {
+    baseUrl?: string;
+    username?: string;
+    password?: string;
+    token?: string;
+    appId?: string | number;
+  }) {
+    const { users, sourceUrl } = await this.fetchDkpharmaUsers(options);
+
+    const [existingRows] = await this.pool.execute<RowDataPacket[]>(
+      `SELECT nv.MaNhanVien, nv.TenNhanVien, nv.MaChamCong, nv.ChucVu, nv.Email,
+              pb.TenPhongBan AS departmentName,
+              CASE WHEN nv.NghiViecTamThoi = 1 OR nv.UserEnable = 'False' THEN 'inactive' ELSE 'active' END AS status
+       FROM NHANVIEN nv
+       LEFT JOIN PHONGBAN pb ON pb.MaPhongBan = nv.MaPhongBan`,
+    );
+    const existingMap = new Map<string, RowDataPacket>();
+    const existingNoZeroMap = new Map<string, RowDataPacket>();
+    const existingByMcc = new Map<number, RowDataPacket>();
+    const nameBuckets = new Map<string, RowDataPacket[]>();
+    for (const r of existingRows) {
+      if (r.MaNhanVien) {
+        const key = String(r.MaNhanVien).trim().toLowerCase();
+        existingMap.set(key, r);
+        const noZero = key.replace(/^0+/, '') || '0';
+        if (!existingNoZeroMap.has(noZero)) existingNoZeroMap.set(noZero, r);
+      }
+      const mcc = Number(r.MaChamCong || 0);
+      if (mcc > 0) existingByMcc.set(mcc, r);
+      const normName = removeVietnameseTones(String(r.TenNhanVien || '')).trim().toLowerCase();
+      if (normName && !normName.startsWith('nv #')) {
+        const list = nameBuckets.get(normName) || [];
+        list.push(r);
+        nameBuckets.set(normName, list);
+      }
+    }
+    const existingByUniqueName = new Map<string, RowDataPacket>();
+    for (const [k, list] of nameBuckets.entries()) {
+      if (list.length === 1) existingByUniqueName.set(k, list[0]);
+    }
+
+    const items = users
+      .filter((u) => u?.username && String(u.username).trim() !== '')
+      .map((u) => {
+        const code = String(u.username || u.employeeCode || '').trim();
+        const codeNoZero = code.toLowerCase().replace(/^0+/, '') || '0';
+        const name = String(u.name || u.fullName || u.employeeName || code).trim();
+        const extra = this.extractFullUserFields(u);
+        const isDkActive =
+          String(u.status || 'active').toLowerCase() === 'active' && !u.deleted_at && !u.deletedAt;
+        const normName = removeVietnameseTones(name).trim().toLowerCase();
+        const existing =
+          existingMap.get(code.toLowerCase()) ||
+          existingNoZeroMap.get(codeNoZero) ||
+          (extra.machineUserId ? existingByMcc.get(extra.machineUserId) : undefined) ||
+          existingByUniqueName.get(normName);
+
+        let action: 'UPDATE' | 'INSERT' | 'DEACTIVATE' | 'SKIP' = 'INSERT';
+        if (existing) {
+          action = isDkActive ? 'UPDATE' : 'DEACTIVATE';
+        } else {
+          action = isDkActive ? 'INSERT' : 'SKIP';
+        }
+
+        return {
+          dkpharmaId: u.id,
+          employeeCode: code,
+          employeeName: name,
+          email: extra.email,
+          phone: extra.phone,
+          departmentCode: extra.departmentCode,
+          departmentName: extra.departmentName,
+          title: extra.title,
+          gender: extra.gender,
+          birthDate: extra.birthDate,
+          idCard: extra.idCard,
+          mst: extra.mst,
+          hireDate: extra.hireDate,
+          nganHang: extra.nganHang,
+          stk: extra.stk,
+          machineUserId: extra.machineUserId,
+          dkpharmaStatus: isDkActive ? 'active' : 'inactive',
+          existingEmployeeCode: existing ? String(existing.MaNhanVien).trim() : null,
+          existingMachineUserId: existing ? Number(existing.MaChamCong || 0) : null,
+          existingDepartment: existing?.departmentName || null,
+          existingStatus: existing?.status || null,
+          action,
+        };
+      });
+
+    return {
+      sourceUrl,
+      totalFetched: users.length,
+      counts: {
+        update: items.filter((i) => i.action === 'UPDATE').length,
+        insert: items.filter((i) => i.action === 'INSERT').length,
+        deactivate: items.filter((i) => i.action === 'DEACTIVATE').length,
+        skip: items.filter((i) => i.action === 'SKIP').length,
+      },
+      items,
+    };
+  }
+
+  async applyDkpharmaSync(
+    items: Array<{
+      employeeCode: string;
+      employeeName: string;
+      email?: string | null;
+      phone?: string | null;
+      departmentCode?: string | null;
+      departmentName?: string | null;
+      title?: string | null;
+      gender?: string | null;
+      birthDate?: string | null;
+      idCard?: string | null;
+      mst?: string | null;
+      hireDate?: string | null;
+      nganHang?: string | null;
+      stk?: string | null;
+      machineUserId?: number | null;
+      existingEmployeeCode?: string | null;
+      existingMachineUserId?: number | null;
+      action: 'UPDATE' | 'INSERT' | 'DEACTIVATE' | 'SKIP';
+    }>,
+  ) {
+    let updatedCount = 0;
+    let insertedCount = 0;
+    let deactivatedCount = 0;
+
+    for (const item of items) {
+      const code = String(item.employeeCode || '').trim();
+      const lookupCode = String(item.existingEmployeeCode || code).trim();
+      if (!code || item.action === 'SKIP') continue;
+
+      if (item.action === 'DEACTIVATE') {
+        await this.pool.execute(
+          `UPDATE NHANVIEN SET NghiViecTamThoi = 1, UserEnable = 'False' WHERE MaNhanVien = ?`,
+          [lookupCode],
+        );
+        deactivatedCount++;
+        continue;
+      }
+
+      let departmentCode: string | null = null;
+      if (item.departmentCode?.trim() || item.departmentName?.trim()) {
+        departmentCode = await this.resolveDepartment(
+          item.departmentCode?.trim() || undefined,
+          item.departmentName?.trim() || undefined,
+        );
+      }
+      const machineName = removeVietnameseTones(item.employeeName || code);
+      const genderNum =
+        item.gender === 'Nữ' ? 0 : item.gender === 'Nam' ? 1 : null;
+      const machineIdVal =
+        item.machineUserId && Number(item.machineUserId) > 0 ? Number(item.machineUserId) : null;
+
+      if (item.action === 'UPDATE') {
+        // Lấy mã NV theo mã HRM (nếu chưa bị trùng), còn Mã chấm công giữ nguyên
+        let targetCode = code;
+        if (lookupCode !== code) {
+          const [conflict] = await this.pool.execute<RowDataPacket[]>(
+            `SELECT MaNhanVien FROM NHANVIEN WHERE MaNhanVien = ? LIMIT 1`,
+            [code],
+          );
+          if (conflict.length > 0) targetCode = lookupCode;
+        }
+
+        await this.pool.execute(
+          `UPDATE NHANVIEN
+           SET MaNhanVien = ?,
+               TenNhanVien = ?,
+               TenChamCong = COALESCE(NULLIF(TenChamCong, ''), ?),
+               MaChamCong = CASE WHEN COALESCE(MaChamCong, 0) = 0 AND ? IS NOT NULL THEN ? ELSE MaChamCong END,
+               Email = COALESCE(?, Email),
+               DienThoaiLienHe = COALESCE(?, DienThoaiLienHe),
+               ChucVu = COALESCE(?, ChucVu),
+               MaPhongBan = COALESCE(?, MaPhongBan),
+               GioiTinh = COALESCE(?, GioiTinh),
+               NgaySinh = COALESCE(?, NgaySinh),
+               CMND = COALESCE(?, CMND),
+               NgayVaoLamViec = COALESCE(?, NgayVaoLamViec),
+               NghiViecTamThoi = 0,
+               UserEnable = 'True'
+           WHERE MaNhanVien = ?`,
+          [
+            targetCode,
+            item.employeeName,
+            machineName,
+            machineIdVal,
+            machineIdVal,
+            item.email || null,
+            item.phone || null,
+            item.title || null,
+            departmentCode,
+            genderNum,
+            item.birthDate || null,
+            item.idCard || null,
+            item.hireDate || null,
+            lookupCode,
+          ],
+        );
+        await this.upsertSalaryMetaFromSync(targetCode, item);
+        updatedCount++;
+      } else if (item.action === 'INSERT') {
+        await this.pool.execute(
+          `INSERT INTO NHANVIEN
+             (MaNhanVien, MaChamCong, TenNhanVien, TenChamCong, Email, DienThoaiLienHe, ChucVu, MaPhongBan, GioiTinh, NgaySinh, CMND, NgayVaoLamViec, NghiViecTamThoi, UserEnable, MaCongTy)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 'True', 'CT00001')
+           ON DUPLICATE KEY UPDATE
+             TenNhanVien = VALUES(TenNhanVien),
+             Email = COALESCE(VALUES(Email), Email),
+             DienThoaiLienHe = COALESCE(VALUES(DienThoaiLienHe), DienThoaiLienHe),
+             ChucVu = COALESCE(VALUES(ChucVu), ChucVu),
+             MaPhongBan = COALESCE(VALUES(MaPhongBan), MaPhongBan),
+             GioiTinh = COALESCE(VALUES(GioiTinh), GioiTinh),
+             NgaySinh = COALESCE(VALUES(NgaySinh), NgaySinh),
+             CMND = COALESCE(VALUES(CMND), CMND),
+             NgayVaoLamViec = COALESCE(VALUES(NgayVaoLamViec), NgayVaoLamViec),
+             NghiViecTamThoi = 0,
+             UserEnable = 'True'`,
+          [
+            code,
+            machineIdVal ?? 0,
+            item.employeeName,
+            machineName,
+            item.email || null,
+            item.phone || null,
+            item.title || null,
+            departmentCode || 'PB00001',
+            genderNum,
+            item.birthDate || null,
+            item.idCard || null,
+            item.hireDate || null,
+          ],
+        );
+        await this.upsertSalaryMetaFromSync(code, item);
+        insertedCount++;
+      }
+    }
+
+    return {
+      success: true,
+      updatedCount,
+      insertedCount,
+      deactivatedCount,
+      message: `Đồng bộ DKPharma hoàn tất: Cập nhật ${updatedCount}, Thêm mới ${insertedCount}, Nghỉ việc ${deactivatedCount}.`,
+    };
+  }
+
+  // =========================================================================
+  // KÉO NHÂN VIÊN MỚI TỪ MÁY CHẤM CÔNG & LOG QUẸT THẺ (CheckInOut)
+  // =========================================================================
+  async syncUsersFromDeviceAndLogs(
+    deviceUsers: Array<{ machineUserId: number; name: string }>,
+    deviceOnline: boolean,
+  ) {
+    // 1. Lấy tất cả MaChamCong & MaNhanVien hiện có trong NHANVIEN
+    const [existingRows] = await this.pool.execute<RowDataPacket[]>(
+      `SELECT MaNhanVien, MaChamCong, TenNhanVien, TenChamCong FROM NHANVIEN`,
+    );
+    const byMachineId = new Map<number, RowDataPacket>();
+    const byEmpCode = new Set<string>();
+    for (const r of existingRows) {
+      if (r.MaChamCong != null && Number(r.MaChamCong) > 0) {
+        byMachineId.set(Number(r.MaChamCong), r);
+      }
+      if (r.MaNhanVien) {
+        byEmpCode.add(String(r.MaNhanVien).trim());
+      }
+    }
+
+    // 2. Quét thêm các MaChamCong đã có quẹt thẻ trong CheckInOut mà chưa có trong NHANVIEN
+    const [logUsers] = await this.pool.execute<RowDataPacket[]>(
+      `SELECT DISTINCT MaChamCong FROM CheckInOut WHERE MaChamCong IS NOT NULL AND MaChamCong > 0`,
+    );
+
+    const candidateMap = new Map<number, string>();
+    for (const u of deviceUsers) {
+      if (u.machineUserId > 0) {
+        candidateMap.set(u.machineUserId, u.name || `NV #${u.machineUserId}`);
+      }
+    }
+    for (const lu of logUsers) {
+      const id = Number(lu.MaChamCong);
+      if (id > 0 && !candidateMap.has(id)) {
+        candidateMap.set(id, `NV máy #${id}`);
+      }
+    }
+
+    let insertedCount = 0;
+    let updatedNameCount = 0;
+    const insertedList: Array<{ employeeCode: string; machineUserId: number; employeeName: string }> = [];
+
+    for (const [machineUserId, name] of candidateMap.entries()) {
+      const existing = byMachineId.get(machineUserId);
+      if (existing) {
+        const isRealDeviceName = Boolean(name && !name.startsWith('NV '));
+        const curName = String(existing.TenNhanVien || '').trim();
+        const curMachineName = String(existing.TenChamCong || '').trim();
+        const isPlaceholderName = !curName || curName.startsWith('NV #') || curName.startsWith('NV máy #');
+        const isPlaceholderMachineName = !curMachineName || curMachineName.startsWith('NV #') || curMachineName.startsWith('NV máy #');
+
+        if (isRealDeviceName && (isPlaceholderName || isPlaceholderMachineName)) {
+          await this.pool.execute(
+            `UPDATE NHANVIEN
+             SET TenNhanVien = CASE WHEN ? = 1 THEN ? ELSE TenNhanVien END,
+                 TenChamCong = CASE WHEN ? = 1 THEN ? ELSE TenChamCong END
+             WHERE MaChamCong = ?`,
+            [
+              isPlaceholderName ? 1 : 0,
+              name,
+              isPlaceholderMachineName ? 1 : 0,
+              name,
+              machineUserId,
+            ],
+          );
+          updatedNameCount++;
+        }
+        continue;
+      }
+
+      // Chưa có trong DB -> Tự động tạo hồ sơ mới
+      let empCode = String(machineUserId).padStart(4, '0');
+      if (byEmpCode.has(empCode)) {
+        empCode = `MCC_${machineUserId}`;
+      }
+      byEmpCode.add(empCode);
+
+      await this.pool.execute(
+        `INSERT INTO NHANVIEN
+           (MaNhanVien, MaChamCong, TenNhanVien, TenChamCong, MaPhongBan, NghiViecTamThoi, UserEnable, MaCongTy)
+         VALUES (?, ?, ?, ?, 'PB00001', 0, 'True', 'CT00001')`,
+        [empCode, machineUserId, name, name],
+      );
+      insertedCount++;
+      insertedList.push({ employeeCode: empCode, machineUserId, employeeName: name });
+    }
+
+    return {
+      success: true,
+      deviceOnline,
+      totalFromDevice: deviceUsers.length,
+      totalFromLogs: logUsers.length,
+      insertedCount,
+      updatedNameCount,
+      insertedEmployees: insertedList,
+      message: deviceOnline
+        ? `Đã quét ${deviceUsers.length} user từ máy chấm công: Thêm mới ${insertedCount} nhân sự, cập nhật tên máy ${updatedNameCount}.`
+        : `Máy chấm công đang offline — đã quét từ lịch sử quẹt thẻ: Thêm mới ${insertedCount} nhân sự chưa có hồ sơ.`,
+    };
+  }
+}

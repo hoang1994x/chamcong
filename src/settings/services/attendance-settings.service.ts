@@ -1,0 +1,1307 @@
+import {
+  BadRequestException,
+  ForbiddenException,
+  Injectable,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { createHash } from 'crypto';
+import {
+  createPool,
+  Pool,
+  PoolOptions,
+  ResultSetHeader,
+  RowDataPacket,
+} from 'mysql2/promise';
+import {
+  DailyShiftPlanDto,
+  GeneralSettingsDto,
+  HolidayDto,
+  ShiftAssignmentDto,
+  WorkShiftDto,
+} from '../dto/attendance-settings.dto';
+
+export type DataScope = 'self' | 'department' | 'all';
+
+export type RoleModulePermission = {
+  view: boolean;
+  create: boolean;
+  edit: boolean;
+  delete: boolean;
+  approve: boolean;
+  export: boolean;
+  scope: DataScope;
+};
+
+export type RbacModuleDef = {
+  key: string;
+  label: string;
+  group: string;
+  description: string;
+  paths: string[];
+  actions: Array<'view' | 'create' | 'edit' | 'delete' | 'approve' | 'export'>;
+};
+
+export const RBAC_MODULES: RbacModuleDef[] = [
+  {
+    key: 'dashboard',
+    label: 'Tổng quan (Dashboard)',
+    group: 'Cá nhân & Chấm công',
+    description: 'Biểu đồ tỷ lệ đi làm, quân số vắng/muộn và thống kê nhanh',
+    paths: ['/'],
+    actions: ['view', 'export'],
+  },
+  {
+    key: 'mobile_punch',
+    label: 'Chấm công GPS & Camera',
+    group: 'Cá nhân & Chấm công',
+    description: 'Quẹt thẻ di động nhận diện vị trí và khuôn mặt',
+    paths: ['/cham-cong-gps'],
+    actions: ['view', 'create'],
+  },
+  {
+    key: 'my_attendance',
+    label: 'Công & Phiếu lương cá nhân',
+    group: 'Cá nhân & Chấm công',
+    description: 'Xem bảng công của bản thân và phiếu lương hàng tháng',
+    paths: ['/cong-cua-toi', '/phieu-luong-cua-toi'],
+    actions: ['view', 'export'],
+  },
+  {
+    key: 'requests',
+    label: 'Đơn từ (Nghỉ phép, OT, Giải trình)',
+    group: 'Cá nhân & Chấm công',
+    description: 'Tạo đơn từ cá nhân và phê duyệt đơn từ theo phạm vi',
+    paths: ['/don-tu'],
+    actions: ['view', 'create', 'edit', 'delete', 'approve'],
+  },
+  {
+    key: 'attendance_board',
+    label: 'Bảng chấm công & Chốt công',
+    group: 'Quản lý chấm công & Lương',
+    description: 'Tổng hợp công ngày/tháng/giờ, làm tròn 15p, tăng ca, chốt kỳ công',
+    paths: ['/cham-cong', '/chot-cong'],
+    actions: ['view', 'edit', 'approve', 'export'],
+  },
+  {
+    key: 'daily_shift_plan',
+    label: 'Phân ca & Điều động bộ phận',
+    group: 'Quản lý chấm công & Lương',
+    description: 'Xếp ca từng ngày, ca linh hoạt, điều động hỗ trợ & giờ hành chính',
+    paths: ['/cai-dat-he-thong?tab=assignments'],
+    actions: ['view', 'create', 'edit', 'delete', 'export'],
+  },
+  {
+    key: 'payroll',
+    label: 'Bảng thanh toán lương',
+    group: 'Quản lý chấm công & Lương',
+    description: 'Tính lương hành chính, lương khoán SP, tiền OT và xuất phiếu lương',
+    paths: ['/bang-luong'],
+    actions: ['view', 'create', 'edit', 'approve', 'export'],
+  },
+  {
+    key: 'salary_grade_p2',
+    label: 'Đánh giá Năng lực P2 & Ngạch lương',
+    group: 'Quản lý chấm công & Lương',
+    description: 'Hồ sơ đánh giá, tính %P2, bậc năng lực 1-5 và từ điển năng lực',
+    paths: ['/ngach-luong-p2'],
+    actions: ['view', 'create', 'edit', 'delete', 'approve', 'export'],
+  },
+  {
+    key: 'tax_report',
+    label: 'Quyết toán Thuế & BHXH',
+    group: 'Quản lý chấm công & Lương',
+    description: 'Báo cáo thuế TNCN cả năm, bảo hiểm bắt buộc BHXH/BHYT/BHTN',
+    paths: ['/bao-cao-thue'],
+    actions: ['view', 'export'],
+  },
+  {
+    key: 'gross_net',
+    label: 'Tính Gross ⇄ Net & Thuế',
+    group: 'Quản lý chấm công & Lương',
+    description: 'Công cụ mô phỏng quy đổi lương Gross/Net và thuế TNCN',
+    paths: ['/tinh-gross-net'],
+    actions: ['view'],
+  },
+  {
+    key: 'raw_logs',
+    label: 'Log chấm công thô',
+    group: 'Quản lý chấm công & Lương',
+    description: 'Theo dõi dữ liệu quẹt thẻ gốc từ máy chấm công',
+    paths: ['/nhat-ky'],
+    actions: ['view', 'export'],
+  },
+  {
+    key: 'employees',
+    label: 'Hồ sơ Nhân viên & Phòng ban',
+    group: 'Quản lý chấm công & Lương',
+    description: 'Quản lý danh sách nhân sự, gán mã máy, đồng bộ DKPharma & máy CC',
+    paths: ['/nhan-vien'],
+    actions: ['view', 'create', 'edit', 'delete', 'export'],
+  },
+  {
+    key: 'devices',
+    label: 'Quản lý Máy chấm công TCP/IP',
+    group: 'Hệ thống & Cài đặt',
+    description: 'Kiểm tra kết nối Ronald Jack, kéo log thủ công và cấu hình đồng bộ',
+    paths: ['/may-cham-cong'],
+    actions: ['view', 'create', 'edit', 'delete'],
+  },
+  {
+    key: 'system_settings',
+    label: 'Cài đặt hệ thống & Phân quyền',
+    group: 'Hệ thống & Cài đặt',
+    description: 'Thiết lập ca, ngày lễ, GPS, chính sách thuế, tài khoản và ma trận phân quyền',
+    paths: ['/cai-dat-he-thong', '/thiet-lap', '/tai-khoan'],
+    actions: ['view', 'create', 'edit', 'delete', 'approve'],
+  },
+];
+
+function makePerm(
+  view: boolean,
+  opts: Partial<Omit<RoleModulePermission, 'view'>> = {},
+): RoleModulePermission {
+  return {
+    view,
+    create: Boolean(opts.create),
+    edit: Boolean(opts.edit),
+    delete: Boolean(opts.delete),
+    approve: Boolean(opts.approve),
+    export: Boolean(opts.export),
+    scope: opts.scope || 'self',
+  };
+}
+
+function buildDefaultRolesSeed() {
+  const allModulesTrue = (scope: DataScope): Record<string, RoleModulePermission> => {
+    const map: Record<string, RoleModulePermission> = {};
+    for (const m of RBAC_MODULES) {
+      map[m.key] = makePerm(true, {
+        create: true,
+        edit: true,
+        delete: true,
+        approve: true,
+        export: true,
+        scope,
+      });
+    }
+    return map;
+  };
+
+  return [
+    {
+      roleKey: 'employee',
+      label: 'Nhân viên',
+      description: 'Xem công, phiếu lương cá nhân, chấm công GPS và gửi đơn từ',
+      dataScope: 'self' as DataScope,
+      isSystem: 1,
+      color: '#334155',
+      bgColor: '#f1f5f9',
+      sortOrder: 1,
+      permissions: {
+        dashboard: makePerm(true, { scope: 'self' }),
+        mobile_punch: makePerm(true, { create: true, scope: 'self' }),
+        my_attendance: makePerm(true, { export: true, scope: 'self' }),
+        requests: makePerm(true, { create: true, edit: true, delete: true, scope: 'self' }),
+        attendance_board: makePerm(false),
+        daily_shift_plan: makePerm(false),
+        payroll: makePerm(false),
+        salary_grade_p2: makePerm(false),
+        tax_report: makePerm(false),
+        gross_net: makePerm(true, { scope: 'self' }),
+        raw_logs: makePerm(false),
+        employees: makePerm(false),
+        devices: makePerm(false),
+        system_settings: makePerm(false),
+      },
+    },
+    {
+      roleKey: 'manager',
+      label: 'Quản lý / Trưởng phòng',
+      description: 'Theo dõi công, xếp ca, duyệt đơn và đánh giá nhân sự trong phòng ban',
+      dataScope: 'department' as DataScope,
+      isSystem: 1,
+      color: '#1d4ed8',
+      bgColor: '#eff6ff',
+      sortOrder: 2,
+      permissions: {
+        dashboard: makePerm(true, { export: true, scope: 'department' }),
+        mobile_punch: makePerm(true, { create: true, scope: 'self' }),
+        my_attendance: makePerm(true, { export: true, scope: 'self' }),
+        requests: makePerm(true, { create: true, edit: true, approve: true, scope: 'department' }),
+        attendance_board: makePerm(true, { export: true, scope: 'department' }),
+        daily_shift_plan: makePerm(true, { create: true, edit: true, delete: true, export: true, scope: 'department' }),
+        payroll: makePerm(false),
+        salary_grade_p2: makePerm(true, { create: true, edit: true, scope: 'department' }),
+        tax_report: makePerm(false),
+        gross_net: makePerm(true, { scope: 'self' }),
+        raw_logs: makePerm(false),
+        employees: makePerm(false),
+        devices: makePerm(false),
+        system_settings: makePerm(true, { scope: 'department' }),
+      },
+    },
+    {
+      roleKey: 'hr',
+      label: 'HR / Chấm công',
+      description: 'Quản trị chấm công, tính lương, hồ sơ nhân sự và thiết lập quy tắc toàn công ty',
+      dataScope: 'all' as DataScope,
+      isSystem: 1,
+      color: '#047857',
+      bgColor: '#ecfdf5',
+      sortOrder: 3,
+      permissions: {
+        dashboard: makePerm(true, { export: true, scope: 'all' }),
+        mobile_punch: makePerm(true, { create: true, scope: 'self' }),
+        my_attendance: makePerm(true, { export: true, scope: 'self' }),
+        requests: makePerm(true, { create: true, edit: true, delete: true, approve: true, scope: 'all' }),
+        attendance_board: makePerm(true, { edit: true, approve: true, export: true, scope: 'all' }),
+        daily_shift_plan: makePerm(true, { create: true, edit: true, delete: true, export: true, scope: 'all' }),
+        payroll: makePerm(true, { create: true, edit: true, approve: true, export: true, scope: 'all' }),
+        salary_grade_p2: makePerm(true, { create: true, edit: true, delete: true, approve: true, export: true, scope: 'all' }),
+        tax_report: makePerm(true, { export: true, scope: 'all' }),
+        gross_net: makePerm(true, { scope: 'all' }),
+        raw_logs: makePerm(true, { export: true, scope: 'all' }),
+        employees: makePerm(true, { create: true, edit: true, delete: true, export: true, scope: 'all' }),
+        devices: makePerm(true, { scope: 'all' }),
+        system_settings: makePerm(true, { create: true, edit: true, approve: true, scope: 'all' }),
+      },
+    },
+    {
+      roleKey: 'director',
+      label: 'Ban giám đốc',
+      description: 'Xem báo cáo tổng hợp, bảng lương, quyết toán thuế và phê duyệt toàn công ty',
+      dataScope: 'all' as DataScope,
+      isSystem: 1,
+      color: '#7e22ce',
+      bgColor: '#f3e8ff',
+      sortOrder: 4,
+      permissions: {
+        dashboard: makePerm(true, { export: true, scope: 'all' }),
+        mobile_punch: makePerm(true, { create: true, scope: 'self' }),
+        my_attendance: makePerm(true, { export: true, scope: 'self' }),
+        requests: makePerm(true, { approve: true, scope: 'all' }),
+        attendance_board: makePerm(true, { approve: true, export: true, scope: 'all' }),
+        daily_shift_plan: makePerm(true, { export: true, scope: 'all' }),
+        payroll: makePerm(true, { approve: true, export: true, scope: 'all' }),
+        salary_grade_p2: makePerm(true, { approve: true, export: true, scope: 'all' }),
+        tax_report: makePerm(true, { export: true, scope: 'all' }),
+        gross_net: makePerm(true, { scope: 'all' }),
+        raw_logs: makePerm(false),
+        employees: makePerm(false),
+        devices: makePerm(false),
+        system_settings: makePerm(true, { scope: 'all' }),
+      },
+    },
+    {
+      roleKey: 'admin',
+      label: 'Admin hệ thống',
+      description: 'Toàn quyền quản trị hệ thống, thiết bị, tài khoản và phân quyền chi tiết',
+      dataScope: 'all' as DataScope,
+      isSystem: 1,
+      color: '#b45309',
+      bgColor: '#fef3c7',
+      sortOrder: 5,
+      permissions: allModulesTrue('all'),
+    },
+  ];
+}
+
+/** Cấu hình chung do HR thiết lập (lưu dạng JSON trong bảng att_general_settings). */
+export type GeneralSettings = {
+  /** Các ngày làm việc trong tuần: 0 = CN, 1 = T2 ... 6 = T7 */
+  workingDays: number[];
+  /** Ca mặc định áp dụng khi nhân viên / phòng ban chưa được gán ca */
+  defaultShiftId: number | null;
+  /** Số phút cho phép đi muộn trước khi tính là "Đi muộn" */
+  lateGraceMinutes: number;
+  /** Số phút cho phép về sớm trước khi tính là "Về sớm" */
+  earlyLeaveGraceMinutes: number;
+  /** Số giờ công chuẩn của 1 ngày */
+  standardHoursPerDay: number;
+};
+
+export type WorkShift = {
+  id: number;
+  code: string;
+  name: string;
+  startTime: string;
+  endTime: string;
+  breakStart: string | null;
+  breakEnd: string | null;
+  workHours: number;
+  isActive: boolean;
+};
+
+export type Holiday = {
+  id: number;
+  date: string;
+  name: string;
+  isPaid: boolean;
+};
+
+export type ShiftAssignment = {
+  id: number;
+  targetType: 'DEPARTMENT' | 'EMPLOYEE';
+  targetCode: string;
+  shiftId: number;
+  shiftName?: string;
+  effectiveFrom: string;
+  effectiveTo: string | null;
+};
+
+export type DailyShiftPlan = {
+  id: number;
+  workDate: string;
+  employeeCode: string;
+  employeeName?: string;
+  departmentName?: string;
+  shiftType: 'FIXED' | 'FLEXIBLE' | 'OFF';
+  shiftId: number | null;
+  shiftName?: string | null;
+  customStartTime: string | null;
+  customEndTime: string | null;
+  customBreakMinutes: number;
+  supportDepartment: string | null;
+  adminHours: number;
+  note: string | null;
+  updatedBy: string | null;
+};
+
+const DEFAULT_GENERAL_SETTINGS: GeneralSettings = {
+  workingDays: [1, 2, 3, 4, 5],
+  defaultShiftId: null,
+  lateGraceMinutes: 5,
+  earlyLeaveGraceMinutes: 5,
+  standardHoursPerDay: 8,
+};
+
+type GeneralRow = RowDataPacket & { settingValue: string };
+type ShiftRow = RowDataPacket & {
+  id: number;
+  code: string;
+  name: string;
+  startTime: string;
+  endTime: string;
+  breakStart: string | null;
+  breakEnd: string | null;
+  workHours: string | number;
+  isActive: number;
+};
+type HolidayRow = RowDataPacket & {
+  id: number;
+  date: string;
+  name: string;
+  isPaid: number;
+};
+type AssignmentRow = RowDataPacket & {
+  id: number;
+  targetType: 'DEPARTMENT' | 'EMPLOYEE';
+  targetCode: string;
+  shiftId: number;
+  shiftName: string | null;
+  effectiveFrom: string;
+  effectiveTo: string | null;
+};
+
+@Injectable()
+export class AttendanceSettingsService {
+  private readonly logger = new Logger(AttendanceSettingsService.name);
+  private readonly pool: Pool;
+  private initPromise?: Promise<void>;
+
+  constructor(configService: ConfigService) {
+    const mysqlPort = Number.parseInt(
+      configService.get<string>('MYSQL_PORT', '3306'),
+      10,
+    );
+    const options: PoolOptions = {
+      host: configService.get<string>('MYSQL_HOST', '127.0.0.1'),
+      port: Number.isNaN(mysqlPort) ? 3306 : mysqlPort,
+      user: configService.get<string>('MYSQL_USER', 'root'),
+      password: configService.get<string>('MYSQL_PASSWORD', ''),
+      database: configService.get<string>('MYSQL_DATABASE', 'mitacosql'),
+      charset: 'utf8mb4',
+      connectionLimit: 5,
+      dateStrings: true,
+      waitForConnections: true,
+    };
+    this.pool = createPool(options);
+  }
+
+  // ---------------------------------------------------------------------------
+  // Khởi tạo bảng (bảng mới, không đụng tới bảng Mitaco cũ)
+  // ---------------------------------------------------------------------------
+  private ensureInitialized() {
+    if (!this.initPromise) {
+      this.initPromise = this.initialize().catch((error) => {
+        this.initPromise = undefined;
+        throw error;
+      });
+    }
+    return this.initPromise;
+  }
+
+  private async initialize() {
+    await this.pool.query(`
+      CREATE TABLE IF NOT EXISTS att_general_settings (
+        settingKey VARCHAR(64) NOT NULL PRIMARY KEY,
+        settingValue TEXT NOT NULL,
+        updatedAt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+      ) DEFAULT CHARSET=utf8mb4
+    `);
+    await this.pool.query(`
+      CREATE TABLE IF NOT EXISTS att_work_shifts (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        code VARCHAR(32) NOT NULL UNIQUE,
+        name VARCHAR(128) NOT NULL,
+        startTime CHAR(5) NOT NULL,
+        endTime CHAR(5) NOT NULL,
+        breakStart CHAR(5) NULL,
+        breakEnd CHAR(5) NULL,
+        workHours DECIMAL(4,2) NOT NULL DEFAULT 8,
+        isActive TINYINT(1) NOT NULL DEFAULT 1,
+        createdAt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        updatedAt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+      ) DEFAULT CHARSET=utf8mb4
+    `);
+    await this.pool.query(`
+      CREATE TABLE IF NOT EXISTS att_holidays (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        holidayDate DATE NOT NULL UNIQUE,
+        name VARCHAR(128) NOT NULL,
+        isPaid TINYINT(1) NOT NULL DEFAULT 1,
+        createdAt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+      ) DEFAULT CHARSET=utf8mb4
+    `);
+    await this.pool.query(`
+      CREATE TABLE IF NOT EXISTS att_shift_assignments (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        targetType ENUM('DEPARTMENT','EMPLOYEE') NOT NULL,
+        targetCode VARCHAR(64) NOT NULL,
+        shiftId INT NOT NULL,
+        effectiveFrom DATE NOT NULL,
+        effectiveTo DATE NULL,
+        createdAt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        INDEX idx_att_shift_target (targetType, targetCode)
+      ) DEFAULT CHARSET=utf8mb4
+    `);
+    await this.pool.query(`
+      CREATE TABLE IF NOT EXISTS att_daily_shift_plans (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        workDate DATE NOT NULL,
+        employeeCode VARCHAR(32) NOT NULL,
+        shiftType ENUM('FIXED','FLEXIBLE','OFF') NOT NULL DEFAULT 'FIXED',
+        shiftId INT NULL,
+        customStartTime CHAR(5) NULL,
+        customEndTime CHAR(5) NULL,
+        customBreakMinutes INT NOT NULL DEFAULT 0,
+        supportDepartment VARCHAR(100) NULL,
+        adminHours DECIMAL(5,2) NOT NULL DEFAULT 0,
+        note VARCHAR(255) NULL,
+        updatedBy VARCHAR(50) NULL,
+        updatedAt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+        UNIQUE KEY uq_daily_plan_date_emp (workDate, employeeCode),
+        INDEX idx_daily_plan_date (workDate),
+        INDEX idx_daily_plan_support (supportDepartment, workDate)
+      ) DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+    `);
+    await this.pool.query(`
+      CREATE TABLE IF NOT EXISTS att_period_locks (
+        monthPeriod VARCHAR(7) NOT NULL PRIMARY KEY,
+        isLocked TINYINT(1) NOT NULL DEFAULT 1,
+        lockedBy VARCHAR(64) NULL,
+        note VARCHAR(255) NULL,
+        updatedAt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+      ) DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+    `);
+    await this.pool.query(`
+      CREATE TABLE IF NOT EXISTS att_user_accounts (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        username VARCHAR(64) NOT NULL UNIQUE,
+        fullName VARCHAR(128) NOT NULL,
+        role VARCHAR(64) NOT NULL DEFAULT 'employee',
+        department VARCHAR(128) NULL,
+        employeeCode VARCHAR(32) NULL,
+        allowedDepartments VARCHAR(500) NULL,
+        passwordHash VARCHAR(255) NULL,
+        isActive TINYINT(1) NOT NULL DEFAULT 1,
+        lastLogin DATETIME NULL,
+        createdAt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        updatedAt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+      ) DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+    `);
+    try {
+      await this.pool.query(`ALTER TABLE att_user_accounts MODIFY COLUMN role VARCHAR(64) NOT NULL DEFAULT 'employee'`);
+    } catch {}
+    try {
+      await this.pool.query(`ALTER TABLE att_user_accounts ADD COLUMN allowedDepartments VARCHAR(500) NULL`);
+    } catch {}
+
+    await this.pool.query(`
+      CREATE TABLE IF NOT EXISTS att_roles (
+        roleKey VARCHAR(64) NOT NULL PRIMARY KEY,
+        label VARCHAR(120) NOT NULL,
+        description VARCHAR(255) NULL,
+        dataScope VARCHAR(24) NOT NULL DEFAULT 'self',
+        isSystem TINYINT(1) NOT NULL DEFAULT 0,
+        color VARCHAR(32) NOT NULL DEFAULT '#334155',
+        bgColor VARCHAR(32) NOT NULL DEFAULT '#f1f5f9',
+        permissionsJson LONGTEXT NOT NULL,
+        sortOrder INT NOT NULL DEFAULT 100,
+        updatedAt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+      ) DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+    `);
+
+    const [roleCount] = await this.pool.query<RowDataPacket[]>(
+      'SELECT COUNT(*) AS total FROM att_roles',
+    );
+    if (Number(roleCount[0]?.total ?? 0) === 0) {
+      for (const r of buildDefaultRolesSeed()) {
+        await this.pool.execute(
+          `INSERT INTO att_roles (roleKey, label, description, dataScope, isSystem, color, bgColor, permissionsJson, sortOrder)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          [
+            r.roleKey,
+            r.label,
+            r.description,
+            r.dataScope,
+            r.isSystem,
+            r.color,
+            r.bgColor,
+            JSON.stringify(r.permissions),
+            r.sortOrder,
+          ],
+        );
+      }
+    }
+    const [accCount] = await this.pool.query<RowDataPacket[]>(
+      'SELECT COUNT(*) AS total FROM att_user_accounts',
+    );
+    if (Number(accCount[0]?.total ?? 0) === 0) {
+      await this.pool.execute(
+        `INSERT INTO att_user_accounts (username, fullName, role, department, isActive)
+         VALUES ('admin', 'Quản trị viên Hệ thống', 'admin', 'Hệ thống', 1)`,
+      );
+    }
+    try {
+      await this.pool.query(
+        `ALTER TABLE att_daily_shift_plans CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`,
+      );
+    } catch {}
+
+    // Tạo sẵn 1 ca hành chính mặc định nếu chưa có ca nào
+    const [shiftCount] = await this.pool.query<RowDataPacket[]>(
+      'SELECT COUNT(*) AS total FROM att_work_shifts',
+    );
+    if (Number(shiftCount[0]?.total ?? 0) === 0) {
+      await this.pool.execute(
+        `INSERT INTO att_work_shifts (code, name, startTime, endTime, breakStart, breakEnd, workHours)
+         VALUES ('HC', 'Ca hành chính', '08:00', '17:00', '12:00', '13:00', 8)`,
+      );
+      this.logger.log('Đã tạo ca mặc định "Ca hành chính" 08:00 - 17:00');
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Cấu hình chung
+  // ---------------------------------------------------------------------------
+  async getGeneralSettings(): Promise<GeneralSettings> {
+    await this.ensureInitialized();
+    const [rows] = await this.pool.execute<GeneralRow[]>(
+      `SELECT settingValue FROM att_general_settings WHERE settingKey = 'general'`,
+    );
+    if (rows.length === 0) {
+      return { ...DEFAULT_GENERAL_SETTINGS };
+    }
+    try {
+      return {
+        ...DEFAULT_GENERAL_SETTINGS,
+        ...(JSON.parse(rows[0].settingValue) as Partial<GeneralSettings>),
+      };
+    } catch {
+      return { ...DEFAULT_GENERAL_SETTINGS };
+    }
+  }
+
+  async updateGeneralSettings(dto: GeneralSettingsDto): Promise<GeneralSettings> {
+    const current = await this.getGeneralSettings();
+    const next: GeneralSettings = {
+      ...current,
+      ...Object.fromEntries(
+        Object.entries(dto).filter(([, value]) => value !== undefined),
+      ),
+    };
+    next.workingDays = Array.from(new Set(next.workingDays))
+      .filter((d) => d >= 0 && d <= 6)
+      .sort();
+
+    await this.pool.execute(
+      `INSERT INTO att_general_settings (settingKey, settingValue)
+       VALUES ('general', ?)
+       ON DUPLICATE KEY UPDATE settingValue = VALUES(settingValue)`,
+      [JSON.stringify(next)],
+    );
+    return next;
+  }
+
+  // ---------------------------------------------------------------------------
+  // Ca làm việc
+  // ---------------------------------------------------------------------------
+  async listShifts(): Promise<WorkShift[]> {
+    await this.ensureInitialized();
+    const [rows] = await this.pool.execute<ShiftRow[]>(
+      `SELECT id, code, name, startTime, endTime, breakStart, breakEnd, workHours, isActive
+       FROM att_work_shifts ORDER BY startTime, code`,
+    );
+    return rows.map((r) => ({
+      id: r.id,
+      code: r.code,
+      name: r.name,
+      startTime: r.startTime,
+      endTime: r.endTime,
+      breakStart: r.breakStart,
+      breakEnd: r.breakEnd,
+      workHours: Number(r.workHours),
+      isActive: Boolean(r.isActive),
+    }));
+  }
+
+  async createShift(dto: WorkShiftDto) {
+    await this.ensureInitialized();
+    const [result] = await this.pool.execute<ResultSetHeader>(
+      `INSERT INTO att_work_shifts (code, name, startTime, endTime, breakStart, breakEnd, workHours, isActive)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        dto.code.trim().toUpperCase(),
+        dto.name.trim(),
+        dto.startTime,
+        dto.endTime,
+        dto.breakStart || null,
+        dto.breakEnd || null,
+        dto.workHours ?? 8,
+        dto.isActive === false ? 0 : 1,
+      ],
+    );
+    return { id: result.insertId };
+  }
+
+  async updateShift(id: number, dto: WorkShiftDto) {
+    await this.ensureInitialized();
+    const [result] = await this.pool.execute<ResultSetHeader>(
+      `UPDATE att_work_shifts
+       SET code = ?, name = ?, startTime = ?, endTime = ?, breakStart = ?, breakEnd = ?, workHours = ?, isActive = ?
+       WHERE id = ?`,
+      [
+        dto.code.trim().toUpperCase(),
+        dto.name.trim(),
+        dto.startTime,
+        dto.endTime,
+        dto.breakStart || null,
+        dto.breakEnd || null,
+        dto.workHours ?? 8,
+        dto.isActive === false ? 0 : 1,
+        id,
+      ],
+    );
+    if (result.affectedRows === 0) throw new NotFoundException('Không tìm thấy ca làm việc');
+    return { id };
+  }
+
+  async deleteShift(id: number) {
+    await this.ensureInitialized();
+    await this.pool.execute('DELETE FROM att_shift_assignments WHERE shiftId = ?', [id]);
+    const [result] = await this.pool.execute<ResultSetHeader>(
+      'DELETE FROM att_work_shifts WHERE id = ?',
+      [id],
+    );
+    if (result.affectedRows === 0) throw new NotFoundException('Không tìm thấy ca làm việc');
+    return { id };
+  }
+
+  // ---------------------------------------------------------------------------
+  // Ngày lễ
+  // ---------------------------------------------------------------------------
+  async listHolidays(year?: number): Promise<Holiday[]> {
+    await this.ensureInitialized();
+    const params: Array<string> = [];
+    let sql = `SELECT id, DATE_FORMAT(holidayDate, '%Y-%m-%d') AS date, name, isPaid FROM att_holidays`;
+    if (year) {
+      sql += ' WHERE holidayDate >= ? AND holidayDate <= ?';
+      params.push(`${year}-01-01`, `${year}-12-31`);
+    }
+    sql += ' ORDER BY holidayDate';
+    const [rows] = await this.pool.execute<HolidayRow[]>(sql, params);
+    return rows.map((r) => ({ id: r.id, date: r.date, name: r.name, isPaid: Boolean(r.isPaid) }));
+  }
+
+  async getHolidayMap(from: string, to: string): Promise<Map<string, Holiday>> {
+    await this.ensureInitialized();
+    const [rows] = await this.pool.execute<HolidayRow[]>(
+      `SELECT id, DATE_FORMAT(holidayDate, '%Y-%m-%d') AS date, name, isPaid
+       FROM att_holidays WHERE holidayDate >= ? AND holidayDate <= ?`,
+      [from, to],
+    );
+    return new Map(
+      rows.map((r) => [r.date, { id: r.id, date: r.date, name: r.name, isPaid: Boolean(r.isPaid) }]),
+    );
+  }
+
+  async createHoliday(dto: HolidayDto) {
+    await this.ensureInitialized();
+    const [result] = await this.pool.execute<ResultSetHeader>(
+      `INSERT INTO att_holidays (holidayDate, name, isPaid) VALUES (?, ?, ?)
+       ON DUPLICATE KEY UPDATE name = VALUES(name), isPaid = VALUES(isPaid)`,
+      [dto.date, dto.name.trim(), dto.isPaid === false ? 0 : 1],
+    );
+    return { id: result.insertId };
+  }
+
+  async deleteHoliday(id: number) {
+    await this.ensureInitialized();
+    await this.pool.execute('DELETE FROM att_holidays WHERE id = ?', [id]);
+    return { id };
+  }
+
+  // ---------------------------------------------------------------------------
+  // Gán ca cho phòng ban / nhân viên
+  // ---------------------------------------------------------------------------
+  async listAssignments(): Promise<ShiftAssignment[]> {
+    await this.ensureInitialized();
+    const [rows] = await this.pool.execute<AssignmentRow[]>(
+      `SELECT a.id, a.targetType, a.targetCode, a.shiftId, s.name AS shiftName,
+              DATE_FORMAT(a.effectiveFrom, '%Y-%m-%d') AS effectiveFrom,
+              DATE_FORMAT(a.effectiveTo, '%Y-%m-%d') AS effectiveTo
+       FROM att_shift_assignments a
+       LEFT JOIN att_work_shifts s ON s.id = a.shiftId
+       ORDER BY a.targetType, a.targetCode, a.effectiveFrom DESC`,
+    );
+    return rows.map((r) => ({ ...r, shiftName: r.shiftName ?? undefined }));
+  }
+
+  async createAssignment(dto: ShiftAssignmentDto) {
+    await this.ensureInitialized();
+    const [result] = await this.pool.execute<ResultSetHeader>(
+      `INSERT INTO att_shift_assignments (targetType, targetCode, shiftId, effectiveFrom, effectiveTo)
+       VALUES (?, ?, ?, ?, ?)`,
+      [dto.targetType, dto.targetCode.trim(), dto.shiftId, dto.effectiveFrom, dto.effectiveTo || null],
+    );
+    return { id: result.insertId };
+  }
+
+  async deleteAssignment(id: number) {
+    await this.ensureInitialized();
+    await this.pool.execute('DELETE FROM att_shift_assignments WHERE id = ?', [id]);
+    return { id };
+  }
+
+  // ---------------------------------------------------------------------------
+  // Phân ca từng người từng ngày, Ca linh hoạt, Điều động hỗ trợ & Giờ HC
+  // ---------------------------------------------------------------------------
+  async listDailyPlans(
+    startDate: string,
+    endDate: string,
+    departmentName?: string,
+  ): Promise<DailyShiftPlan[]> {
+    await this.ensureInitialized();
+    let sql = `
+      SELECT
+        p.id,
+        DATE_FORMAT(p.workDate, '%Y-%m-%d') AS workDate,
+        p.employeeCode,
+        nv.TenNhanVien AS employeeName,
+        pb.TenPhongBan AS departmentName,
+        p.shiftType,
+        p.shiftId,
+        s.name AS shiftName,
+        p.customStartTime,
+        p.customEndTime,
+        p.customBreakMinutes,
+        p.supportDepartment,
+        p.adminHours,
+        p.note,
+        p.updatedBy
+      FROM att_daily_shift_plans p
+      LEFT JOIN NHANVIEN nv ON p.employeeCode COLLATE utf8mb4_unicode_ci = nv.MaNhanVien COLLATE utf8mb4_unicode_ci
+      LEFT JOIN PHONGBAN pb ON nv.MaPhongBan = pb.MaPhongBan
+      LEFT JOIN att_work_shifts s ON p.shiftId = s.id
+      WHERE p.workDate BETWEEN ? AND ?
+    `;
+    const params: any[] = [startDate, endDate];
+    if (departmentName) {
+      sql += ` AND (pb.TenPhongBan = ? OR p.supportDepartment = ?) `;
+      params.push(departmentName, departmentName);
+    }
+    sql += ` ORDER BY p.workDate ASC, p.employeeCode ASC`;
+
+    const [rows] = await this.pool.query<RowDataPacket[]>(sql, params);
+    return rows.map((r) => ({
+      id: Number(r.id),
+      workDate: String(r.workDate),
+      employeeCode: String(r.employeeCode),
+      employeeName: r.employeeName || undefined,
+      departmentName: r.departmentName || undefined,
+      shiftType: (r.shiftType || 'FIXED') as 'FIXED' | 'FLEXIBLE' | 'OFF',
+      shiftId: r.shiftId != null ? Number(r.shiftId) : null,
+      shiftName: r.shiftName || null,
+      customStartTime: r.customStartTime || null,
+      customEndTime: r.customEndTime || null,
+      customBreakMinutes: Number(r.customBreakMinutes || 0),
+      supportDepartment: r.supportDepartment || null,
+      adminHours: Number(r.adminHours || 0),
+      note: r.note || null,
+      updatedBy: r.updatedBy || null,
+    }));
+  }
+
+  private async assertEmployeeInDepartment(employeeCode: string, scopedDepartment: string) {
+    const [rows] = await this.pool.query<RowDataPacket[]>(
+      `SELECT pb.TenPhongBan AS departmentName
+       FROM NHANVIEN nv
+       LEFT JOIN PHONGBAN pb ON nv.MaPhongBan = pb.MaPhongBan
+       WHERE nv.MaNhanVien = ?`,
+      [employeeCode],
+    );
+    const actualDept = rows[0]?.departmentName || '';
+    if (actualDept !== scopedDepartment) {
+      throw new ForbiddenException(
+        `Bạn chỉ có quyền phân ca cho nhân sự thuộc bộ phận "${scopedDepartment}" (NV ${employeeCode} thuộc "${actualDept}").`,
+      );
+    }
+  }
+
+  async upsertDailyPlan(
+    dto: DailyShiftPlanDto,
+    updatedBy?: string,
+    scopedDepartment?: string,
+  ) {
+    await this.ensureInitialized();
+    const empCode = dto.employeeCode.trim();
+    if (scopedDepartment) {
+      await this.assertEmployeeInDepartment(empCode, scopedDepartment);
+    }
+
+    const supportDept = dto.supportDepartment?.trim() || null;
+    const [result] = await this.pool.execute<ResultSetHeader>(
+      `INSERT INTO att_daily_shift_plans
+         (workDate, employeeCode, shiftType, shiftId, customStartTime, customEndTime, customBreakMinutes, supportDepartment, adminHours, note, updatedBy)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       ON DUPLICATE KEY UPDATE
+         shiftType = VALUES(shiftType),
+         shiftId = VALUES(shiftId),
+         customStartTime = VALUES(customStartTime),
+         customEndTime = VALUES(customEndTime),
+         customBreakMinutes = VALUES(customBreakMinutes),
+         supportDepartment = VALUES(supportDepartment),
+         adminHours = VALUES(adminHours),
+         note = VALUES(note),
+         updatedBy = VALUES(updatedBy)`,
+      [
+        dto.workDate,
+        empCode,
+        dto.shiftType,
+        dto.shiftType === 'FIXED' ? (dto.shiftId ?? null) : null,
+        dto.shiftType === 'FLEXIBLE' ? (dto.customStartTime ?? null) : null,
+        dto.shiftType === 'FLEXIBLE' ? (dto.customEndTime ?? null) : null,
+        dto.shiftType === 'FLEXIBLE' ? Number(dto.customBreakMinutes ?? 0) : 0,
+        supportDept,
+        Number(dto.adminHours ?? 0),
+        dto.note?.trim() || null,
+        updatedBy || null,
+      ],
+    );
+    return { id: result.insertId, workDate: dto.workDate, employeeCode: empCode };
+  }
+
+  async batchUpsertDailyPlans(
+    items: DailyShiftPlanDto[],
+    updatedBy?: string,
+    scopedDepartment?: string,
+  ) {
+    await this.ensureInitialized();
+    let count = 0;
+    for (const item of items) {
+      await this.upsertDailyPlan(item, updatedBy, scopedDepartment);
+      count++;
+    }
+    return { success: true, count };
+  }
+
+  async deleteDailyPlan(id: number, scopedDepartment?: string) {
+    await this.ensureInitialized();
+    if (scopedDepartment) {
+      const [rows] = await this.pool.query<RowDataPacket[]>(
+        `SELECT employeeCode FROM att_daily_shift_plans WHERE id = ?`,
+        [id],
+      );
+      if (rows[0]?.employeeCode) {
+        await this.assertEmployeeInDepartment(String(rows[0].employeeCode), scopedDepartment);
+      }
+    }
+    await this.pool.execute('DELETE FROM att_daily_shift_plans WHERE id = ?', [id]);
+    return { id };
+  }
+
+  // ---------------------------------------------------------------------------
+  // Chốt công tháng (lưu MySQL thay cho localStorage)
+  // ---------------------------------------------------------------------------
+  async listPeriodLocks() {
+    await this.ensureInitialized();
+    const [rows] = await this.pool.query<RowDataPacket[]>(
+      `SELECT monthPeriod, isLocked, lockedBy, note,
+              DATE_FORMAT(updatedAt, '%Y-%m-%d %H:%i') AS updatedAt
+       FROM att_period_locks
+       ORDER BY monthPeriod DESC`,
+    );
+    return rows.map((r) => ({
+      monthPeriod: String(r.monthPeriod),
+      isLocked: Boolean(Number(r.isLocked) === 1),
+      lockedBy: r.lockedBy || null,
+      note: r.note || null,
+      updatedAt: r.updatedAt || null,
+    }));
+  }
+
+  async setPeriodLock(
+    monthPeriod: string,
+    isLocked: boolean,
+    lockedBy?: string,
+    note?: string,
+  ) {
+    await this.ensureInitialized();
+    await this.pool.execute(
+      `INSERT INTO att_period_locks (monthPeriod, isLocked, lockedBy, note)
+       VALUES (?, ?, ?, ?)
+       ON DUPLICATE KEY UPDATE
+         isLocked = VALUES(isLocked),
+         lockedBy = VALUES(lockedBy),
+         note = VALUES(note)`,
+      [monthPeriod, isLocked ? 1 : 0, lockedBy || null, note || null],
+    );
+    return { monthPeriod, isLocked };
+  }
+
+  // ---------------------------------------------------------------------------
+  // Tài khoản người dùng & Phân quyền động (lưu MySQL)
+  // ---------------------------------------------------------------------------
+  getRbacModules() {
+    return RBAC_MODULES;
+  }
+
+  async listRoles() {
+    await this.ensureInitialized();
+    const [rows] = await this.pool.query<RowDataPacket[]>(
+      `SELECT roleKey, label, description, dataScope, isSystem, color, bgColor, permissionsJson, sortOrder
+       FROM att_roles
+       ORDER BY sortOrder ASC, roleKey ASC`,
+    );
+    return rows.map((r) => {
+      let permissions: Record<string, RoleModulePermission> = {};
+      try {
+        permissions = JSON.parse(String(r.permissionsJson || '{}'));
+      } catch {
+        permissions = {};
+      }
+      return {
+        roleKey: String(r.roleKey),
+        label: String(r.label),
+        description: r.description ? String(r.description) : '',
+        dataScope: (r.dataScope || 'self') as DataScope,
+        isSystem: Boolean(Number(r.isSystem) === 1),
+        color: String(r.color || '#334155'),
+        bgColor: String(r.bgColor || '#f1f5f9'),
+        sortOrder: Number(r.sortOrder ?? 100),
+        permissions,
+      };
+    });
+  }
+
+  async upsertRole(dto: {
+    roleKey: string;
+    label: string;
+    description?: string;
+    dataScope?: DataScope;
+    color?: string;
+    bgColor?: string;
+    sortOrder?: number;
+    permissions?: Record<string, Partial<RoleModulePermission>>;
+  }) {
+    await this.ensureInitialized();
+    const key = String(dto.roleKey || '')
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9_-]/g, '_');
+    if (!key || key.length < 2) {
+      throw new BadRequestException('Mã vai trò (roleKey) phải có ít nhất 2 ký tự (a-z, 0-9, _, -).');
+    }
+    if (!dto.label || !dto.label.trim()) {
+      throw new BadRequestException('Tên vai trò không được để trống.');
+    }
+
+    const defaultScope: DataScope =
+      dto.dataScope === 'all' || dto.dataScope === 'department' || dto.dataScope === 'self'
+        ? dto.dataScope
+        : 'self';
+
+    const normalizedPerms: Record<string, RoleModulePermission> = {};
+    for (const m of RBAC_MODULES) {
+      const p = dto.permissions?.[m.key] || {};
+      normalizedPerms[m.key] = makePerm(Boolean(p.view), {
+        create: Boolean(p.create),
+        edit: Boolean(p.edit),
+        delete: Boolean(p.delete),
+        approve: Boolean(p.approve),
+        export: Boolean(p.export),
+        scope:
+          p.scope === 'all' || p.scope === 'department' || p.scope === 'self'
+            ? p.scope
+            : defaultScope,
+      });
+    }
+
+    await this.pool.execute(
+      `INSERT INTO att_roles (roleKey, label, description, dataScope, isSystem, color, bgColor, permissionsJson, sortOrder)
+       VALUES (?, ?, ?, ?, 0, ?, ?, ?, ?)
+       ON DUPLICATE KEY UPDATE
+         label = VALUES(label),
+         description = VALUES(description),
+         dataScope = VALUES(dataScope),
+         color = VALUES(color),
+         bgColor = VALUES(bgColor),
+         permissionsJson = VALUES(permissionsJson),
+         sortOrder = VALUES(sortOrder)`,
+      [
+        key,
+        dto.label.trim(),
+        dto.description?.trim() || '',
+        defaultScope,
+        dto.color?.trim() || '#334155',
+        dto.bgColor?.trim() || '#f1f5f9',
+        JSON.stringify(normalizedPerms),
+        Number.isFinite(Number(dto.sortOrder)) ? Number(dto.sortOrder) : 50,
+      ],
+    );
+
+    const roles = await this.listRoles();
+    return roles.find((r) => r.roleKey === key);
+  }
+
+  async deleteRole(roleKey: string) {
+    await this.ensureInitialized();
+    const [existing] = await this.pool.query<RowDataPacket[]>(
+      'SELECT roleKey, isSystem FROM att_roles WHERE roleKey = ? LIMIT 1',
+      [roleKey],
+    );
+    if (existing.length === 0) {
+      throw new NotFoundException(`Không tìm thấy vai trò "${roleKey}".`);
+    }
+    if (Number(existing[0].isSystem) === 1) {
+      throw new BadRequestException('Không thể xóa vai trò mặc định của hệ thống (chỉ có thể chỉnh sửa quyền).');
+    }
+    const [used] = await this.pool.query<RowDataPacket[]>(
+      'SELECT COUNT(*) AS cnt FROM att_user_accounts WHERE role = ?',
+      [roleKey],
+    );
+    const usedCount = Number(used[0]?.cnt ?? 0);
+    if (usedCount > 0) {
+      throw new BadRequestException(
+        `Đang có ${usedCount} tài khoản gắn vai trò "${roleKey}". Vui lòng chuyển các tài khoản này sang vai trò khác trước khi xóa.`,
+      );
+    }
+    await this.pool.execute('DELETE FROM att_roles WHERE roleKey = ?', [roleKey]);
+    return { roleKey, deleted: true };
+  }
+
+  async resetDefaultRoles() {
+    await this.ensureInitialized();
+    for (const r of buildDefaultRolesSeed()) {
+      await this.pool.execute(
+        `INSERT INTO att_roles (roleKey, label, description, dataScope, isSystem, color, bgColor, permissionsJson, sortOrder)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+         ON DUPLICATE KEY UPDATE
+           label = VALUES(label),
+           description = VALUES(description),
+           dataScope = VALUES(dataScope),
+           color = VALUES(color),
+           bgColor = VALUES(bgColor),
+           permissionsJson = VALUES(permissionsJson),
+           sortOrder = VALUES(sortOrder)`,
+        [
+          r.roleKey,
+          r.label,
+          r.description,
+          r.dataScope,
+          r.isSystem,
+          r.color,
+          r.bgColor,
+          JSON.stringify(r.permissions),
+          r.sortOrder,
+        ],
+      );
+    }
+    return this.listRoles();
+  }
+
+  async hasRolePermission(
+    roleKey: string | undefined,
+    moduleKey: string,
+    action: keyof Omit<RoleModulePermission, 'scope'> = 'view',
+  ): Promise<boolean> {
+    if (!roleKey || roleKey === 'admin') return true;
+    const roles = await this.listRoles();
+    const role = roles.find((r) => r.roleKey === roleKey);
+    if (!role) return false;
+    return Boolean(role.permissions?.[moduleKey]?.[action]);
+  }
+
+  async listUserAccounts() {
+    await this.ensureInitialized();
+    const [rows] = await this.pool.query<RowDataPacket[]>(
+      `SELECT id, username, fullName, role, department, employeeCode, allowedDepartments, isActive,
+              DATE_FORMAT(COALESCE(lastLogin, updatedAt), '%d/%m/%Y %H:%i') AS lastLogin
+       FROM att_user_accounts
+       ORDER BY id ASC`,
+    );
+    return rows.map((r) => ({
+      id: Number(r.id),
+      username: String(r.username),
+      fullName: String(r.fullName),
+      role: String(r.role),
+      department: r.department || '',
+      employeeCode: r.employeeCode || '',
+      allowedDepartments: r.allowedDepartments || '',
+      active: Boolean(Number(r.isActive) === 1),
+      lastLogin: r.lastLogin || 'Chưa đăng nhập',
+    }));
+  }
+
+  async upsertUserAccount(dto: {
+    id?: number;
+    username: string;
+    fullName: string;
+    role: string;
+    department?: string;
+    employeeCode?: string;
+    allowedDepartments?: string;
+    password?: string;
+    active?: boolean;
+  }) {
+    await this.ensureInitialized();
+    const pwdHash = dto.password
+      ? createHash('sha256').update(dto.password).digest('hex')
+      : null;
+
+    if (dto.id) {
+      if (pwdHash) {
+        await this.pool.execute(
+          `UPDATE att_user_accounts
+           SET username = ?, fullName = ?, role = ?, department = ?, employeeCode = ?, allowedDepartments = ?, isActive = ?, passwordHash = ?
+           WHERE id = ?`,
+          [
+            dto.username.trim(),
+            dto.fullName.trim(),
+            dto.role,
+            dto.department?.trim() || null,
+            dto.employeeCode?.trim() || null,
+            dto.allowedDepartments?.trim() || null,
+            dto.active === false ? 0 : 1,
+            pwdHash,
+            dto.id,
+          ],
+        );
+      } else {
+        await this.pool.execute(
+          `UPDATE att_user_accounts
+           SET username = ?, fullName = ?, role = ?, department = ?, employeeCode = ?, allowedDepartments = ?, isActive = ?
+           WHERE id = ?`,
+          [
+            dto.username.trim(),
+            dto.fullName.trim(),
+            dto.role,
+            dto.department?.trim() || null,
+            dto.employeeCode?.trim() || null,
+            dto.allowedDepartments?.trim() || null,
+            dto.active === false ? 0 : 1,
+            dto.id,
+          ],
+        );
+      }
+      return { id: dto.id, username: dto.username.trim() };
+    }
+
+    const [res] = await this.pool.execute<ResultSetHeader>(
+      `INSERT INTO att_user_accounts (username, fullName, role, department, employeeCode, allowedDepartments, passwordHash, isActive)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+       ON DUPLICATE KEY UPDATE
+         fullName = VALUES(fullName),
+         role = VALUES(role),
+         department = VALUES(department),
+         employeeCode = VALUES(employeeCode),
+         allowedDepartments = VALUES(allowedDepartments),
+         isActive = VALUES(isActive),
+         passwordHash = COALESCE(VALUES(passwordHash), passwordHash)`,
+      [
+        dto.username.trim(),
+        dto.fullName.trim(),
+        dto.role,
+        dto.department?.trim() || null,
+        dto.employeeCode?.trim() || null,
+        dto.allowedDepartments?.trim() || null,
+        pwdHash,
+        dto.active === false ? 0 : 1,
+      ],
+    );
+    return { id: res.insertId, username: dto.username.trim() };
+  }
+
+  async toggleUserAccountStatus(id: number, active: boolean) {
+    await this.ensureInitialized();
+    await this.pool.execute(
+      `UPDATE att_user_accounts SET isActive = ? WHERE id = ?`,
+      [active ? 1 : 0, id],
+    );
+    return { id, active };
+  }
+
+  async syncAccountsFromEmployees() {
+    await this.ensureInitialized();
+    const [emps] = await this.pool.query<RowDataPacket[]>(
+      `SELECT TRIM(nv.MaNhanVien) AS employeeCode, nv.TenNhanVien AS fullName, pb.TenPhongBan AS department
+       FROM NHANVIEN nv
+       LEFT JOIN PHONGBAN pb ON pb.MaPhongBan = nv.MaPhongBan
+       WHERE COALESCE(nv.NghiViecTamThoi, 0) = 0
+         AND (nv.UserEnable IS NULL OR nv.UserEnable = 'True')
+         AND nv.MaNhanVien IS NOT NULL AND TRIM(nv.MaNhanVien) <> ''`,
+    );
+    const [existing] = await this.pool.query<RowDataPacket[]>(
+      `SELECT username, employeeCode FROM att_user_accounts`,
+    );
+    const existingKeys = new Set<string>();
+    for (const r of existing) {
+      if (r.username) existingKeys.add(String(r.username).trim().toLowerCase());
+      if (r.employeeCode) existingKeys.add(String(r.employeeCode).trim().toLowerCase());
+    }
+
+    let createdCount = 0;
+    for (const emp of emps) {
+      const code = String(emp.employeeCode || '').trim();
+      if (!code || existingKeys.has(code.toLowerCase())) continue;
+      existingKeys.add(code.toLowerCase());
+      await this.pool.execute(
+        `INSERT INTO att_user_accounts (username, fullName, role, department, employeeCode, isActive)
+         VALUES (?, ?, 'employee', ?, ?, 1)`,
+        [code, String(emp.fullName || code).trim(), emp.department || null, code],
+      );
+      createdCount++;
+    }
+    return { createdCount, totalActiveEmployees: emps.length };
+  }
+
+  async deleteUserAccount(id: number) {
+    await this.ensureInitialized();
+    await this.pool.execute('DELETE FROM att_user_accounts WHERE id = ?', [id]);
+    return { id };
+  }
+}
+
