@@ -1,29 +1,20 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Bell, LogOut, Menu, Search } from 'lucide-react';
+import { Bell, Menu, Search } from 'lucide-react';
 import BrandLogo from '../components/BrandLogo';
 import { MENU_GROUPS, ROLES, canAccess } from '../config/roles';
 import { useAuth } from '../context/AuthContext';
-
-function initials(name = '') {
-  const parts = name.trim().split(/\s+/);
-  if (parts.length === 0) return '?';
-  const last = parts[parts.length - 1] || '';
-  const first = parts.length > 1 ? parts[0] : '';
-  return `${first.charAt(0)}${last.charAt(0)}`.toUpperCase();
-}
+import UserCard from './UserCard';
 
 export default function Topbar({ onToggleSidebar }) {
-  const { user, logout, rolesMap } = useAuth();
+  const { user, rolesMap } = useAuth();
   const navigate = useNavigate();
   const currentRoleLabel = rolesMap?.[user?.role]?.label || ROLES[user?.role]?.label || user?.role;
 
-  const [menuOpen, setMenuOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [searchFocused, setSearchFocused] = useState(false);
 
-  const userMenuRef = useRef(null);
   const searchWrapRef = useRef(null);
   const searchInputRef = useRef(null);
   const notifRef = useRef(null);
@@ -52,13 +43,11 @@ export default function Topbar({ onToggleSidebar }) {
 
   useEffect(() => {
     const handleClickOutside = (e) => {
-      if (userMenuRef.current && !userMenuRef.current.contains(e.target)) setMenuOpen(false);
       if (searchWrapRef.current && !searchWrapRef.current.contains(e.target)) setSearchFocused(false);
       if (notifRef.current && !notifRef.current.contains(e.target)) setNotifOpen(false);
     };
     const handleKeyDown = (e) => {
       if (e.key === 'Escape') {
-        setMenuOpen(false);
         setSearchFocused(false);
         setNotifOpen(false);
       }
@@ -85,11 +74,28 @@ export default function Topbar({ onToggleSidebar }) {
   return (
     <header className="topbar">
       <div className="topbar-left">
-        <button type="button" className="icon-btn" onClick={onToggleSidebar} aria-label="Mở menu điều hướng">
+        <button
+          type="button"
+          className="icon-btn"
+          onClick={onToggleSidebar}
+          aria-label="Mở menu điều hướng"
+          title="Thu gọn / Mở rộng Menu"
+        >
           <Menu size={20} />
         </button>
-        <BrandLogo />
-        <span className="topbar-title">CHẤM CÔNG NỘI BỘ</span>
+
+        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+          <BrandLogo />
+          <div
+            className="navbar-brand-divider"
+            style={{
+              height: '22px',
+              width: '1px',
+              backgroundColor: 'var(--border-color, #e2e8f0)',
+            }}
+          />
+          <h1 className="topbar-title">CHẤM CÔNG &amp; TÍNH LƯƠNG</h1>
+        </div>
       </div>
 
       <div className="topbar-right">
@@ -170,44 +176,7 @@ export default function Topbar({ onToggleSidebar }) {
           )}
         </div>
 
-        <div
-          className="user-chip"
-          ref={userMenuRef}
-          role="button"
-          tabIndex={0}
-          aria-expanded={menuOpen}
-          aria-haspopup="menu"
-          onClick={() => setMenuOpen((v) => !v)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' || e.key === ' ') {
-              e.preventDefault();
-              setMenuOpen((v) => !v);
-            }
-          }}
-        >
-          <div className="user-chip-text">
-            <div className="user-chip-name">{user?.employeeName}</div>
-            <div className="user-chip-role">{currentRoleLabel}</div>
-          </div>
-          <div className="avatar" aria-hidden="true">{initials(user?.employeeName)}</div>
-
-          {menuOpen && (
-            <div className="user-menu" role="menu" onClick={(e) => e.stopPropagation()}>
-              <div className="user-menu-info">
-                <strong>{user?.employeeName}</strong>
-                <span>Mã NV: {user?.employeeCode}</span>
-                <span>{user?.departmentName}</span>
-                <span style={{ color: 'var(--success-dark)', fontWeight: 600 }}>
-                  Vai trò: {currentRoleLabel}
-                </span>
-              </div>
-
-              <button type="button" role="menuitem" className="user-menu-item" onClick={logout}>
-                <LogOut size={15} aria-hidden="true" /> Đăng xuất
-              </button>
-            </div>
-          )}
-        </div>
+        <UserCard />
       </div>
     </header>
   );
