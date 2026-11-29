@@ -11,6 +11,7 @@ export interface AuthUserProfile {
   role: 'employee' | 'manager' | 'hr' | 'director' | 'admin';
   hrmId?: string | number | null;
   username?: string;
+  avatar?: string | null;
 }
 
 @Injectable()
@@ -76,6 +77,39 @@ export class AuthService {
     return 'employee';
   }
 
+  private normalizeAvatarUrl(rawAvatar: any, baseUrl: string): string | null {
+    if (!rawAvatar || typeof rawAvatar !== 'string') return null;
+    const trimmed = rawAvatar.trim();
+    if (!trimmed) return null;
+    if (/^(https?:\/\/|data:)/i.test(trimmed)) return trimmed;
+    const cleanBase = baseUrl.replace(/\/+$/, '');
+    return trimmed.startsWith('/') ? `${cleanBase}${trimmed}` : `${cleanBase}/${trimmed}`;
+  }
+
+  private async fetchHrmProfile(token?: string, rawCookieHeader?: string): Promise<Record<string, any> | null> {
+    const primaryBase = this.getHrmBaseUrl();
+    const headers: Record<string, string> = { Accept: 'application/json' };
+    if (token) headers.Authorization = `Bearer ${token}`;
+    if (rawCookieHeader) headers.Cookie = rawCookieHeader;
+
+    for (const url of [`${primaryBase}/users/me`, `${primaryBase}/api/v1/auth/me`]) {
+      try {
+        const res = await fetch(url, { headers, signal: AbortSignal.timeout(5000) });
+        if (res.status === 401 || res.status === 403) {
+          throw new UnauthorizedException('Phiên đăng nhập HRM đã hết hạn hoặc không hợp lệ.');
+        }
+        if (res.ok) {
+          const data: any = await res.json();
+          const profile = data?.user || data?.data || data;
+          if (profile && typeof profile === 'object') return profile;
+        }
+      } catch (err: any) {
+        if (err instanceof UnauthorizedException) throw err;
+      }
+    }
+    return null;
+  }
+
   private async resolveEmployeeProfile(
     usernameOrCode: string,
     hrmUserData?: Record<string, any> | null,
@@ -120,6 +154,16 @@ export class AuthService {
         'employee',
     );
 
+    const primaryBase = this.getHrmBaseUrl();
+    const rawAvatar =
+      hrmUserData?.avatar ||
+      hrmUserData?.avatarUrl ||
+      hrmUserData?.avatar_url ||
+      hrmUserData?.photo ||
+      hrmUserData?.photoUrl ||
+      jwtPayload?.avatar ||
+      null;
+
     return {
       employeeCode: matchedEmp?.employeeCode || codeCandidate || usernameOrCode,
       machineUserId: matchedEmp?.machineUserId ? Number(matchedEmp.machineUserId) : null,
@@ -135,13 +179,14 @@ export class AuthService {
       departmentName:
         matchedEmp?.departmentName ||
         hrmUserData?.departmentName ||
-        hrmUserData?.department?.name ||
+        (typeof hrmUserData?.department === 'string' ? hrmUserData.department : hrmUserData?.department?.name) ||
         jwtPayload?.departmentName ||
         'Chưa phân bổ',
-      title: matchedEmp?.title || hrmUserData?.title || hrmUserData?.positionName || '',
+      title: matchedEmp?.title || hrmUserData?.title || hrmUserData?.position || hrmUserData?.positionName || '',
       role,
       hrmId: hrmUserData?.id || hrmUserData?.hrmId || jwtPayload?.hrmId || jwtPayload?.sub || null,
       username: hrmUserData?.username || jwtPayload?.username || usernameOrCode,
+      avatar: this.normalizeAvatarUrl(rawAvatar, primaryBase),
     };
   }
 
@@ -232,7 +277,15 @@ export class AuthService {
       responseData.data?.refreshToken;
 
     const payload = this.decodeJwtPayload(accessToken);
-    const hrmUser = responseData.user || responseData.data?.user || null;
+    let hrmUser = responseData.user || responseData.data?.user || null;
+    try {
+      const fetchedProfile = await this.fetchHrmProfile(accessToken);
+      if (fetchedProfile) {
+        hrmUser = { ...(hrmUser || {}), ...fetchedProfile };
+      }
+    } catch {
+      // Giữ profile từ response login nếu /users/me tạm thời không phản hồi
+    }
     const user = await this.resolveEmployeeProfile(username.trim(), hrmUser, payload);
 
     return {
@@ -249,29 +302,14 @@ export class AuthService {
       throw new UnauthorizedException('Chưa đăng nhập.');
     }
 
-    const primaryBase = this.getHrmBaseUrl();
-    const headers: Record<string, string> = { Accept: 'application/json' };
-    if (token) headers.Authorization = `Bearer ${token}`;
-    if (rawCookieHeader) headers.Cookie = rawCookieHeader;
-
-    // Ưu tiên xác minh phiên trực tiếp với HRM nếu kết nối được
-    try {
-      const res = await fetch(`${primaryBase}/api/v1/auth/me`, { headers });
-      if (res.ok) {
-        const data: any = await res.json();
-        const hrmUser = data?.user || data?.data || data;
-        const payload = token ? this.decodeJwtPayload(token) : null;
-        return this.resolveEmployeeProfile(
-          hrmUser?.username || hrmUser?.employeeCode || '',
-          hrmUser,
-          payload,
-        );
-      }
-      if (res.status === 401 || res.status === 403) {
-        throw new UnauthorizedException('Phiên đăng nhập HRM đã hết hạn hoặc không hợp lệ.');
-      }
-    } catch (err: any) {
-      if (err instanceof UnauthorizedException) throw err;
+    const hrmUser = await this.fetchHrmProfile(token, rawCookieHeader);
+    if (hrmUser) {
+      const payload = token ? this.decodeJwtPayload(token) : null;
+      return this.resolveEmployeeProfile(
+        hrmUser?.username || hrmUser?.employeeCode || '',
+        hrmUser,
+        payload,
+      );
     }
 
     // Fallback: giải mã JWT hợp lệ còn hạn khi HRM tạm thời không phản hồi
