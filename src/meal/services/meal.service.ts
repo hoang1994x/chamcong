@@ -644,15 +644,15 @@ export class MealService {
       // Ignore
     }
 
-    const existingMap = new Set<string>();
+    const manualEditedMap = new Set<string>();
     if (!overwriteManual) {
       const [existing] = await this.pool.execute<RowDataPacket[]>(
-        `SELECT employeeCode, day, symbol FROM att_meal_daily_records WHERE year = ? AND month = ? AND day > 0`,
+        `SELECT employeeCode, day, symbol, updatedBy FROM att_meal_daily_records WHERE year = ? AND month = ? AND day > 0`,
         [year, month],
       );
       for (const r of existing) {
-        if (String(r.symbol || '').trim() !== '') {
-          existingMap.add(`${String(r.employeeCode || '').trim()}__${r.day}`);
+        if (String(r.symbol || '').trim() !== '' && r.updatedBy && r.updatedBy !== 'SYSTEM_SYNC') {
+          manualEditedMap.add(`${String(r.employeeCode || '').trim()}__${r.day}`);
         }
       }
     }
@@ -665,7 +665,7 @@ export class MealService {
       if (!code) continue;
 
       for (let d = 1; d <= daysInMonth; d++) {
-        if (!overwriteManual && existingMap.has(`${code}__${d}`)) {
+        if (!overwriteManual && manualEditedMap.has(`${code}__${d}`)) {
           continue;
         }
         const dateStr = `${monthStr}-${String(d).padStart(2, '0')}`;
