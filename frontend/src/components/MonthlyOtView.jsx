@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { CheckCircle2, Edit3, Factory, Lock, Save, Unlock, X, Zap } from 'lucide-react';
+import { CheckCircle2, Edit3, Lock, Save, Unlock, X, Zap } from 'lucide-react';
 import { apiPost, apiPut } from '../api';
 
 export default function MonthlyOtView({
@@ -268,29 +268,6 @@ export default function MonthlyOtView({
           </span>
           <span className="legend-item" style={{ fontSize: '0.78rem', color: '#6d28d9' }}>
             * Có dấu chấm = Quản đốc đã chỉnh sửa
-          </span>
-        </div>
-
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '8px',
-            padding: '8px 12px',
-            background: '#f8fafc',
-            border: '1px solid #e2e8f0',
-            borderRadius: '6px',
-            fontSize: '0.82rem',
-            color: '#334155',
-            marginTop: '10px',
-            width: '100%',
-          }}
-        >
-          <Factory size={16} style={{ color: '#4f46e5', flexShrink: 0 }} aria-hidden="true" />
-          <span>
-            {canEditOt && !isMonthLocked
-              ? 'Quản đốc / Quản lý: Bấm trực tiếp vào ô ngày của công nhân / nhân viên xưởng / nhóm lương khoán để chỉnh sửa giờ tăng ca. Khi Quản lý bấm "Khóa chốt OT", dữ liệu sẽ được chốt cố định.'
-              : 'Bấm trực tiếp vào từng ô giờ tăng ca để xem chi tiết giờ vào/ra và lịch sử quẹt thẻ của ngày đó.'}
           </span>
         </div>
       </div>

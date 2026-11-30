@@ -55,26 +55,6 @@ export default function MonthlyHoursView({
             <span className="legend-tag tag-weekend">N</span> Cuối tuần
           </span>
         </div>
-
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '8px',
-            padding: '8px 12px',
-            background: '#f8fafc',
-            border: '1px solid #e2e8f0',
-            borderRadius: '6px',
-            fontSize: '0.82rem',
-            color: '#334155',
-            marginTop: '10px',
-          }}
-        >
-          <span style={{ fontSize: '1rem' }}>🏭</span>
-          <span>
-            <strong>Quy chế tăng ca:</strong> Đối với <strong>Công nhân các phân xưởng (PX1,3; PX2,4; PX5)</strong>, không cần làm đề nghị tăng ca vì Quản đốc trực tiếp điều phối và kiểm soát (giờ dôi dư sau ca tự động tính +OT theo block 15p). Đối với <strong>Khối Cơ điện, Kỹ thuật và Văn phòng</strong> (CĐ, ĐBCL, KTCL, KHKV...), giờ tăng ca bắt buộc kiểm soát theo <strong>Đơn đề nghị tăng ca duyệt (Request)</strong>.
-          </span>
-        </div>
       </div>
 
       <div className="table-responsive matrix-container">
