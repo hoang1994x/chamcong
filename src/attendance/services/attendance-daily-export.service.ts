@@ -200,6 +200,7 @@ export class AttendanceDailyExportService {
           pb.TenPhongBan
         FROM NHANVIEN nv
         LEFT JOIN PHONGBAN pb ON pb.MaPhongBan = nv.MaPhongBan
+        WHERE COALESCE(nv.NghiViecTamThoi, 0) = 0 AND COALESCE(nv.UserEnable, 'True') <> 'False'
         ORDER BY pb.TenPhongBan, nv.MaNhanVien, nv.MaChamCong
       `,
     );
