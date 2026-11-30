@@ -9,15 +9,20 @@ import {
   Trash2,
   Save,
   Search,
+  Users,
+  Wallet,
+  BadgeDollarSign,
+  CheckCircle2,
 } from 'lucide-react';
 import PageHeader from '../components/PageHeader';
+import KpiCard from '../components/KpiCard';
 import Toast from '../components/Toast';
 import useToast from '../hooks/useToast';
 import { apiDelete, apiGet, apiPost, apiPut, thisMonthStr, todayStr } from '../api';
 import { useAuth } from '../context/AuthContext';
 
 const MEAL_SYMBOLS = [
-  { value: '', label: 'Trống', desc: 'Chưa chấm' },
+  { value: '', label: '—', desc: 'Chưa chấm' },
   { value: '1', label: '1', desc: 'Có ăn trưa' },
   { value: 'CC', label: 'CC', desc: 'Cắt cơm' },
   { value: 'CĐ', label: 'CĐ', desc: 'Chế độ cắt cơm' },
@@ -30,15 +35,15 @@ const MEAL_SYMBOLS = [
 ];
 
 const SYMBOL_STYLE = {
-  '1': { bg: '#dcfce7', color: '#166534', fontWeight: 700 },
-  CC: { bg: '#fef3c7', color: '#92400e', fontWeight: 700 },
-  CĐ: { bg: '#e0e7ff', color: '#3730a3', fontWeight: 700 },
-  N: { bg: '#f1f5f9', color: '#475569' },
-  TS: { bg: '#fce7f3', color: '#9d174d', fontWeight: 600 },
-  DS: { bg: '#fae8ff', color: '#86198f' },
-  Ô: { bg: '#fee2e2', color: '#991b1b' },
+  '1': { bg: '#dcfce7', color: '#14532d', fontWeight: 700 },
+  CC: { bg: '#fef3c7', color: '#78350f', fontWeight: 700 },
+  CĐ: { bg: '#dbeafe', color: '#1e3a8a', fontWeight: 700 },
+  N: { bg: '#f1f5f9', color: '#334155', fontWeight: 600 },
+  TS: { bg: '#fce7f3', color: '#831843', fontWeight: 700 },
+  DS: { bg: '#f3e8ff', color: '#581c87', fontWeight: 600 },
+  Ô: { bg: '#fee2e2', color: '#7f1d1d', fontWeight: 600 },
   NG: { bg: '#fecaca', color: '#7f1d1d', fontWeight: 700 },
-  C: { bg: '#dbeafe', color: '#1e40af', fontWeight: 600 },
+  C: { bg: '#e0f2fe', color: '#0c4a6e', fontWeight: 700 },
 };
 
 function fmtVnd(n) {
@@ -115,8 +120,8 @@ export default function MealAttendancePage() {
   }, [loadReport]);
 
   useEffect(() => {
-    if (activeTab === 'regimes') loadRegimes();
-  }, [activeTab, loadRegimes]);
+    loadRegimes();
+  }, [loadRegimes]);
 
   const filteredRecords = useMemo(() => {
     const list = report?.records || [];
@@ -245,65 +250,113 @@ export default function MealAttendancePage() {
     departmentFilter ? `&department=${encodeURIComponent(departmentFilter)}` : ''
   }`;
 
+  const cost = report?.costSummary;
+
   return (
     <div className="page">
       <Toast toasts={toasts} />
       <PageHeader
         title="Báo công ăn & Tiền ăn trưa"
-        subtitle={`Tháng ${month}/${year} • Đồng bộ từ Chấm công, Đơn xin cắt cơm & Chế độ cắt cơm`}
+        subtitle={`Tháng ${String(month).padStart(2, '0')}/${year} • Đồng bộ từ Bảng chấm công, Đơn xin cắt cơm & Chế độ CĐ`}
         actions={
-          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
+          <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', alignItems: 'center' }}>
             <input
               type="month"
               className="form-control"
-              style={{ width: '160px' }}
+              style={{ width: '165px' }}
               value={monthValue}
               onChange={(e) => setMonthValue(e.target.value)}
+              aria-label="Chọn tháng báo công ăn"
             />
             {canEdit && (
               <button
+                type="button"
                 className="btn btn-primary btn-sm"
                 onClick={() => handleSyncFromAttendance(false)}
                 disabled={syncing}
                 title="Tự động điền từ Bảng chấm công, Đơn xin cắt cơm & Chế độ CĐ (giữ nguyên ô đã sửa tay)"
               >
-                <RefreshCw size={14} className={syncing ? 'spin' : ''} />
+                <RefreshCw size={15} className={syncing ? 'spin' : ''} aria-hidden="true" />
                 <span>{syncing ? 'Đang đồng bộ...' : 'Đồng bộ từ Chấm công'}</span>
               </button>
             )}
             <a href={exportUrl} className="btn btn-secondary btn-sm" download>
-              <Download size={14} />
+              <Download size={15} aria-hidden="true" />
               <span>Xuất Excel</span>
             </a>
           </div>
         }
       />
 
-      {/* Tabs */}
-      <div className="nav-tabs" style={{ marginBottom: '16px' }}>
+      {/* KPI Summary Strip (Data-Dense Dashboard) */}
+      <div className="kpi-grid" style={{ marginBottom: '18px' }}>
+        <KpiCard
+          label="Tổng suất ăn tháng"
+          value={fmtVnd(cost?.totalMeals || 0)}
+          hint={`DKP: ${fmtVnd(cost?.dkpMeals || 0)} • Khách/TV: ${fmtVnd(cost?.guestMeals || 0)}`}
+          icon={Utensils}
+          tone="blue"
+        />
+        <KpiCard
+          label="Nhân sự báo ăn"
+          value={report?.records?.length ?? 0}
+          hint={`${report?.departments?.length || 0} phòng ban`}
+          icon={Users}
+          tone="green"
+        />
+        <KpiCard
+          label="Đơn giá / VAT"
+          value={`${fmtVnd(cost?.unitPrice || unitPrice)}đ`}
+          hint={`Thuế GTGT: ${cost?.vatPercent ?? vatPercent}%`}
+          icon={BadgeDollarSign}
+          tone="orange"
+        />
+        <KpiCard
+          label="Tổng thanh toán (có VAT)"
+          value={`${fmtVnd(cost?.totalPayment || 0)}đ`}
+          hint={`Tiền hàng: ${fmtVnd(cost?.totalSubtotal || 0)}đ`}
+          icon={Wallet}
+          tone="teal"
+        />
+      </div>
+
+      {/* Standard Navigation Tabs matching app design system */}
+      <div className="nav-tabs" role="tablist" style={{ marginBottom: '18px' }}>
         <button
-          className={`nav-tab ${activeTab === 'matrix' ? 'active' : ''}`}
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'matrix'}
+          className={`tab-btn ${activeTab === 'matrix' ? 'active' : ''}`}
           onClick={() => setActiveTab('matrix')}
         >
-          <Utensils size={15} /> Bảng công ăn tháng
+          <Utensils size={16} aria-hidden="true" />
+          <span>Bảng công ăn tháng</span>
         </button>
         <button
-          className={`nav-tab ${activeTab === 'cost' ? 'active' : ''}`}
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'cost'}
+          className={`tab-btn ${activeTab === 'cost' ? 'active' : ''}`}
           onClick={() => setActiveTab('cost')}
         >
-          <Receipt size={15} /> Bảng kê tiền ăn & Đơn giá
+          <Receipt size={16} aria-hidden="true" />
+          <span>Bảng kê tiền ăn & Đơn giá</span>
         </button>
         <button
-          className={`nav-tab ${activeTab === 'regimes' ? 'active' : ''}`}
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'regimes'}
+          className={`tab-btn ${activeTab === 'regimes' ? 'active' : ''}`}
           onClick={() => setActiveTab('regimes')}
         >
-          <CalendarOff size={15} /> Chế độ cắt cơm ({activeRegimes.length})
+          <CalendarOff size={16} aria-hidden="true" />
+          <span>Chế độ cắt cơm ({activeRegimes.length})</span>
         </button>
       </div>
 
+      {/* TAB 1: MATRIX */}
       {activeTab === 'matrix' && (
-        <div className="panel" style={{ padding: '16px' }}>
-          {/* Filters & Legend */}
+        <div className="panel" style={{ padding: '16px 18px' }}>
           <div
             style={{
               display: 'flex',
@@ -311,15 +364,16 @@ export default function MealAttendancePage() {
               alignItems: 'center',
               flexWrap: 'wrap',
               gap: '12px',
-              marginBottom: '12px',
+              marginBottom: '14px',
             }}
           >
-            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
+            <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', alignItems: 'center' }}>
               <select
                 className="form-control"
-                style={{ width: '200px' }}
+                style={{ width: '215px' }}
                 value={departmentFilter}
                 onChange={(e) => setDepartmentFilter(e.target.value)}
+                aria-label="Lọc theo phòng ban"
               >
                 <option value="">Tất cả phòng ban ({report?.departments?.length || 0})</option>
                 {(report?.departments || []).map((d) => (
@@ -330,13 +384,14 @@ export default function MealAttendancePage() {
               </select>
               <div style={{ position: 'relative' }}>
                 <Search
-                  size={14}
+                  size={15}
+                  aria-hidden="true"
                   style={{ position: 'absolute', left: '10px', top: '10px', color: 'var(--text-muted)' }}
                 />
                 <input
                   type="text"
                   className="form-control"
-                  style={{ paddingLeft: '30px', width: '220px' }}
+                  style={{ paddingLeft: '32px', width: '230px' }}
                   placeholder="Tìm mã NV, họ tên..."
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
@@ -344,16 +399,18 @@ export default function MealAttendancePage() {
               </div>
             </div>
 
+            {/* Compact Symbol Legend */}
             <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', fontSize: '0.75rem' }}>
               {MEAL_SYMBOLS.filter((s) => s.value).map((s) => (
                 <span
                   key={s.value}
                   style={{
-                    padding: '2px 7px',
-                    borderRadius: '4px',
+                    padding: '3px 8px',
+                    borderRadius: '6px',
                     background: SYMBOL_STYLE[s.value]?.bg || '#f1f5f9',
                     color: SYMBOL_STYLE[s.value]?.color || '#334155',
                     fontWeight: 600,
+                    border: '1px solid rgba(15,23,42,0.06)',
                   }}
                 >
                   {s.label}: {s.desc}
@@ -365,44 +422,126 @@ export default function MealAttendancePage() {
           {loading ? (
             <div className="panel-empty">Đang tải bảng công ăn...</div>
           ) : (
-            <div className="table-responsive-box" style={{ maxHeight: '68vh', overflow: 'auto' }}>
-              <table className="mini-table" style={{ fontSize: '0.78rem', borderCollapse: 'collapse' }}>
-                <thead style={{ position: 'sticky', top: 0, zIndex: 3, background: '#f8fafc' }}>
+            <div
+              className="table-responsive-box"
+              style={{
+                maxHeight: '66vh',
+                overflow: 'auto',
+                border: '1px solid var(--border-color)',
+                borderRadius: 'var(--radius-md)',
+              }}
+            >
+              <table
+                className="mini-table"
+                style={{ fontSize: '0.78rem', borderCollapse: 'separate', borderSpacing: 0, width: '100%' }}
+              >
+                <thead style={{ position: 'sticky', top: 0, zIndex: 4, background: '#f8fafc' }}>
                   <tr>
-                    <th style={{ minWidth: '38px' }}>STT</th>
-                    <th style={{ minWidth: '64px' }}>Mã NV</th>
-                    <th style={{ minWidth: '165px', textAlign: 'left' }}>Họ và tên</th>
-                    <th style={{ minWidth: '90px', textAlign: 'left' }}>Phòng ban</th>
+                    <th
+                      style={{
+                        minWidth: '40px',
+                        position: 'sticky',
+                        left: 0,
+                        zIndex: 5,
+                        background: '#f8fafc',
+                        borderRight: '1px solid #e2e8f0',
+                      }}
+                    >
+                      STT
+                    </th>
+                    <th
+                      style={{
+                        minWidth: '64px',
+                        position: 'sticky',
+                        left: '40px',
+                        zIndex: 5,
+                        background: '#f8fafc',
+                        borderRight: '1px solid #e2e8f0',
+                      }}
+                    >
+                      Mã NV
+                    </th>
+                    <th
+                      style={{
+                        minWidth: '170px',
+                        textAlign: 'left',
+                        position: 'sticky',
+                        left: '104px',
+                        zIndex: 5,
+                        background: '#f8fafc',
+                        borderRight: '2px solid #cbd5e1',
+                      }}
+                    >
+                      Họ và tên
+                    </th>
+                    <th style={{ minWidth: '100px', textAlign: 'left' }}>Phòng ban</th>
                     {(report?.daysMeta || []).map((d) => (
                       <th
                         key={d.day}
                         style={{
-                          minWidth: '38px',
+                          minWidth: '42px',
                           textAlign: 'center',
-                          background: d.isSunday ? '#fef2f2' : undefined,
+                          background: d.isSunday ? '#fef2f2' : '#f8fafc',
                           color: d.isSunday ? '#b91c1c' : undefined,
+                          fontVariantNumeric: 'tabular-nums',
                         }}
                       >
                         <div>{d.day}</div>
-                        <div style={{ fontSize: '0.68rem', fontWeight: 400 }}>{d.weekday}</div>
+                        <div style={{ fontSize: '0.68rem', fontWeight: 500, opacity: 0.85 }}>{d.weekday}</div>
                       </th>
                     ))}
-                    <th style={{ minWidth: '58px', background: '#dcfce7' }}>Công ăn</th>
+                    <th style={{ minWidth: '62px', background: '#dcfce7', color: '#14532d' }}>Công ăn</th>
                     <th style={{ minWidth: '52px' }}>Nghỉ</th>
-                    <th style={{ minWidth: '52px' }}>TS/DS</th>
+                    <th style={{ minWidth: '54px' }}>TS/DS</th>
                     <th style={{ minWidth: '46px' }}>Ốm</th>
                     <th style={{ minWidth: '46px' }}>NG</th>
                     <th style={{ minWidth: '50px' }}>Khác</th>
-                    <th style={{ minWidth: '50px', background: '#fef3c7' }}>CC</th>
+                    <th style={{ minWidth: '48px', background: '#fef3c7', color: '#78350f' }}>CC</th>
                   </tr>
                 </thead>
                 <tbody>
                   {filteredRecords.map((r) => (
                     <tr key={r.employeeCode}>
-                      <td style={{ textAlign: 'center' }}>{r.stt}</td>
-                      <td style={{ fontWeight: 600 }}>{r.employeeCode}</td>
-                      <td style={{ fontWeight: 500, whiteSpace: 'nowrap' }}>{r.employeeName}</td>
-                      <td style={{ whiteSpace: 'nowrap' }}>{r.departmentName}</td>
+                      <td
+                        style={{
+                          textAlign: 'center',
+                          position: 'sticky',
+                          left: 0,
+                          zIndex: 2,
+                          background: '#ffffff',
+                          borderRight: '1px solid #e2e8f0',
+                          fontVariantNumeric: 'tabular-nums',
+                        }}
+                      >
+                        {r.stt}
+                      </td>
+                      <td
+                        style={{
+                          fontWeight: 600,
+                          position: 'sticky',
+                          left: '40px',
+                          zIndex: 2,
+                          background: '#ffffff',
+                          borderRight: '1px solid #e2e8f0',
+                          fontVariantNumeric: 'tabular-nums',
+                        }}
+                      >
+                        {r.employeeCode}
+                      </td>
+                      <td
+                        style={{
+                          fontWeight: 500,
+                          whiteSpace: 'nowrap',
+                          position: 'sticky',
+                          left: '104px',
+                          zIndex: 2,
+                          background: '#ffffff',
+                          borderRight: '2px solid #cbd5e1',
+                        }}
+                      >
+                        {r.employeeName}
+                      </td>
+                      <td style={{ whiteSpace: 'nowrap', color: '#475569' }}>{r.departmentName}</td>
                       {(report?.daysMeta || []).map((d) => {
                         const val = r.days[d.day] || '';
                         const st = SYMBOL_STYLE[val] || {};
@@ -421,6 +560,7 @@ export default function MealAttendancePage() {
                               <select
                                 value={val}
                                 onChange={(e) => handleCellChange(r.employeeCode, d.day, e.target.value)}
+                                aria-label={`${r.employeeName} ngày ${d.day}`}
                                 style={{
                                   width: '100%',
                                   border: 'none',
@@ -428,14 +568,14 @@ export default function MealAttendancePage() {
                                   textAlign: 'center',
                                   fontSize: '0.75rem',
                                   fontWeight: st.fontWeight || 500,
-                                  color: st.color || 'inherit',
+                                  color: st.color || '#64748b',
                                   cursor: 'pointer',
-                                  padding: '2px 0',
+                                  padding: '3px 0',
                                 }}
                               >
                                 {MEAL_SYMBOLS.map((opt) => (
                                   <option key={opt.value} value={opt.value}>
-                                    {opt.label || '-'}
+                                    {opt.label}
                                   </option>
                                 ))}
                               </select>
@@ -445,15 +585,31 @@ export default function MealAttendancePage() {
                           </td>
                         );
                       })}
-                      <td style={{ textAlign: 'center', fontWeight: 700, background: '#f0fdf4', color: '#166534' }}>
+                      <td
+                        style={{
+                          textAlign: 'center',
+                          fontWeight: 700,
+                          background: '#f0fdf4',
+                          color: '#14532d',
+                          fontVariantNumeric: 'tabular-nums',
+                        }}
+                      >
                         {r.mealCount}
                       </td>
-                      <td style={{ textAlign: 'center' }}>{r.totalLeaveCount}</td>
-                      <td style={{ textAlign: 'center' }}>{r.tsDsCount}</td>
-                      <td style={{ textAlign: 'center' }}>{r.sickCount}</td>
-                      <td style={{ textAlign: 'center' }}>{r.stopWorkCount}</td>
-                      <td style={{ textAlign: 'center' }}>{r.otherLeaveCount}</td>
-                      <td style={{ textAlign: 'center', background: '#fffbeb', fontWeight: 600 }}>
+                      <td style={{ textAlign: 'center', fontVariantNumeric: 'tabular-nums' }}>{r.totalLeaveCount}</td>
+                      <td style={{ textAlign: 'center', fontVariantNumeric: 'tabular-nums' }}>{r.tsDsCount}</td>
+                      <td style={{ textAlign: 'center', fontVariantNumeric: 'tabular-nums' }}>{r.sickCount}</td>
+                      <td style={{ textAlign: 'center', fontVariantNumeric: 'tabular-nums' }}>{r.stopWorkCount}</td>
+                      <td style={{ textAlign: 'center', fontVariantNumeric: 'tabular-nums' }}>{r.otherLeaveCount}</td>
+                      <td
+                        style={{
+                          textAlign: 'center',
+                          background: '#fffbeb',
+                          color: '#78350f',
+                          fontWeight: 700,
+                          fontVariantNumeric: 'tabular-nums',
+                        }}
+                      >
                         {r.cutMealCount}
                       </td>
                     </tr>
@@ -462,10 +618,22 @@ export default function MealAttendancePage() {
                   {/* Dòng ngoài biên chế: Thời vụ, Sinh viên, Khách */}
                   {(report?.guestRows || []).map((g) => (
                     <tr key={g.label} style={{ background: '#f8fafc' }}>
-                      <td></td>
-                      <td></td>
-                      <td style={{ fontWeight: 700, fontStyle: 'italic' }}>{g.label}</td>
-                      <td>Ngoài BC</td>
+                      <td style={{ position: 'sticky', left: 0, background: '#f8fafc', zIndex: 2 }} />
+                      <td style={{ position: 'sticky', left: '40px', background: '#f8fafc', zIndex: 2 }} />
+                      <td
+                        style={{
+                          fontWeight: 700,
+                          fontStyle: 'italic',
+                          position: 'sticky',
+                          left: '104px',
+                          background: '#f8fafc',
+                          borderRight: '2px solid #cbd5e1',
+                          zIndex: 2,
+                        }}
+                      >
+                        {g.label}
+                      </td>
+                      <td style={{ color: '#64748b' }}>Ngoài BC</td>
                       {(report?.daysMeta || []).map((d) => (
                         <td key={d.day} style={{ padding: '2px', textAlign: 'center' }}>
                           {canEdit ? (
@@ -479,12 +647,13 @@ export default function MealAttendancePage() {
                                 }
                               }}
                               style={{
-                                width: '34px',
+                                width: '36px',
                                 textAlign: 'center',
-                                border: '1px solid #e2e8f0',
-                                borderRadius: '3px',
+                                border: '1px solid #cbd5e1',
+                                borderRadius: '4px',
                                 fontSize: '0.74rem',
-                                padding: '1px',
+                                padding: '2px',
+                                background: '#ffffff',
                               }}
                             />
                           ) : (
@@ -492,25 +661,50 @@ export default function MealAttendancePage() {
                           )}
                         </td>
                       ))}
-                      <td style={{ textAlign: 'center', fontWeight: 700 }}>{g.total}</td>
-                      <td colSpan={6}></td>
+                      <td style={{ textAlign: 'center', fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>
+                        {g.total}
+                      </td>
+                      <td colSpan={6} />
                     </tr>
                   ))}
 
                   {/* Dòng TỔNG */}
                   <tr style={{ background: '#dcfce7', fontWeight: 700 }}>
-                    <td colSpan={4} style={{ textAlign: 'right', paddingRight: '10px' }}>
+                    <td
+                      colSpan={3}
+                      style={{
+                        textAlign: 'right',
+                        paddingRight: '12px',
+                        position: 'sticky',
+                        left: 0,
+                        background: '#dcfce7',
+                        borderRight: '2px solid #86efac',
+                        zIndex: 2,
+                        color: '#14532d',
+                      }}
+                    >
                       TỔNG SUẤT ĂN TRONG NGÀY
                     </td>
+                    <td style={{ background: '#dcfce7' }} />
                     {(report?.daysMeta || []).map((d) => (
-                      <td key={d.day} style={{ textAlign: 'center', color: '#166534' }}>
+                      <td
+                        key={d.day}
+                        style={{ textAlign: 'center', color: '#14532d', fontVariantNumeric: 'tabular-nums' }}
+                      >
                         {report?.dailyTotals?.[d.day] || 0}
                       </td>
                     ))}
-                    <td style={{ textAlign: 'center', fontSize: '0.88rem', color: '#14532d' }}>
+                    <td
+                      style={{
+                        textAlign: 'center',
+                        fontSize: '0.9rem',
+                        color: '#14532d',
+                        fontVariantNumeric: 'tabular-nums',
+                      }}
+                    >
                       {report?.grandTotalMeals || 0}
                     </td>
-                    <td colSpan={6}></td>
+                    <td colSpan={6} />
                   </tr>
                 </tbody>
               </table>
@@ -519,12 +713,19 @@ export default function MealAttendancePage() {
         </div>
       )}
 
+      {/* TAB 2: COST & SETTINGS */}
       {activeTab === 'cost' && (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', gap: '20px' }}>
-          {/* Form cấu hình đơn giá thủ công */}
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))',
+            gap: '20px',
+            alignItems: 'start',
+          }}
+        >
           <div className="panel">
             <div className="panel-title">Cài đặt đơn giá suất ăn (Tháng {month}/{year})</div>
-            <form onSubmit={handleSaveSettings} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+            <form onSubmit={handleSaveSettings} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
               <div className="form-group">
                 <label className="form-label">Đơn giá mỗi suất ăn (VNĐ)</label>
                 <input
@@ -538,7 +739,7 @@ export default function MealAttendancePage() {
                   onChange={(e) => setUnitPrice(Number(e.target.value))}
                 />
                 <small style={{ color: 'var(--text-muted)' }}>
-                  Có thể thay đổi thủ công theo từng tháng (VD: 25.000đ hoặc 30.000đ).
+                  Có thể cài thủ công theo từng tháng (VD: 25.000đ hoặc 30.000đ).
                 </small>
               </div>
               <div className="form-group">
@@ -557,18 +758,18 @@ export default function MealAttendancePage() {
               </div>
               {canEdit && (
                 <button type="submit" className="btn btn-primary" disabled={savingSettings}>
-                  <Save size={15} /> {savingSettings ? 'Đang lưu...' : 'Lưu đơn giá tháng'}
+                  <Save size={15} aria-hidden="true" />
+                  <span>{savingSettings ? 'Đang lưu...' : 'Lưu đơn giá tháng'}</span>
                 </button>
               )}
             </form>
           </div>
 
-          {/* Bảng kê chi tiết tiền ăn */}
-          <div className="panel" style={{ gridColumn: 'span 2' }}>
+          <div className="panel">
             <div className="panel-title">
               BẢNG KÊ CHI TIẾT TIỀN ĂN THÁNG {String(month).padStart(2, '0')} NĂM {year}
             </div>
-            {report?.costSummary ? (
+            {cost ? (
               <div className="table-responsive-box">
                 <table className="mini-table">
                   <thead>
@@ -586,72 +787,100 @@ export default function MealAttendancePage() {
                         <strong>DKP</strong> (Nhân viên chính thức)
                       </td>
                       <td>Suất</td>
-                      <td style={{ textAlign: 'right', fontWeight: 600 }}>
-                        {fmtVnd(report.costSummary.dkpMeals)}
+                      <td style={{ textAlign: 'right', fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>
+                        {fmtVnd(cost.dkpMeals)}
                       </td>
-                      <td style={{ textAlign: 'right' }}>{fmtVnd(report.costSummary.unitPrice)}</td>
-                      <td style={{ textAlign: 'right', fontWeight: 600 }}>
-                        {fmtVnd(report.costSummary.dkpSubtotal)}
+                      <td style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>
+                        {fmtVnd(cost.unitPrice)}
+                      </td>
+                      <td style={{ textAlign: 'right', fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>
+                        {fmtVnd(cost.dkpSubtotal)}
                       </td>
                     </tr>
                     <tr>
                       <td>Khách / Sinh viên / Thời vụ</td>
                       <td>Suất</td>
-                      <td style={{ textAlign: 'right', fontWeight: 600 }}>
-                        {fmtVnd(report.costSummary.guestMeals)}
+                      <td style={{ textAlign: 'right', fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>
+                        {fmtVnd(cost.guestMeals)}
                       </td>
-                      <td style={{ textAlign: 'right' }}>{fmtVnd(report.costSummary.unitPrice)}</td>
-                      <td style={{ textAlign: 'right', fontWeight: 600 }}>
-                        {fmtVnd(report.costSummary.guestSubtotal)}
+                      <td style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>
+                        {fmtVnd(cost.unitPrice)}
+                      </td>
+                      <td style={{ textAlign: 'right', fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>
+                        {fmtVnd(cost.guestSubtotal)}
                       </td>
                     </tr>
                     <tr style={{ background: '#f8fafc', fontWeight: 700 }}>
                       <td colSpan={2}>Tổng tiền hàng</td>
-                      <td style={{ textAlign: 'right' }}>{fmtVnd(report.costSummary.totalMeals)}</td>
-                      <td></td>
-                      <td style={{ textAlign: 'right' }}>{fmtVnd(report.costSummary.totalSubtotal)}</td>
-                    </tr>
-                    <tr>
-                      <td colSpan={4}>Thuế GTGT (VAT {report.costSummary.vatPercent}%)</td>
-                      <td style={{ textAlign: 'right' }}>{fmtVnd(report.costSummary.vatAmount)}</td>
-                    </tr>
-                    <tr style={{ background: '#dcfce7', fontWeight: 800, fontSize: '1rem' }}>
-                      <td colSpan={4}>TỔNG THANH TOÁN</td>
-                      <td style={{ textAlign: 'right', color: '#166534' }}>
-                        {fmtVnd(report.costSummary.totalPayment)} đ
+                      <td style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>
+                        {fmtVnd(cost.totalMeals)}
+                      </td>
+                      <td />
+                      <td style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>
+                        {fmtVnd(cost.totalSubtotal)}
                       </td>
                     </tr>
                     <tr>
-                      <td colSpan={5} style={{ fontStyle: 'italic', color: '#334155' }}>
-                        <strong>Bằng chữ:</strong> {report.costSummary.amountInWords}
+                      <td colSpan={4}>Thuế GTGT (VAT {cost.vatPercent}%)</td>
+                      <td style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>
+                        {fmtVnd(cost.vatAmount)}
+                      </td>
+                    </tr>
+                    <tr style={{ background: '#dcfce7', fontWeight: 800, fontSize: '0.98rem' }}>
+                      <td colSpan={4} style={{ color: '#14532d' }}>
+                        TỔNG THANH TOÁN
+                      </td>
+                      <td style={{ textAlign: 'right', color: '#14532d', fontVariantNumeric: 'tabular-nums' }}>
+                        {fmtVnd(cost.totalPayment)} đ
+                      </td>
+                    </tr>
+                    <tr>
+                      <td colSpan={5} style={{ fontStyle: 'italic', color: '#334155', background: '#f8fafc' }}>
+                        <strong>Bằng chữ:</strong> {cost.amountInWords}
                       </td>
                     </tr>
                   </tbody>
                 </table>
               </div>
             ) : (
-              <div className="panel-empty">Chưa có dữ liệu</div>
+              <div className="panel-empty">Chưa có dữ liệu bảng kê</div>
             )}
           </div>
         </div>
       )}
 
+      {/* TAB 3: CUT REGIMES */}
       {activeTab === 'regimes' && (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', gap: '20px' }}>
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))',
+            gap: '20px',
+            alignItems: 'start',
+          }}
+        >
           {canEdit && (
             <div className="panel">
               <div className="panel-title">Thêm nhân viên hưởng chế độ cắt cơm (CĐ)</div>
-              <form onSubmit={handleSaveRegime} style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+              <form onSubmit={handleSaveRegime} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
                 <div className="form-group">
                   <label className="form-label">Mã nhân viên</label>
                   <input
                     type="text"
                     required
-                    placeholder="VD: 0733"
+                    list="meal-employee-options"
+                    placeholder="Nhập hoặc chọn mã NV (VD: 0733)"
                     className="form-control"
                     value={regimeForm.employeeCode}
                     onChange={(e) => setRegimeForm({ ...regimeForm, employeeCode: e.target.value })}
                   />
+                  <datalist id="meal-employee-options">
+                    {(report?.records || []).map((emp) => (
+                      <option key={emp.employeeCode} value={emp.employeeCode}>
+                        {emp.employeeName} — {emp.departmentName}
+                      </option>
+                    ))}
+                  </datalist>
                 </div>
                 <div className="form-group">
                   <label className="form-label">Lý do được cắt cơm</label>
@@ -690,21 +919,26 @@ export default function MealAttendancePage() {
                   <label className="form-label">Ghi chú</label>
                   <input
                     type="text"
+                    placeholder="VD: Nghỉ thai sản từ..."
                     className="form-control"
                     value={regimeForm.note}
                     onChange={(e) => setRegimeForm({ ...regimeForm, note: e.target.value })}
                   />
                 </div>
                 <button type="submit" className="btn btn-primary" disabled={savingRegime}>
-                  <Plus size={15} /> {savingRegime ? 'Đang lưu...' : 'Thêm chế độ cắt cơm'}
+                  <Plus size={15} aria-hidden="true" />
+                  <span>{savingRegime ? 'Đang lưu...' : 'Thêm chế độ cắt cơm'}</span>
                 </button>
               </form>
             </div>
           )}
 
-          <div className="panel" style={{ gridColumn: 'span 2' }}>
-            <div className="panel-title">Đang hưởng chế độ cắt cơm ({activeRegimes.length})</div>
-            <div className="table-responsive-box" style={{ marginBottom: '20px' }}>
+          <div className="panel">
+            <div className="panel-title" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <CheckCircle2 size={17} style={{ color: '#16a34a' }} aria-hidden="true" />
+              <span>Đang hưởng chế độ cắt cơm ({activeRegimes.length})</span>
+            </div>
+            <div className="table-responsive-box" style={{ marginBottom: expiredRegimes.length > 0 ? '20px' : 0 }}>
               <table className="mini-table">
                 <thead>
                   <tr>
@@ -715,13 +949,16 @@ export default function MealAttendancePage() {
                     <th>Từ ngày</th>
                     <th>Đến ngày</th>
                     <th>Ghi chú</th>
-                    {canEdit && <th></th>}
+                    {canEdit && <th style={{ width: '48px' }}></th>}
                   </tr>
                 </thead>
                 <tbody>
                   {activeRegimes.length === 0 ? (
                     <tr>
-                      <td colSpan={canEdit ? 8 : 7} style={{ textAlign: 'center', color: 'var(--text-muted)' }}>
+                      <td
+                        colSpan={canEdit ? 8 : 7}
+                        style={{ textAlign: 'center', color: 'var(--text-muted)', padding: '24px 12px' }}
+                      >
                         Không có nhân viên nào đang hưởng chế độ cắt cơm.
                       </td>
                     </tr>
@@ -729,21 +966,22 @@ export default function MealAttendancePage() {
                     activeRegimes.map((rg) => (
                       <tr key={rg.id}>
                         <td style={{ fontWeight: 600 }}>{rg.employeeCode}</td>
-                        <td>{rg.employeeName}</td>
-                        <td>{rg.departmentName}</td>
+                        <td>{rg.employeeName || '—'}</td>
+                        <td>{rg.departmentName || '—'}</td>
                         <td>{rg.reason}</td>
-                        <td>{rg.startDate}</td>
-                        <td>{rg.endDate}</td>
+                        <td style={{ whiteSpace: 'nowrap' }}>{rg.startDate}</td>
+                        <td style={{ whiteSpace: 'nowrap' }}>{rg.endDate}</td>
                         <td>{rg.note}</td>
                         {canEdit && (
                           <td>
                             <button
+                              type="button"
                               className="btn btn-secondary btn-sm"
                               style={{ color: 'var(--danger)' }}
                               onClick={() => handleDeleteRegime(rg.id)}
-                              title="Xóa"
+                              title="Xóa chế độ cắt cơm"
                             >
-                              <Trash2 size={13} />
+                              <Trash2 size={13} aria-hidden="true" />
                             </button>
                           </td>
                         )}
@@ -760,7 +998,7 @@ export default function MealAttendancePage() {
                   Đã hết thời gian hưởng ({expiredRegimes.length})
                 </div>
                 <div className="table-responsive-box">
-                  <table className="mini-table" style={{ opacity: 0.8 }}>
+                  <table className="mini-table" style={{ opacity: 0.85 }}>
                     <thead>
                       <tr>
                         <th>Mã NV</th>
@@ -769,26 +1007,28 @@ export default function MealAttendancePage() {
                         <th>Lý do</th>
                         <th>Từ ngày</th>
                         <th>Đến ngày</th>
-                        {canEdit && <th></th>}
+                        {canEdit && <th style={{ width: '48px' }}></th>}
                       </tr>
                     </thead>
                     <tbody>
                       {expiredRegimes.map((rg) => (
                         <tr key={rg.id}>
                           <td>{rg.employeeCode}</td>
-                          <td>{rg.employeeName}</td>
-                          <td>{rg.departmentName}</td>
+                          <td>{rg.employeeName || '—'}</td>
+                          <td>{rg.departmentName || '—'}</td>
                           <td>{rg.reason}</td>
-                          <td>{rg.startDate}</td>
-                          <td>{rg.endDate}</td>
+                          <td style={{ whiteSpace: 'nowrap' }}>{rg.startDate}</td>
+                          <td style={{ whiteSpace: 'nowrap' }}>{rg.endDate}</td>
                           {canEdit && (
                             <td>
                               <button
+                                type="button"
                                 className="btn btn-secondary btn-sm"
                                 style={{ color: 'var(--danger)' }}
                                 onClick={() => handleDeleteRegime(rg.id)}
+                                title="Xóa"
                               >
-                                <Trash2 size={13} />
+                                <Trash2 size={13} aria-hidden="true" />
                               </button>
                             </td>
                           )}
