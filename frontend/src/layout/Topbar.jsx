@@ -94,7 +94,7 @@ export default function Topbar({ onToggleSidebar }) {
               backgroundColor: 'var(--border-color, #e2e8f0)',
             }}
           />
-          <h1 className="topbar-title">CHẤM CÔNG &amp; TÍNH LƯƠNG</h1>
+          <h1 className="topbar-title">CHẤM CÔNG</h1>
         </div>
       </div>
 
