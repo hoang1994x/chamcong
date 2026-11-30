@@ -1,100 +1,57 @@
 import { Injectable, ServiceUnavailableException } from '@nestjs/common';
-import { execFile } from 'node:child_process';
-import { resolve } from 'node:path';
-import { promisify } from 'node:util';
 import {
   AttendanceMachineDriver,
   DeviceStatus,
   DeviceUserRecord,
 } from './attendance-machine-driver.interface';
+import { TimmyTcpClient, TimmyTcpLogRecord } from './timmy-tcp.client';
 import { AttendanceDeviceConfig } from '../interfaces/attendance-device-config.interface';
 import { AttendanceRecord } from '../interfaces/attendance-record.interface';
-
-const execFileAsync = promisify(execFile);
-
-type TimmyCheckResult = {
-  success: boolean;
-  serial?: string;
-  ip?: string;
-  port?: number;
-  online?: boolean;
-  error?: string;
-};
-
-type TimmyRawRecord = {
-  enrollNumber: string;
-  recordedAtRaw: string;
-  inout: number;
-  verifyMode: number;
-};
-
-type TimmyFetchResult = {
-  success: boolean;
-  serial?: string;
-  total?: number;
-  records?: TimmyRawRecord[];
-  error?: string;
-};
-
-type TimmyRawUser = {
-  enrollNumber: number;
-  name?: string;
-  privilege?: number;
-  enabled?: number;
-};
-
-type TimmyUsersResult = {
-  success: boolean;
-  serial?: string;
-  total?: number;
-  users?: TimmyRawUser[];
-  error?: string;
-};
 
 @Injectable()
 export class TimmyAttendanceDriver implements AttendanceMachineDriver {
   readonly driverName = 'timmy';
 
-  private readonly scriptPath = resolve(process.cwd(), 'tools', 'timmy-device.ps1');
-  private readonly powershellPath = 'C:\\Windows\\SysWOW64\\WindowsPowerShell\\v1.0\\powershell.exe';
+  private async withClient<T>(
+    config: AttendanceDeviceConfig,
+    timeoutMs: number,
+    fn: (client: TimmyTcpClient) => Promise<T>,
+  ): Promise<T> {
+    const client = new TimmyTcpClient(
+      config.ip,
+      config.port || 5005,
+      1,
+      timeoutMs,
+    );
+    try {
+      await client.connect();
+      await client.open();
+      return await fn(client);
+    } finally {
+      client.close();
+    }
+  }
 
   async checkConnection(config: AttendanceDeviceConfig): Promise<DeviceStatus> {
     try {
-      const { stdout } = await execFileAsync(
-        this.powershellPath,
-        [
-          '-NoProfile',
-          '-ExecutionPolicy',
-          'Bypass',
-          '-File',
-          this.scriptPath,
-          '-Action',
-          'check',
-          '-IP',
-          config.ip,
-          '-Port',
-          String(config.port || 5005),
-          '-MachineNumber',
-          '1',
-        ],
-        {
-          cwd: resolve(process.cwd(), 'tools'),
-          windowsHide: true,
-          timeout: config.timeout || 30000,
-        },
+      const serial = await this.withClient(
+        config,
+        config.timeout || 30000,
+        (client) => client.getSerialNumber(),
       );
-
-      const parsed: TimmyCheckResult = JSON.parse(stdout.trim());
-
-      if (!parsed.success) {
-        throw new Error(parsed.error || 'Failed to check connection');
-      }
 
       return {
         device: config,
         online: true,
         driver: this.driverName,
-        details: parsed,
+        details: {
+          success: true,
+          serial,
+          ip: config.ip,
+          port: config.port || 5005,
+          online: true,
+          transport: 'tcp-native',
+        },
       };
     } catch (error) {
       throw new ServiceUnavailableException({
@@ -109,38 +66,13 @@ export class TimmyAttendanceDriver implements AttendanceMachineDriver {
     config: AttendanceDeviceConfig,
   ): Promise<AttendanceRecord[]> {
     try {
-      const { stdout } = await execFileAsync(
-        this.powershellPath,
-        [
-          '-NoProfile',
-          '-ExecutionPolicy',
-          'Bypass',
-          '-File',
-          this.scriptPath,
-          '-Action',
-          'fetch',
-          '-IP',
-          config.ip,
-          '-Port',
-          String(config.port || 5005),
-          '-MachineNumber',
-          '1',
-        ],
-        {
-          cwd: resolve(process.cwd(), 'tools'),
-          windowsHide: true,
-          timeout: 120000,
-          maxBuffer: 100 * 1024 * 1024,
-        },
+      const records = await this.withClient(
+        config,
+        Math.max(config.timeout || 0, 120000),
+        (client) => client.fetchAttendanceLogs(),
       );
 
-      const parsed: TimmyFetchResult = JSON.parse(stdout.trim());
-
-      if (!parsed.success || !Array.isArray(parsed.records)) {
-        throw new Error(parsed.error || 'Failed to fetch attendance logs');
-      }
-
-      return parsed.records
+      return records
         .map((log) => this.mapToRecord(config, log))
         .filter((record): record is AttendanceRecord => record !== null);
     } catch (error) {
@@ -154,38 +86,13 @@ export class TimmyAttendanceDriver implements AttendanceMachineDriver {
 
   async fetchUsers(config: AttendanceDeviceConfig): Promise<DeviceUserRecord[]> {
     try {
-      const { stdout } = await execFileAsync(
-        this.powershellPath,
-        [
-          '-NoProfile',
-          '-ExecutionPolicy',
-          'Bypass',
-          '-File',
-          this.scriptPath,
-          '-Action',
-          'users',
-          '-IP',
-          config.ip,
-          '-Port',
-          String(config.port || 5005),
-          '-MachineNumber',
-          '1',
-        ],
-        {
-          cwd: resolve(process.cwd(), 'tools'),
-          windowsHide: true,
-          timeout: 300000,
-          maxBuffer: 50 * 1024 * 1024,
-        },
+      const users = await this.withClient(
+        config,
+        Math.max(config.timeout || 0, 120000),
+        (client) => client.fetchAllUsers(),
       );
 
-      const parsed: TimmyUsersResult = JSON.parse(stdout.trim());
-
-      if (!parsed.success || !Array.isArray(parsed.users)) {
-        throw new Error(parsed.error || 'Failed to fetch users from device');
-      }
-
-      return parsed.users
+      return users
         .filter((u) => Number.isInteger(u.enrollNumber) && u.enrollNumber > 0)
         .map((u) => ({
           machineUserId: u.enrollNumber,
@@ -203,7 +110,7 @@ export class TimmyAttendanceDriver implements AttendanceMachineDriver {
 
   private mapToRecord(
     config: AttendanceDeviceConfig,
-    raw: TimmyRawRecord,
+    raw: TimmyTcpLogRecord,
   ): AttendanceRecord | null {
     const employeeCode = String(raw.enrollNumber || '').trim();
     if (!employeeCode || !raw.recordedAtRaw) {
@@ -215,7 +122,8 @@ export class TimmyAttendanceDriver implements AttendanceMachineDriver {
       return null;
     }
 
-    const state = raw.inout === 0 ? 'in' : raw.inout === 1 ? 'out' : String(raw.inout);
+    const state =
+      raw.inout === 0 ? 'in' : raw.inout === 1 ? 'out' : String(raw.inout);
     const uniqueKey = [
       config.ip,
       employeeCode,
