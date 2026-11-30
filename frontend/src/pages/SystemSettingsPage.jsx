@@ -210,7 +210,9 @@ export default function SystemSettingsPage() {
     if (!role || role === 'admin') return true;
     if (item.id === 'payslip-access') return item.roles.includes(role);
     const subKey =
-      item.id === 'permissions' || item.id === 'accounts'
+      item.id === 'permissions'
+        ? 'settings.permissions'
+        : item.id === 'accounts'
         ? 'settings.accounts'
         : `settings.${item.id.replace(/-/g, '_')}`;
     if (rolesMap?.[role]?.permissions?.[subKey]) {
@@ -1328,14 +1330,17 @@ export default function SystemSettingsPage() {
                           </label>
                           <select
                             className="form-control"
+                            disabled={role !== 'admin' && accountForm.role === 'admin'}
                             value={accountForm.role}
                             onChange={(e) => setAccountForm({ ...accountForm, role: e.target.value })}
                           >
-                            {roleList.map((r) => (
-                              <option key={r.roleKey || r.key} value={r.roleKey || r.key}>
-                                {r.label} ({r.dataScope === 'all' ? 'Toàn cty' : r.dataScope === 'department' ? 'Phòng ban' : 'Cá nhân'})
-                              </option>
-                            ))}
+                            {roleList
+                              .filter((r) => role === 'admin' || (r.roleKey || r.key) !== 'admin' || accountForm.role === 'admin')
+                              .map((r) => (
+                                <option key={r.roleKey || r.key} value={r.roleKey || r.key}>
+                                  {r.label} ({r.dataScope === 'all' ? 'Toàn cty' : r.dataScope === 'department' ? 'Phòng ban' : 'Cá nhân'})
+                                </option>
+                              ))}
                           </select>
                         </div>
 
@@ -1463,25 +1468,42 @@ export default function SystemSettingsPage() {
                 </div>
 
                 <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-                  <button
-                    type="button"
-                    className="btn btn-sm btn-secondary"
-                    onClick={handleResetDefaultRoles}
-                    title="Khôi phục quyền mặc định cho 5 vai trò gốc"
-                  >
-                    <RefreshCw size={14} /> Khôi phục mặc định
-                  </button>
+                  {role === 'admin' && (
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-secondary"
+                      onClick={handleResetDefaultRoles}
+                      title="Khôi phục quyền mặc định cho 5 vai trò gốc"
+                    >
+                      <RefreshCw size={14} /> Khôi phục mặc định
+                    </button>
+                  )}
                   <button
                     type="button"
                     className="btn btn-primary"
                     onClick={handleSaveRolePermissions}
-                    disabled={isSavingRole || !selectedRoleObj}
+                    disabled={
+                      isSavingRole ||
+                      !selectedRoleObj ||
+                      (role !== 'admin' &&
+                        ((selectedRoleObj.roleKey || selectedRoleObj.key) === role ||
+                          (selectedRoleObj.roleKey || selectedRoleObj.key) === 'admin'))
+                    }
                     style={{ display: 'flex', alignItems: 'center', gap: '6px' }}
                   >
                     <Save size={15} /> {isSavingRole ? 'Đang lưu...' : 'Lưu ma trận phân quyền'}
                   </button>
                 </div>
               </div>
+
+              {role !== 'admin' &&
+                selectedRoleObj &&
+                ((selectedRoleObj.roleKey || selectedRoleObj.key) === role ||
+                  (selectedRoleObj.roleKey || selectedRoleObj.key) === 'admin') && (
+                  <div className="notice warning" style={{ margin: 0 }}>
+                    <strong>Giới hạn bảo mật:</strong> Bạn không thể tự chỉnh sửa quyền của chính vai trò mình đang giữ hoặc vai trò Admin hệ thống.
+                  </div>
+                )}
 
               {/* Thông tin vai trò đang chọn */}
               {selectedRoleObj && (
@@ -1583,7 +1605,10 @@ export default function SystemSettingsPage() {
                         export: false,
                         scope: selectedRoleObj?.dataScope || 'self',
                       };
-                      const isAdminRole = (selectedRoleObj?.roleKey || selectedRoleObj?.key) === 'admin';
+                      const selectedRoleKeyVal = selectedRoleObj?.roleKey || selectedRoleObj?.key;
+                      const isAdminRole = selectedRoleKeyVal === 'admin';
+                      const isProtectedRole =
+                        role !== 'admin' && (selectedRoleKeyVal === role || selectedRoleKeyVal === 'admin');
                       const actionsCols = ['view', 'create', 'edit', 'delete', 'approve', 'export'];
 
                       return (
@@ -1606,15 +1631,21 @@ export default function SystemSettingsPage() {
                           {actionsCols.map((act) => {
                             const supported = mod.actions.includes(act);
                             const lockedByView = !isAdminRole && act !== 'view' && !perm.view;
+                            const lacksCallerPerm = role !== 'admin' && !hasPermission(mod.key, act);
+                            const disabledCell = isAdminRole || isProtectedRole || lockedByView || lacksCallerPerm;
                             return (
                               <td key={act} style={{ textAlign: 'center' }}>
                                 {supported ? (
                                   <input
                                     type="checkbox"
                                     checked={isAdminRole ? true : Boolean(perm[act])}
-                                    disabled={isAdminRole || lockedByView}
+                                    disabled={disabledCell}
                                     title={
-                                      lockedByView
+                                      isProtectedRole
+                                        ? 'Không được sửa vai trò của chính bạn hoặc Admin'
+                                        : lacksCallerPerm
+                                        ? 'Bạn không thể cấp quyền mà bản thân chưa có'
+                                        : lockedByView
                                         ? 'Đang giữ quyền đã lưu — bật "Xem" để kích hoạt lại thao tác'
                                         : ''
                                     }
@@ -1622,8 +1653,8 @@ export default function SystemSettingsPage() {
                                     style={{
                                       width: '16px',
                                       height: '16px',
-                                      opacity: lockedByView ? 0.45 : 1,
-                                      cursor: isAdminRole || lockedByView ? 'not-allowed' : 'pointer',
+                                      opacity: disabledCell ? 0.45 : 1,
+                                      cursor: disabledCell ? 'not-allowed' : 'pointer',
                                     }}
                                   />
                                 ) : (

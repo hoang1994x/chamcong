@@ -228,19 +228,46 @@ export class AttendanceSettingsController {
     },
     @Headers('x-user-role') role?: string,
   ) {
-    const allowed = await this.settingsService.hasRolePermission(role, 'system_settings', 'edit');
+    const allowed =
+      (await this.settingsService.hasRolePermission(role, 'settings.permissions', 'edit')) ||
+      (await this.settingsService.hasRolePermission(role, 'system_settings', 'edit'));
     if (role && !allowed) {
       throw new ForbiddenException('Bạn không có quyền chỉnh sửa ma trận phân quyền.');
     }
+
+    // Ngăn leo thang quyền: người không phải Admin không thể tự sửa vai trò của chính mình hoặc vai trò Admin,
+    // và không thể cấp quyền mà bản thân chưa được cấp.
+    if (role && role !== 'admin') {
+      const targetKey = String(dto.roleKey || '').trim().toLowerCase();
+      if (targetKey === 'admin' || targetKey === role.toLowerCase()) {
+        throw new ForbiddenException(
+          'Chỉ Admin hệ thống mới được chỉnh sửa quyền của vai trò Admin hoặc vai trò của chính bạn.',
+        );
+      }
+      if (dto.permissions) {
+        for (const [modKey, perm] of Object.entries(dto.permissions)) {
+          for (const act of ['view', 'create', 'edit', 'delete', 'approve', 'export'] as const) {
+            if (perm?.[act]) {
+              const callerHas = await this.settingsService.hasRolePermission(role, modKey, act);
+              if (!callerHas) {
+                throw new ForbiddenException(
+                  `Bạn không thể cấp quyền "${act}" trên "${modKey}" vì vai trò của bạn không có quyền này.`,
+                );
+              }
+            }
+          }
+        }
+      }
+    }
+
     return this.settingsService.upsertRole(dto);
   }
 
   @Post('roles/reset-defaults')
   @ApiOperation({ summary: 'Khôi phục ma trận phân quyền mặc định cho 5 vai trò hệ thống' })
   async resetDefaultRoles(@Headers('x-user-role') role?: string) {
-    const allowed = await this.settingsService.hasRolePermission(role, 'system_settings', 'edit');
-    if (role && !allowed) {
-      throw new ForbiddenException('Bạn không có quyền khôi phục phân quyền mặc định.');
+    if (role && role !== 'admin') {
+      throw new ForbiddenException('Chỉ Admin hệ thống mới được khôi phục phân quyền mặc định.');
     }
     return this.settingsService.resetDefaultRoles();
   }
@@ -251,9 +278,8 @@ export class AttendanceSettingsController {
     @Param('roleKey') roleKey: string,
     @Headers('x-user-role') role?: string,
   ) {
-    const allowed = await this.settingsService.hasRolePermission(role, 'system_settings', 'delete');
-    if (role && !allowed) {
-      throw new ForbiddenException('Bạn không có quyền xóa vai trò.');
+    if (role && role !== 'admin') {
+      throw new ForbiddenException('Chỉ Admin hệ thống mới được xóa vai trò.');
     }
     return this.settingsService.deleteRole(roleKey);
   }
@@ -281,9 +307,23 @@ export class AttendanceSettingsController {
     },
     @Headers('x-user-role') role?: string,
   ) {
-    const allowed = await this.settingsService.hasRolePermission(role, 'system_settings', 'edit');
+    const allowed =
+      (await this.settingsService.hasRolePermission(role, 'settings.accounts', 'edit')) ||
+      (await this.settingsService.hasRolePermission(role, 'system_settings', 'edit'));
     if (role && !allowed) {
       throw new ForbiddenException('Bạn không có quyền quản lý tài khoản.');
+    }
+    if (role && role !== 'admin') {
+      if (String(dto.role || '').trim().toLowerCase() === 'admin') {
+        throw new ForbiddenException('Chỉ Admin hệ thống mới được cấp quyền Admin cho tài khoản.');
+      }
+      if (dto.id) {
+        const accounts = await this.settingsService.listUserAccounts();
+        const target = accounts.find((a) => a.id === Number(dto.id));
+        if (target && target.role === 'admin') {
+          throw new ForbiddenException('Chỉ Admin hệ thống mới được chỉnh sửa tài khoản Admin.');
+        }
+      }
     }
     return this.settingsService.upsertUserAccount(dto);
   }
@@ -295,9 +335,18 @@ export class AttendanceSettingsController {
     @Body() dto: { active: boolean },
     @Headers('x-user-role') role?: string,
   ) {
-    const allowed = await this.settingsService.hasRolePermission(role, 'system_settings', 'edit');
+    const allowed =
+      (await this.settingsService.hasRolePermission(role, 'settings.accounts', 'edit')) ||
+      (await this.settingsService.hasRolePermission(role, 'system_settings', 'edit'));
     if (role && !allowed) {
       throw new ForbiddenException('Bạn không có quyền khóa/mở tài khoản.');
+    }
+    if (role && role !== 'admin') {
+      const accounts = await this.settingsService.listUserAccounts();
+      const target = accounts.find((a) => a.id === id);
+      if (target && target.role === 'admin') {
+        throw new ForbiddenException('Chỉ Admin hệ thống mới được khóa/mở tài khoản Admin.');
+      }
     }
     return this.settingsService.toggleUserAccountStatus(id, Boolean(dto?.active));
   }
@@ -305,7 +354,9 @@ export class AttendanceSettingsController {
   @Post('accounts/sync-employees')
   @ApiOperation({ summary: 'Tạo nhanh tài khoản nhân viên từ danh sách NHANVIEN' })
   async syncAccountsFromEmployees(@Headers('x-user-role') role?: string) {
-    const allowed = await this.settingsService.hasRolePermission(role, 'system_settings', 'create');
+    const allowed =
+      (await this.settingsService.hasRolePermission(role, 'settings.accounts', 'create')) ||
+      (await this.settingsService.hasRolePermission(role, 'system_settings', 'create'));
     if (role && !allowed) {
       throw new ForbiddenException('Bạn không có quyền đồng bộ tài khoản.');
     }
@@ -318,9 +369,18 @@ export class AttendanceSettingsController {
     @Param('id', ParseIntPipe) id: number,
     @Headers('x-user-role') role?: string,
   ) {
-    const allowed = await this.settingsService.hasRolePermission(role, 'system_settings', 'delete');
+    const allowed =
+      (await this.settingsService.hasRolePermission(role, 'settings.accounts', 'delete')) ||
+      (await this.settingsService.hasRolePermission(role, 'system_settings', 'delete'));
     if (role && !allowed) {
       throw new ForbiddenException('Bạn không có quyền xóa tài khoản.');
+    }
+    if (role && role !== 'admin') {
+      const accounts = await this.settingsService.listUserAccounts();
+      const target = accounts.find((a) => a.id === id);
+      if (target && target.role === 'admin') {
+        throw new ForbiddenException('Chỉ Admin hệ thống mới được xóa tài khoản Admin.');
+      }
     }
     return this.settingsService.deleteUserAccount(id);
   }

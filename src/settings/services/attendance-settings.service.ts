@@ -410,9 +410,18 @@ export const RBAC_MODULES: RbacModuleDef[] = [
   {
     key: 'settings.accounts',
     parentKey: 'system_settings',
-    label: '↳ Cài đặt: Tài khoản & Phân quyền',
+    label: '↳ Cài đặt: Người dùng & Tài khoản',
     group: 'Hệ thống & Cài đặt',
-    description: 'Quản lý tài khoản đăng nhập và ma trận phân quyền vai trò',
+    description: 'Quản lý danh sách tài khoản đăng nhập và gán vai trò',
+    paths: ['/cai-dat-he-thong'],
+    actions: ['view', 'create', 'edit', 'delete'],
+  },
+  {
+    key: 'settings.permissions',
+    parentKey: 'system_settings',
+    label: '↳ Cài đặt: Quản lý Nhóm quyền (RBAC)',
+    group: 'Hệ thống & Cài đặt',
+    description: 'Chỉnh sửa ma trận phân quyền (chỉ Admin được sửa vai trò hệ thống)',
     paths: ['/cai-dat-he-thong'],
     actions: ['view', 'create', 'edit', 'delete'],
   },
@@ -1297,6 +1306,8 @@ export class AttendanceSettingsService {
             export: true,
             scope: 'all',
           });
+        } else if (mod.key === 'settings.permissions') {
+          permissions[mod.key] = makePerm(false, { scope: fallbackScope });
         } else if (mod.parentKey && permissions[mod.parentKey]) {
           permissions[mod.key] = { ...permissions[mod.parentKey] };
         } else {
