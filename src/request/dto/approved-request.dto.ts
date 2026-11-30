@@ -49,16 +49,17 @@ export class ApprovedRequestDto {
   @IsString()
   requestId!: string;
 
-  @IsEnum(['LEAVE', 'OT', 'ATTENDANCE_CONFIRM', 'WORK_CONFIRM', 'BUSINESS_TRIP'], {
+  @IsEnum(['LEAVE', 'OT', 'ATTENDANCE_CONFIRM', 'WORK_CONFIRM', 'BUSINESS_TRIP', 'MEAL_CUT'], {
     message:
-      'type must be LEAVE, OT, ATTENDANCE_CONFIRM, WORK_CONFIRM, or BUSINESS_TRIP',
+      'type must be LEAVE, OT, ATTENDANCE_CONFIRM, WORK_CONFIRM, BUSINESS_TRIP, or MEAL_CUT',
   })
   type!:
     | 'LEAVE'
     | 'OT'
     | 'ATTENDANCE_CONFIRM'
     | 'WORK_CONFIRM'
-    | 'BUSINESS_TRIP';
+    | 'BUSINESS_TRIP'
+    | 'MEAL_CUT';
 
   @IsString()
   employeeCode!: string;

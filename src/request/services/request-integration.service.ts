@@ -11,7 +11,8 @@ export type ApprovedRequestRow = RowDataPacket & {
     | 'OT'
     | 'ATTENDANCE_CONFIRM'
     | 'WORK_CONFIRM'
-    | 'BUSINESS_TRIP';
+    | 'BUSINESS_TRIP'
+    | 'MEAL_CUT';
   employeeCode: string;
   machineUserId: number;
   requestDate: string;

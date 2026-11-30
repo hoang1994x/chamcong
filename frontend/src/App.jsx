@@ -16,6 +16,7 @@ const MyPayslipPage = lazy(() => import('./pages/MyPayslipPage'));
 const GrossNetCalculatorPage = lazy(() => import('./pages/GrossNetCalculatorPage'));
 const AnnualTaxReportPage = lazy(() => import('./pages/AnnualTaxReportPage'));
 const SalaryGradeP2Page = lazy(() => import('./pages/SalaryGradeP2Page'));
+const MealAttendancePage = lazy(() => import('./pages/MealAttendancePage'));
 const SystemSettingsPage = lazy(() => import('./pages/SystemSettingsPage'));
 
 function PageLoader() {
@@ -159,6 +160,16 @@ function RoleRoutes() {
                 canPullRequests={role === 'hr'}
                 canExport={true}
               />
+            </ProtectedRoute>
+          }
+        />
+
+        {/* Báo công ăn & Tiền ăn */}
+        <Route
+          path="bao-cong-an"
+          element={
+            <ProtectedRoute path="/bao-cong-an">
+              <MealAttendancePage />
             </ProtectedRoute>
           }
         />

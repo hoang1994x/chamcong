@@ -13,6 +13,7 @@ import {
   Calculator,
   FileSpreadsheet,
   Award,
+  Utensils,
 } from 'lucide-react';
 
 /** 5 vai trò đã chốt trong kế hoạch */
@@ -45,6 +46,7 @@ export const MENU_GROUPS = [
     title: 'Quản lý chấm công & Lương',
     items: [
       { path: '/cham-cong', label: 'Bảng chấm công', icon: CalendarRange, roles: ['manager', 'hr', 'director', 'admin'] },
+      { path: '/bao-cong-an', label: 'Báo công ăn', icon: Utensils, roles: ['manager', 'hr', 'director', 'admin'] },
       { path: '/bang-luong', label: 'Bảng thanh toán lương', icon: Wallet, roles: ['hr', 'director', 'admin'] },
       { path: '/ngach-luong-p2', label: 'Đánh giá Năng lực BM01_P2', icon: Award, roles: ['hr', 'director', 'admin'] },
       { path: '/bao-cao-thue', label: 'Quyết toán thuế & BHXH', icon: FileSpreadsheet, roles: ['hr', 'director', 'admin'] },
@@ -69,6 +71,7 @@ export const PATH_TO_MODULE = {
   '/phieu-luong-cua-toi': 'my_attendance',
   '/don-tu': 'requests',
   '/cham-cong': 'attendance_board',
+  '/bao-cong-an': 'meal_attendance',
   '/chot-cong': 'attendance_board',
   '/bang-luong': 'payroll',
   '/ngach-luong-p2': 'salary_grade_p2',
