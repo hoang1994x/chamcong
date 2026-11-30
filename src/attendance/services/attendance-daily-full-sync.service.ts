@@ -1,4 +1,4 @@
-﻿import {
+import {
   Injectable,
   Logger,
   OnModuleDestroy,
@@ -21,6 +21,7 @@ export class AttendanceDailyFullSyncService
   private stopped = false;
   private running = false;
   private syncTime = '23:00';
+  private syncTimes: string[] = ['23:00'];
   private nextRunAt?: string;
   private lastStartedAt?: string;
   private lastFinishedAt?: string;
@@ -41,15 +42,17 @@ export class AttendanceDailyFullSyncService
       this.configService.get<string>('ATTENDANCE_DAILY_FULL_SYNC_ENABLED'),
       false,
     );
-    this.syncTime = this.parseTime(
+    this.syncTimes = this.parseTimes(
       this.configService.get<string>('ATTENDANCE_DAILY_FULL_SYNC_TIME'),
-      '23:00',
+      ['23:00'],
     );
+    this.syncTime = this.syncTimes.join(', ');
 
     if (!this.enabled) {
       return;
     }
 
+    this.logger.log(`Daily full sync enabled for slots: ${this.syncTime}`);
     this.scheduleNext();
   }
 
@@ -62,6 +65,7 @@ export class AttendanceDailyFullSyncService
     return {
       enabled: this.enabled,
       syncTime: this.syncTime,
+      syncTimes: this.syncTimes,
       running: this.running,
       nextRunAt: this.nextRunAt,
       lastStartedAt: this.lastStartedAt,
@@ -136,17 +140,25 @@ export class AttendanceDailyFullSyncService
   }
 
   private computeNextRun() {
-    const [hour, minute] = this.syncTime.split(':').map((part) =>
-      Number.parseInt(part, 10),
-    );
-    const nextRun = new Date();
-    nextRun.setHours(hour, minute, 0, 0);
+    const nowMs = Date.now();
+    const candidates: Date[] = [];
 
-    if (nextRun.getTime() <= Date.now()) {
-      nextRun.setDate(nextRun.getDate() + 1);
+    for (const slot of this.syncTimes) {
+      const [hour, minute] = slot
+        .split(':')
+        .map((part) => Number.parseInt(part, 10));
+      const candidate = new Date(nowMs);
+      candidate.setHours(hour, minute, 0, 0);
+
+      if (candidate.getTime() <= nowMs + 1000) {
+        candidate.setDate(candidate.getDate() + 1);
+      }
+
+      candidates.push(candidate);
     }
 
-    return nextRun;
+    candidates.sort((a, b) => a.getTime() - b.getTime());
+    return candidates[0];
   }
 
   private clearTimer() {
@@ -166,20 +178,35 @@ export class AttendanceDailyFullSyncService
     return ['1', 'true', 'yes', 'on'].includes(rawValue.toLowerCase());
   }
 
-  private parseTime(rawValue: string | undefined, fallback: string) {
-    if (!rawValue || !/^\d{2}:\d{2}$/.test(rawValue)) {
+  private parseTimes(rawValue: string | undefined, fallback: string[]) {
+    if (!rawValue) {
       return fallback;
     }
 
-    const [hour, minute] = rawValue.split(':').map((part) =>
-      Number.parseInt(part, 10),
-    );
+    const validSlots = new Set<string>();
+    for (const part of rawValue.split(',')) {
+      const trimmed = part.trim();
+      const match = /^(\d{1,2}):(\d{2})$/.exec(trimmed);
+      if (!match) {
+        continue;
+      }
 
-    if (hour < 0 || hour > 23 || minute < 0 || minute > 59) {
+      const hour = Number.parseInt(match[1], 10);
+      const minute = Number.parseInt(match[2], 10);
+      if (hour < 0 || hour > 23 || minute < 0 || minute > 59) {
+        continue;
+      }
+
+      validSlots.add(
+        `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`,
+      );
+    }
+
+    if (validSlots.size === 0) {
       return fallback;
     }
 
-    return rawValue;
+    return Array.from(validSlots).sort();
   }
 
   private formatError(error: unknown) {

@@ -11,3 +11,4 @@ public/assets/
 public/index.html
 *.log
 *.xlsx
+att_backup_*.sql

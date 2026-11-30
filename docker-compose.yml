@@ -1,0 +1,59 @@
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: chamcong-mysql
+    restart: unless-stopped
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --max-allowed-packet=128M
+      - --default-time-zone=+07:00
+    environment:
+      TZ: Asia/Ho_Chi_Minh
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: ${MYSQL_DATABASE}
+      MYSQL_USER: ${MYSQL_USER}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+    volumes:
+      - chamcong_mysql_data:/var/lib/mysql
+      - ./mysql/schema-core.sql:/docker-entrypoint-initdb.d/01-schema-core.sql:ro
+      - ./mysql/docker-import-data.sh:/docker-entrypoint-initdb.d/02-import-data.sh:ro
+      - ./mysql/mitacosql-core-data.sql:/import/mitacosql-core-data.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 20s
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: chamcong-app:latest
+    container_name: chamcong-app
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    env_file:
+      - .env
+    environment:
+      TZ: Asia/Ho_Chi_Minh
+      PORT: 3000
+      MYSQL_HOST: mysql
+      MYSQL_PORT: 3306
+    ports:
+      - "5000:3000"
+    volumes:
+      - chamcong_app_data:/app/data
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/health >/dev/null 2>&1 || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+
+volumes:
+  chamcong_mysql_data:
+  chamcong_app_data:
