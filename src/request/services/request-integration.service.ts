@@ -7,12 +7,12 @@ export type ApprovedRequestRow = RowDataPacket & {
   id: number;
   requestId: string;
   requestType:
-    | 'LEAVE'
-    | 'OT'
-    | 'ATTENDANCE_CONFIRM'
-    | 'WORK_CONFIRM'
-    | 'BUSINESS_TRIP'
-    | 'MEAL_CUT';
+  | 'LEAVE'
+  | 'OT'
+  | 'ATTENDANCE_CONFIRM'
+  | 'WORK_CONFIRM'
+  | 'BUSINESS_TRIP'
+  | 'MEAL_CUT';
   employeeCode: string;
   machineUserId: number;
   requestDate: string;
@@ -338,8 +338,8 @@ export class RequestIntegrationService {
         const dto: ApprovedRequestDto = {
           requestId: String(
             item.requestId ||
-              item.id ||
-              `PULL-${Date.now()}-${Math.floor(Math.random() * 10000)}`,
+            item.id ||
+            `PULL-${Date.now()}-${Math.floor(Math.random() * 10000)}`,
           ),
           type: item.type || item.requestType || 'LEAVE',
           employeeCode: String(

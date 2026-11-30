@@ -7,5 +7,7 @@ data
 coverage
 .history
 public/uploads
+public/assets/
+public/index.html
 *.log
 *.xlsx

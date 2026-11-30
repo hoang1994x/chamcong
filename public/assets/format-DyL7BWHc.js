@@ -1,1 +1,0 @@
-function e(e){return e==null||isNaN(e)?`0`:Math.round(Number(e)).toLocaleString(`vi-VN`)}function t(t){return`${e(t)} đ`}export{t as n,e as t};
