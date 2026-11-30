@@ -1037,9 +1037,12 @@ export class HrmIntegrationService {
     }
 
     const items = users
-      .filter((u) => u?.username && String(u.username).trim() !== '')
+      .filter((u) => {
+        const rawCode = u?.username || u?.employeeCode || u?.code;
+        return rawCode && String(rawCode).trim() !== '';
+      })
       .map((u) => {
-        const code = String(u.username || u.employeeCode || '').trim();
+        const code = String(u.username || u.employeeCode || u.code || '').trim();
         const codeNoZero = code.toLowerCase().replace(/^0+/, '') || '0';
         const name = String(u.name || u.fullName || u.employeeName || code).trim();
         const extra = this.extractFullUserFields(u);
@@ -1125,6 +1128,11 @@ export class HrmIntegrationService {
     let deactivatedCount = 0;
     const hrmDepartmentCodes = new Set<string>();
 
+    const [[minMccRow]] = await this.pool.execute<RowDataPacket[]>(
+      `SELECT COALESCE(MIN(MaChamCong), 0) AS minMcc FROM NHANVIEN`,
+    );
+    let nextTempMcc = Math.min(0, Number(minMccRow?.minMcc ?? 0)) - 1;
+
     for (const item of items) {
       const code = String(item.employeeCode || '').trim();
       const lookupCode = String(item.existingEmployeeCode || code).trim();
@@ -1178,7 +1186,7 @@ export class HrmIntegrationService {
            SET MaNhanVien = ?,
                TenNhanVien = ?,
                TenChamCong = COALESCE(NULLIF(TenChamCong, ''), ?),
-               MaChamCong = CASE WHEN COALESCE(MaChamCong, 0) = 0 AND ? IS NOT NULL THEN ? ELSE MaChamCong END,
+               MaChamCong = CASE WHEN COALESCE(MaChamCong, 0) <= 0 AND ? IS NOT NULL THEN ? ELSE MaChamCong END,
                Email = COALESCE(?, Email),
                DienThoaiLienHe = COALESCE(?, DienThoaiLienHe),
                ChucVu = COALESCE(?, ChucVu),
@@ -1210,6 +1218,7 @@ export class HrmIntegrationService {
         await this.upsertSalaryMetaFromSync(targetCode, item);
         updatedCount++;
       } else if (item.action === 'INSERT') {
+        const insertMcc = machineIdVal ?? nextTempMcc--;
         await this.pool.execute(
           `INSERT INTO NHANVIEN
              (MaNhanVien, MaChamCong, TenNhanVien, TenChamCong, Email, DienThoaiLienHe, ChucVu, MaPhongBan, GioiTinh, NgaySinh, CMND, NgayVaoLamViec, NghiViecTamThoi, UserEnable, MaCongTy)
@@ -1228,7 +1237,7 @@ export class HrmIntegrationService {
              UserEnable = 'True'`,
           [
             code,
-            machineIdVal ?? 0,
+            insertMcc,
             item.employeeName,
             machineName,
             item.email || null,
