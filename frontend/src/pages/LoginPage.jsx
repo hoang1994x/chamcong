@@ -183,7 +183,7 @@ export default function LoginPage() {
         </div>
 
         <h2 className="login-title">ĐĂNG NHẬP HỆ THỐNG</h2>
-        <p className="login-subtitle">Hệ thống Chấm công &amp; Tính lương Nội bộ DKPharma</p>
+        <p className="login-subtitle">Hệ thống Chấm công Nội bộ DKPharma</p>
 
         {errorMessage && (
           <div className="login-alert-error" role="alert">
