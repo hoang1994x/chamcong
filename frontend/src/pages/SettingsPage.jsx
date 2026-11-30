@@ -93,6 +93,9 @@ export default function SettingsPage({ embeddedTab }) {
     earlyLeaveGraceMinutes: 5,
     standardHoursPerDay: 8,
     requireGpsVerification: true,
+    halfDayMinHours: 3.5,
+    fullDayMinHours: 6.5,
+    singlePunchCredit: 0.5,
   });
 
   // Shifts state
@@ -611,6 +614,50 @@ export default function SettingsPage({ embeddedTab }) {
                   min="1"
                   max="24"
                 />
+              </div>
+
+              <div className="form-group">
+                <label className="form-label">Giờ tối thiểu tính 0.5 công</label>
+                <input
+                  type="number"
+                  step="0.5"
+                  className="form-control"
+                  disabled={readOnly}
+                  value={general.halfDayMinHours ?? 3.5}
+                  onChange={(e) => setGeneral({ ...general, halfDayMinHours: Number(e.target.value) })}
+                  min="0.5"
+                  max="12"
+                />
+                <small style={{ color: 'var(--text-muted)' }}>Mặc định 3.5h — thấp hơn sẽ tính 0 công</small>
+              </div>
+
+              <div className="form-group">
+                <label className="form-label">Giờ tối thiểu tính 1.0 công</label>
+                <input
+                  type="number"
+                  step="0.5"
+                  className="form-control"
+                  disabled={readOnly}
+                  value={general.fullDayMinHours ?? 6.5}
+                  onChange={(e) => setGeneral({ ...general, fullDayMinHours: Number(e.target.value) })}
+                  min="1"
+                  max="24"
+                />
+                <small style={{ color: 'var(--text-muted)' }}>Mặc định 6.5h — từ 0.5 đến dưới mức này tính 0.5 công</small>
+              </div>
+
+              <div className="form-group">
+                <label className="form-label">Khi chỉ quẹt 1 lần (thiếu 1 đầu)</label>
+                <select
+                  className="form-control"
+                  disabled={readOnly}
+                  value={general.singlePunchCredit ?? 0.5}
+                  onChange={(e) => setGeneral({ ...general, singlePunchCredit: Number(e.target.value) })}
+                >
+                  <option value={0.5}>Tính 0.5 công (mặc định 4h)</option>
+                  <option value={0}>Không tính công (0 công)</option>
+                </select>
+                <small style={{ color: 'var(--text-muted)' }}>Áp dụng khi chưa có đơn bù chấm công</small>
               </div>
             </div>
 

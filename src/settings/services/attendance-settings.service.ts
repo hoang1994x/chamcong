@@ -334,6 +334,12 @@ export type GeneralSettings = {
   standardHoursPerDay: number;
   /** Có bắt buộc xác minh bán kính GPS khi chấm công di động hay không */
   requireGpsVerification: boolean;
+  /** Số giờ làm tối thiểu để tính 0.5 công */
+  halfDayMinHours: number;
+  /** Số giờ làm tối thiểu để tính 1.0 công */
+  fullDayMinHours: number;
+  /** Số công tính khi chỉ quẹt 1 lần (0 hoặc 0.5) */
+  singlePunchCredit: number;
 };
 
 export type WorkShift = {
@@ -390,6 +396,9 @@ const DEFAULT_GENERAL_SETTINGS: GeneralSettings = {
   earlyLeaveGraceMinutes: 5,
   standardHoursPerDay: 8,
   requireGpsVerification: true,
+  halfDayMinHours: 3.5,
+  fullDayMinHours: 6.5,
+  singlePunchCredit: 0.5,
 };
 
 type GeneralRow = RowDataPacket & { settingValue: string };

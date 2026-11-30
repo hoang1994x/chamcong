@@ -51,6 +51,24 @@ export class GeneralSettingsDto {
   @IsOptional()
   @IsBoolean()
   requireGpsVerification?: boolean;
+
+  @IsOptional()
+  @IsNumber()
+  @Min(0.5)
+  @Max(12)
+  halfDayMinHours?: number;
+
+  @IsOptional()
+  @IsNumber()
+  @Min(1)
+  @Max(24)
+  fullDayMinHours?: number;
+
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  @Max(1)
+  singlePunchCredit?: number;
 }
 
 export class WorkShiftDto {

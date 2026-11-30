@@ -76,6 +76,7 @@ export type EmployeeDaySummary = {
   punchCount: number;
   punchTimes: string[];
   workHours: number;
+  workUnit?: number;
   regularHours?: number;
   otHours?: number;
   sundayHours?: number;
@@ -777,6 +778,9 @@ export class AttendanceSummaryService {
     // Ngày làm việc trong tuần & ngày lễ lấy từ menu "Thiết lập chấm công" (HR cấu hình)
     const monthPrefix = `${year}-${String(monthNum).padStart(2, '0')}`;
     let workingDays = [1, 2, 3, 4, 5];
+    let halfDayMinHours = 3.5;
+    let fullDayMinHours = 6.5;
+    let singlePunchCredit = 0.5;
     let holidayMap = new Map<string, { name: string }>();
     let shifts: any[] = [];
     let assignments: any[] = [];
@@ -791,6 +795,9 @@ export class AttendanceSummaryService {
     try {
       const general = await this.settingsService.getGeneralSettings();
       workingDays = general.workingDays;
+      halfDayMinHours = Number(general.halfDayMinHours ?? 3.5);
+      fullDayMinHours = Number(general.fullDayMinHours ?? 6.5);
+      singlePunchCredit = Number(general.singlePunchCredit ?? 0.5);
       holidayMap = await this.settingsService.getHolidayMap(
         `${monthPrefix}-01`,
         `${monthPrefix}-${String(daysInMonth).padStart(2, '0')}`,
@@ -1047,7 +1054,6 @@ export class AttendanceSummaryService {
         if (count > 0 || (isAttendanceConfirmed && checkIn && checkOut)) {
           status = 'present';
           code = isAttendanceConfirmed && count === 0 ? 'X*' : 'X';
-          totalDaysWorked += 1;
 
           if (checkIn && checkOut && checkIn !== checkOut) {
             const calc = this.calculateShiftWorkAndOtHours(
@@ -1098,9 +1104,6 @@ export class AttendanceSummaryService {
             regularHours = 8.0;
             dayOtHours = 0;
             workHoursFormatted = '8h (CT)';
-            if (count === 0 && !isAttendanceConfirmed) {
-              totalDaysWorked += 1;
-            }
             requestNote = `Công tác cả ngày: ${workReq.note || 'Làm việc bên ngoài'}`;
           } else {
             // Nửa ngày công tác (4h)
@@ -1117,7 +1120,6 @@ export class AttendanceSummaryService {
               regularHours = 4.0;
               dayOtHours = 0;
               workHoursFormatted = '4h (CT)';
-              totalDaysWorked += 0.5;
             }
             requestNote = `Công tác nửa ngày: ${workReq.note || 'Làm việc bên ngoài'}`;
           }
@@ -1159,6 +1161,45 @@ export class AttendanceSummaryService {
             requestNote = `Nghỉ nửa ngày (${tr}): ${leaveReq.note || lt}`;
           }
         }
+
+        // Tính công ngày (0, 0.5 hoặc 1.0) theo ngưỡng giờ cấu hình & đơn từ
+        let dayWorkUnit = 0;
+        if (status === 'leave') {
+          dayWorkUnit = 0;
+        } else if (workReq && (workReq.timeRange || 'FULL_DAY').toUpperCase() === 'FULL_DAY') {
+          dayWorkUnit = 1;
+        } else {
+          const hasTwoEnds = Boolean(checkIn && checkOut && checkIn !== checkOut);
+          const hasPunchOrConfirm = count > 0 || (isAttendanceConfirmed && Boolean(checkIn || checkOut));
+          if (hasPunchOrConfirm) {
+            if (!hasTwoEnds) {
+              dayWorkUnit = singlePunchCredit;
+            } else {
+              const effectiveDayHours = regularHours + sundayHours + holidayHours;
+              if (effectiveDayHours >= fullDayMinHours) {
+                dayWorkUnit = 1;
+              } else if (effectiveDayHours >= halfDayMinHours) {
+                dayWorkUnit = 0.5;
+              } else {
+                dayWorkUnit = 0;
+              }
+            }
+          }
+          if (workReq && (workReq.timeRange || 'FULL_DAY').toUpperCase() !== 'FULL_DAY') {
+            dayWorkUnit = Math.min(1, dayWorkUnit + 0.5);
+          }
+          if (leaveReq && (leaveReq.timeRange || 'FULL_DAY').toUpperCase() !== 'FULL_DAY') {
+            dayWorkUnit = Math.min(0.5, dayWorkUnit);
+          }
+        }
+        if (status === 'present') {
+          if (dayWorkUnit === 0.5) {
+            code = isAttendanceConfirmed && count === 0 ? 'X*/2' : 'X/2';
+          } else if (dayWorkUnit === 0) {
+            code = 'X0';
+          }
+        }
+        totalDaysWorked += dayWorkUnit;
 
         // 5. Reconcile with OT / Chủ Nhật / Ngày Lễ & Giờ HC / Hỗ trợ
         const reqOt = Number(otReq?.approvedOtHours || 0);
@@ -1234,6 +1275,7 @@ export class AttendanceSummaryService {
           punchCount: count,
           punchTimes,
           workHours,
+          workUnit: dayWorkUnit,
           regularHours,
           otHours: finalOt,
           sundayHours: finalSundayHours,
