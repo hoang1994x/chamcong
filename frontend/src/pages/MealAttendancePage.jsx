@@ -46,9 +46,13 @@ function fmtVnd(n) {
 }
 
 export default function MealAttendancePage() {
-  const { user, can } = useAuth();
+  const { user, hasPermission } = useAuth();
   const { toasts, showToast } = useToast();
-  const canEdit = can('meal_attendance', 'edit') || can('meal_attendance', 'create') || user?.role === 'admin' || user?.role === 'hr';
+  const canEdit =
+    hasPermission?.('meal_attendance', 'edit') ||
+    hasPermission?.('meal_attendance', 'create') ||
+    user?.role === 'admin' ||
+    user?.role === 'hr';
 
   const [monthValue, setMonthValue] = useState(thisMonthStr());
   const [year, month] = useMemo(() => {
