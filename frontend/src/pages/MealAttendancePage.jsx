@@ -46,6 +46,90 @@ const SYMBOL_STYLE = {
   C: { bg: '#e0f2fe', color: '#0c4a6e', fontWeight: 700 },
 };
 
+function recalculateReportTotals(next) {
+  const daysInMonth = next.daysInMonth || (next.daysMeta?.length ?? 31);
+  const dailyTotals = {};
+  for (let d = 1; d <= daysInMonth; d++) dailyTotals[d] = 0;
+
+  let dkpMeals = 0;
+  const records = (next.records || []).map((rec) => {
+    let mealCount = 0;
+    let tsDsCount = 0;
+    let sickCount = 0;
+    let stopWorkCount = 0;
+    let otherLeaveCount = 0;
+    let cutMealCount = 0;
+
+    for (let d = 1; d <= daysInMonth; d++) {
+      const up = String(rec.days?.[d] || '').trim().toUpperCase();
+      if (up === '1') {
+        mealCount += 1;
+        dailyTotals[d] += 1;
+        dkpMeals += 1;
+      } else if (up === 'TS' || up === 'DS') tsDsCount += 1;
+      else if (up === 'Ô' || up === 'O') sickCount += 1;
+      else if (up === 'NG') stopWorkCount += 1;
+      else if (up === 'N') otherLeaveCount += 1;
+      else if (up === 'CC') cutMealCount += 1;
+    }
+
+    return {
+      ...rec,
+      mealCount,
+      tsDsCount,
+      sickCount,
+      stopWorkCount,
+      otherLeaveCount,
+      cutMealCount,
+      totalLeaveCount: tsDsCount + sickCount + stopWorkCount + otherLeaveCount,
+    };
+  });
+
+  let guestMeals = 0;
+  const guestRows = (next.guestRows || []).map((g) => {
+    let sum = 0;
+    for (let d = 1; d <= daysInMonth; d++) {
+      const v = Number(g.days?.[d] || 0);
+      if (!Number.isNaN(v) && v > 0) {
+        sum += v;
+        dailyTotals[d] += v;
+        guestMeals += v;
+      }
+    }
+    return { ...g, total: sum };
+  });
+
+  const grandTotalMeals = dkpMeals + guestMeals;
+  const unitPrice = Number(next.settings?.unitPrice ?? next.costSummary?.unitPrice ?? 30000);
+  const vatPercent = Number(next.settings?.vatPercent ?? next.costSummary?.vatPercent ?? 8);
+  const dkpSubtotal = dkpMeals * unitPrice;
+  const guestSubtotal = guestMeals * unitPrice;
+  const totalSubtotal = dkpSubtotal + guestSubtotal;
+  const vatAmount = Math.round((totalSubtotal * vatPercent) / 100);
+  const totalPayment = totalSubtotal + vatAmount;
+
+  return {
+    ...next,
+    records,
+    guestRows,
+    dailyTotals,
+    grandTotalMeals,
+    costSummary: {
+      ...(next.costSummary || {}),
+      dkpMeals,
+      guestMeals,
+      totalMeals: grandTotalMeals,
+      unitPrice,
+      vatPercent,
+      dkpSubtotal,
+      guestSubtotal,
+      totalSubtotal,
+      vatAmount,
+      totalPayment,
+    },
+  };
+}
+
 function fmtVnd(n) {
   return Number(n || 0).toLocaleString('vi-VN');
 }
@@ -137,23 +221,51 @@ export default function MealAttendancePage() {
 
   const handleCellChange = async (employeeCode, day, symbol) => {
     if (!canEdit) return;
+    const prevReport = report;
+    const normalized = String(symbol || '').trim().toUpperCase();
+
+    setReport((curr) => {
+      if (!curr) return curr;
+      const records = (curr.records || []).map((r) =>
+        r.employeeCode === employeeCode
+          ? { ...r, days: { ...r.days, [day]: normalized } }
+          : r,
+      );
+      return recalculateReportTotals({ ...curr, records });
+    });
+
     try {
       await apiPut('/api/v1/meal/cell', {
         year,
         month,
         employeeCode,
         day,
-        symbol,
+        symbol: normalized,
         updatedBy: user?.employeeCode || user?.username || 'USER',
       });
-      await loadReport();
     } catch (err) {
+      setReport(prevReport);
       showToast(`Lỗi lưu ô: ${err.message}`, 'error');
     }
   };
 
   const handleExtraCellChange = async (rowType, label, day, value) => {
     if (!canEdit) return;
+    const prevReport = report;
+    const nextVal = String(value ?? '').trim();
+
+    if (rowType === 'GUEST') {
+      setReport((curr) => {
+        if (!curr) return curr;
+        const guestRows = (curr.guestRows || []).map((g) =>
+          g.label === label
+            ? { ...g, days: { ...g.days, [day]: nextVal } }
+            : g,
+        );
+        return recalculateReportTotals({ ...curr, guestRows });
+      });
+    }
+
     try {
       await apiPut('/api/v1/meal/extra-row', {
         year,
@@ -161,10 +273,10 @@ export default function MealAttendancePage() {
         rowType,
         label,
         day,
-        value: String(value ?? ''),
+        value: nextVal,
       });
-      await loadReport();
     } catch (err) {
+      setReport(prevReport);
       showToast(`Lỗi lưu dòng ngoài biên chế: ${err.message}`, 'error');
     }
   };
