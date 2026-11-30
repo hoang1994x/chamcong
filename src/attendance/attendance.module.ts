@@ -87,6 +87,7 @@ import { SettingsModule } from '../settings/settings.module';
   exports: [
     AttendanceSummaryService,
     AttendanceQueryService,
+    AttendanceSyncService,
     LocationService,
     MobilePunchService,
   ],

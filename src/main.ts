@@ -28,6 +28,7 @@ async function bootstrap() {
       !req.path.startsWith('/api') &&
       !req.path.startsWith('/health') &&
       !req.path.startsWith('/docs') &&
+      !req.path.startsWith('/.well-known') &&
       !/\.[a-zA-Z0-9]+$/.test(req.path)
     ) {
       return res.sendFile(spaIndexPath);
@@ -36,7 +37,7 @@ async function bootstrap() {
   });
 
   app.setGlobalPrefix('api/v1', {
-    exclude: ['health', 'docs', 'docs/(.*)'],
+    exclude: ['health', 'docs', 'docs/(.*)', '.well-known', '.well-known/(.*)'],
   });
 
   app.useGlobalPipes(

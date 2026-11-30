@@ -5,6 +5,7 @@ import { AuthModule } from './auth/auth.module';
 import { HealthController } from './health.controller';
 import { HrmModule } from './hrm/hrm.module';
 import { MealModule } from './meal/meal.module';
+import { McpModule } from './mcp/mcp.module';
 import { PayrollModule } from './payroll/payroll.module';
 import { RequestModule } from './request/request.module';
 import { SettingsModule } from './settings/settings.module';
@@ -18,6 +19,7 @@ import { SettingsModule } from './settings/settings.module';
     AttendanceModule,
     HrmModule,
     MealModule,
+    McpModule,
     PayrollModule,
     RequestModule,
     SettingsModule,
