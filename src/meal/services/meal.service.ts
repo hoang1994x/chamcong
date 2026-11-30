@@ -525,9 +525,9 @@ export class MealService {
       if (r.unitPrice) entry.unitPrice = Number(r.unitPrice);
     }
 
-    // Default extra rows if none exist yet
-    if (!Array.from(extraMap.values()).some((x) => x.rowType === 'GUEST')) {
-      for (const lbl of ['THỜI VỤ', 'SINH VIÊN', 'KHÁCH']) {
+    // Always ensure default GUEST rows exist even when only one of them has saved cells
+    for (const lbl of ['THỜI VỤ', 'SINH VIÊN', 'KHÁCH']) {
+      if (!extraMap.has(`GUEST__${lbl}`)) {
         extraMap.set(`GUEST__${lbl}`, {
           rowType: 'GUEST',
           label: lbl,
