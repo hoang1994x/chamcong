@@ -124,7 +124,7 @@ export class MealService {
         updatedAt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
         UNIQUE KEY uq_meal_emp_day (year, month, employeeCode, day),
         INDEX idx_meal_ym (year, month)
-      ) DEFAULT CHARSET=utf8mb4
+      ) DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
     `);
 
     await this.pool.query(`
@@ -140,7 +140,7 @@ export class MealService {
         unitPrice INT NULL,
         updatedAt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
         UNIQUE KEY uq_meal_extra_day (year, month, rowType, label, day)
-      ) DEFAULT CHARSET=utf8mb4
+      ) DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
     `);
 
     await this.pool.query(`
@@ -154,7 +154,7 @@ export class MealService {
         createdAt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
         updatedAt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
         INDEX idx_meal_regime_emp (employeeCode)
-      ) DEFAULT CHARSET=utf8mb4
+      ) DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
     `);
 
     await this.pool.query(`
@@ -165,7 +165,7 @@ export class MealService {
         vatPercent DECIMAL(5,2) NOT NULL DEFAULT 8.00,
         updatedAt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
         PRIMARY KEY (year, month)
-      ) DEFAULT CHARSET=utf8mb4
+      ) DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
     `);
   }
 
@@ -211,7 +211,7 @@ export class MealService {
               r.reason, DATE_FORMAT(r.startDate, '%Y-%m-%d') AS startDate,
               DATE_FORMAT(r.endDate, '%Y-%m-%d') AS endDate, r.note
        FROM att_meal_cut_regimes r
-       LEFT JOIN NHANVIEN nv ON TRIM(nv.MaNhanVien) = TRIM(r.employeeCode)
+       LEFT JOIN NHANVIEN nv ON TRIM(nv.MaNhanVien) COLLATE utf8mb4_unicode_ci = TRIM(r.employeeCode) COLLATE utf8mb4_unicode_ci
        LEFT JOIN PHONGBAN pb ON pb.MaPhongBan = nv.MaPhongBan
        ORDER BY r.endDate DESC, r.id DESC`,
     );
