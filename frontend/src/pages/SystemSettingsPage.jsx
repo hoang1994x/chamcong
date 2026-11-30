@@ -48,7 +48,7 @@ import PeriodLockPage from './PeriodLockPage';
 import DailyShiftPlanPage from './DailyShiftPlanPage';
 
 export default function SystemSettingsPage() {
-  const { user, rolesMap, roleList, rbacModules, refreshRoles } = useAuth();
+  const { user, rolesMap, roleList, rbacModules, refreshRoles, hasPermission } = useAuth();
   const role = user?.role;
   const navigate = useNavigate();
   const { toasts, showToast } = useToast();
@@ -206,19 +206,32 @@ export default function SystemSettingsPage() {
     [],
   );
 
+  const canViewSettingTab = (item) => {
+    if (!role || role === 'admin') return true;
+    if (item.id === 'payslip-access') return item.roles.includes(role);
+    const subKey =
+      item.id === 'permissions' || item.id === 'accounts'
+        ? 'settings.accounts'
+        : `settings.${item.id.replace(/-/g, '_')}`;
+    if (rolesMap?.[role]?.permissions?.[subKey]) {
+      return hasPermission(subKey, 'view');
+    }
+    return item.roles.includes(role);
+  };
+
   // Tìm tab hiện tại hợp lệ với quyền của user
   const activeItem = useMemo(() => {
     const allowedItems = [];
     for (const group of SETTING_GROUPS) {
       for (const item of group.items) {
-        if (!role || role === 'admin' || item.roles.includes(role)) {
+        if (canViewSettingTab(item)) {
           allowedItems.push(item);
         }
       }
     }
     const found = allowedItems.find((i) => i.id === currentTab);
     return found || allowedItems[0] || SETTING_GROUPS[0].items[0];
-  }, [SETTING_GROUPS, currentTab, role]);
+  }, [SETTING_GROUPS, currentTab, role, rolesMap]);
 
   const effectiveTab = activeItem.id;
 
@@ -472,14 +485,8 @@ export default function SystemSettingsPage() {
         scope: selectedRoleObj?.dataScope || 'self',
       };
       const next = { ...cur, [field]: value };
-      // Nếu tắt Xem thì tắt luôn các quyền thao tác khác trên phân hệ đó
-      if (field === 'view' && !value) {
-        next.create = false;
-        next.edit = false;
-        next.delete = false;
-        next.approve = false;
-        next.export = false;
-      }
+      // Khi tắt "Xem": GIỮ NGUYÊN các quyền create/edit/delete/approve/export đã cấu hình
+      // để khi bật lại "Xem" không phải chọn lại từ đầu (AuthContext sẽ tự khóa thao tác khi !view).
       // Nếu bật bất kỳ thao tác nào thì tự động bật Xem
       if (field !== 'view' && field !== 'scope' && value) {
         next.view = true;
@@ -671,9 +678,7 @@ export default function SystemSettingsPage() {
           }}
         >
           {SETTING_GROUPS.map((group) => {
-            const permittedItems = group.items.filter(
-              (item) => !role || role === 'admin' || item.roles.includes(role),
-            );
+            const permittedItems = group.items.filter((item) => canViewSettingTab(item));
             if (permittedItems.length === 0) return null;
 
             return (
@@ -1582,22 +1587,44 @@ export default function SystemSettingsPage() {
                       const actionsCols = ['view', 'create', 'edit', 'delete', 'approve', 'export'];
 
                       return (
-                        <tr key={mod.key}>
-                          <td>
-                            <div style={{ fontWeight: 700, color: '#0f172a', fontSize: '0.86rem' }}>{mod.label}</div>
-                            <div style={{ fontSize: '0.76rem', color: '#64748b' }}>{mod.description}</div>
+                        <tr
+                          key={mod.key}
+                          style={mod.parentKey ? { background: '#f8fafc' } : undefined}
+                        >
+                          <td style={mod.parentKey ? { paddingLeft: '28px' } : undefined}>
+                            <div
+                              style={{
+                                fontWeight: mod.parentKey ? 600 : 700,
+                                color: mod.parentKey ? '#334155' : '#0f172a',
+                                fontSize: mod.parentKey ? '0.82rem' : '0.86rem',
+                              }}
+                            >
+                              {mod.label}
+                            </div>
+                            <div style={{ fontSize: '0.75rem', color: '#64748b' }}>{mod.description}</div>
                           </td>
                           {actionsCols.map((act) => {
                             const supported = mod.actions.includes(act);
+                            const lockedByView = !isAdminRole && act !== 'view' && !perm.view;
                             return (
                               <td key={act} style={{ textAlign: 'center' }}>
                                 {supported ? (
                                   <input
                                     type="checkbox"
                                     checked={isAdminRole ? true : Boolean(perm[act])}
-                                    disabled={isAdminRole}
+                                    disabled={isAdminRole || lockedByView}
+                                    title={
+                                      lockedByView
+                                        ? 'Đang giữ quyền đã lưu — bật "Xem" để kích hoạt lại thao tác'
+                                        : ''
+                                    }
                                     onChange={(e) => toggleModulePerm(mod.key, act, e.target.checked)}
-                                    style={{ width: '16px', height: '16px', cursor: isAdminRole ? 'not-allowed' : 'pointer' }}
+                                    style={{
+                                      width: '16px',
+                                      height: '16px',
+                                      opacity: lockedByView ? 0.45 : 1,
+                                      cursor: isAdminRole || lockedByView ? 'not-allowed' : 'pointer',
+                                    }}
                                   />
                                 ) : (
                                   <span style={{ color: '#cbd5e1', fontSize: '0.8rem' }}>—</span>

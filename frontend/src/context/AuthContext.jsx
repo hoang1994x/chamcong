@@ -93,7 +93,18 @@ export function AuthProvider({ children }) {
       if (roleKey === 'admin') return true;
       const roleObj = rolesMap[roleKey];
       if (!roleObj || !roleObj.permissions) return false;
-      return Boolean(roleObj.permissions?.[moduleKey]?.[action]);
+
+      let perm = roleObj.permissions?.[moduleKey];
+      if (!perm && moduleKey.includes('.')) {
+        const prefix = moduleKey.split('.')[0];
+        const parentKey = prefix === 'settings' ? 'system_settings' : prefix;
+        perm = roleObj.permissions?.[parentKey];
+      }
+      if (!perm) return false;
+      // Khi không có quyền Xem thì tạm khóa toàn bộ quyền thao tác (dù DB vẫn giữ nguyên)
+      if (!perm.view) return false;
+      if (action === 'view') return true;
+      return Boolean(perm[action]);
     },
     [user?.role, rolesMap],
   );

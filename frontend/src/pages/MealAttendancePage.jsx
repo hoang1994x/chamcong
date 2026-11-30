@@ -137,6 +137,17 @@ function fmtVnd(n) {
 export default function MealAttendancePage() {
   const { user, hasPermission } = useAuth();
   const { toasts, showToast } = useToast();
+  const canViewMatrix = hasPermission?.('meal_attendance.matrix', 'view') ?? true;
+  const canViewCost = hasPermission?.('meal_attendance.cost', 'view') ?? true;
+  const canViewRegimes = hasPermission?.('meal_attendance.regimes', 'view') ?? true;
+  const visibleMealTabs = useMemo(() => {
+    const t = [];
+    if (canViewMatrix) t.push('matrix');
+    if (canViewCost) t.push('cost');
+    if (canViewRegimes) t.push('regimes');
+    return t.length > 0 ? t : ['matrix'];
+  }, [canViewMatrix, canViewCost, canViewRegimes]);
+
   const canEdit =
     hasPermission?.('meal_attendance', 'edit') ||
     hasPermission?.('meal_attendance', 'create') ||
@@ -150,6 +161,11 @@ export default function MealAttendancePage() {
   }, [monthValue]);
 
   const [activeTab, setActiveTab] = useState('matrix'); // 'matrix' | 'cost' | 'regimes'
+  useEffect(() => {
+    if (!visibleMealTabs.includes(activeTab)) {
+      setActiveTab(visibleMealTabs[0]);
+    }
+  }, [visibleMealTabs, activeTab]);
   const [departmentFilter, setDepartmentFilter] = useState('');
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(false);
@@ -434,36 +450,42 @@ export default function MealAttendancePage() {
 
       {/* Standard Navigation Tabs matching app design system */}
       <div className="nav-tabs" role="tablist" style={{ marginBottom: '18px' }}>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={activeTab === 'matrix'}
-          className={`tab-btn ${activeTab === 'matrix' ? 'active' : ''}`}
-          onClick={() => setActiveTab('matrix')}
-        >
-          <Utensils size={16} aria-hidden="true" />
-          <span>Bảng công ăn tháng</span>
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={activeTab === 'cost'}
-          className={`tab-btn ${activeTab === 'cost' ? 'active' : ''}`}
-          onClick={() => setActiveTab('cost')}
-        >
-          <Receipt size={16} aria-hidden="true" />
-          <span>Bảng kê tiền ăn & Đơn giá</span>
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={activeTab === 'regimes'}
-          className={`tab-btn ${activeTab === 'regimes' ? 'active' : ''}`}
-          onClick={() => setActiveTab('regimes')}
-        >
-          <CalendarOff size={16} aria-hidden="true" />
-          <span>Chế độ cắt cơm ({activeRegimes.length})</span>
-        </button>
+        {canViewMatrix && (
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'matrix'}
+            className={`tab-btn ${activeTab === 'matrix' ? 'active' : ''}`}
+            onClick={() => setActiveTab('matrix')}
+          >
+            <Utensils size={16} aria-hidden="true" />
+            <span>Bảng công ăn tháng</span>
+          </button>
+        )}
+        {canViewCost && (
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'cost'}
+            className={`tab-btn ${activeTab === 'cost' ? 'active' : ''}`}
+            onClick={() => setActiveTab('cost')}
+          >
+            <Receipt size={16} aria-hidden="true" />
+            <span>Bảng kê tiền ăn & Đơn giá</span>
+          </button>
+        )}
+        {canViewRegimes && (
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'regimes'}
+            className={`tab-btn ${activeTab === 'regimes' ? 'active' : ''}`}
+            onClick={() => setActiveTab('regimes')}
+          >
+            <CalendarOff size={16} aria-hidden="true" />
+            <span>Chế độ cắt cơm ({activeRegimes.length})</span>
+          </button>
+        )}
       </div>
 
       {/* TAB 1: MATRIX */}

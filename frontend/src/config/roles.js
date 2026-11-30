@@ -68,7 +68,7 @@ export const PATH_TO_MODULE = {
   '/': 'dashboard',
   '/cham-cong-gps': 'mobile_punch',
   '/cong-cua-toi': 'my_attendance',
-  '/phieu-luong-cua-toi': 'my_attendance',
+  '/phieu-luong-cua-toi': 'my_payslip',
   '/don-tu': 'requests',
   '/cham-cong': 'attendance_board',
   '/bao-cong-an': 'meal_attendance',

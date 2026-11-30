@@ -32,10 +32,24 @@ export default function AttendanceWorkspace({
   canPullRequests = false,
   canExport = true,
 }) {
-  const { user } = useAuth();
+  const { user, hasPermission } = useAuth();
   const role = user?.role;
-  const canEditOt = ['admin', 'director', 'manager'].includes(role);
-  const canLockOt = ['admin', 'director', 'manager'].includes(role);
+  const effectiveAllowedTabs = useMemo(() => {
+    const tabPermMap = {
+      daily: 'attendance_board.daily',
+      monthly: 'attendance_board.monthly',
+      'monthly-hours': 'attendance_board.monthly_hours',
+      'monthly-ot': 'attendance_board.monthly_ot',
+    };
+    const filtered = allowedTabs.filter((t) => {
+      const modKey = tabPermMap[t];
+      return modKey ? hasPermission(modKey, 'view') : true;
+    });
+    return filtered.length > 0 ? filtered : allowedTabs;
+  }, [allowedTabs, hasPermission]);
+
+  const canEditOt = hasPermission('attendance_board.monthly_ot', 'edit') || ['admin', 'director', 'manager'].includes(role);
+  const canLockOt = hasPermission('attendance_board.monthly_ot', 'approve') || ['admin', 'director', 'manager'].includes(role);
   const canUnlockOt = ['admin', 'director'].includes(role);
   const getTodayStr = () => {
     const now = new Date();
@@ -53,7 +67,12 @@ export default function AttendanceWorkspace({
   };
 
   // State
-  const [currentTab, setCurrentTab] = useState(allowedTabs[0]);
+  const [currentTab, setCurrentTab] = useState(effectiveAllowedTabs[0]);
+  useEffect(() => {
+    if (!effectiveAllowedTabs.includes(currentTab) && effectiveAllowedTabs.length > 0) {
+      setCurrentTab(effectiveAllowedTabs[0]);
+    }
+  }, [effectiveAllowedTabs, currentTab]);
   const [selectedDate, setSelectedDate] = useState(getTodayStr());
   const [selectedMonth, setSelectedMonth] = useState(getThisMonthStr());
   const [selectedDept, setSelectedDept] = useState(scopeDepartment || '');
@@ -478,7 +497,7 @@ export default function AttendanceWorkspace({
       <NavigationTabs
         currentTab={currentTab}
         onTabChange={handleTabChange}
-        allowedTabs={allowedTabs}
+        allowedTabs={effectiveAllowedTabs}
       />
 
       <Toolbar

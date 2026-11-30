@@ -36,6 +36,7 @@ export type RoleModulePermission = {
 
 export type RbacModuleDef = {
   key: string;
+  parentKey?: string;
   label: string;
   group: string;
   description: string;
@@ -62,10 +63,18 @@ export const RBAC_MODULES: RbacModuleDef[] = [
   },
   {
     key: 'my_attendance',
-    label: 'Công & Phiếu lương cá nhân',
+    label: 'Công cá nhân',
     group: 'Cá nhân & Chấm công',
-    description: 'Xem bảng công của bản thân và phiếu lương hàng tháng',
-    paths: ['/cong-cua-toi', '/phieu-luong-cua-toi'],
+    description: 'Xem lịch sử chấm công cá nhân hàng tháng',
+    paths: ['/cong-cua-toi'],
+    actions: ['view', 'export'],
+  },
+  {
+    key: 'my_payslip',
+    label: 'Phiếu lương của tôi',
+    group: 'Cá nhân & Chấm công',
+    description: 'Xem và tải phiếu lương cá nhân hàng tháng',
+    paths: ['/phieu-luong-cua-toi'],
     actions: ['view', 'export'],
   },
   {
@@ -85,12 +94,75 @@ export const RBAC_MODULES: RbacModuleDef[] = [
     actions: ['view', 'edit', 'approve', 'export'],
   },
   {
+    key: 'attendance_board.daily',
+    parentKey: 'attendance_board',
+    label: '↳ View: Chấm công theo ngày',
+    group: 'Quản lý chấm công & Lương',
+    description: 'Xem và xuất dữ liệu chấm công chi tiết từng ngày',
+    paths: ['/cham-cong'],
+    actions: ['view', 'export'],
+  },
+  {
+    key: 'attendance_board.monthly',
+    parentKey: 'attendance_board',
+    label: '↳ View: Tổng hợp công tháng',
+    group: 'Quản lý chấm công & Lương',
+    description: 'Ma trận ký hiệu công tháng (X, X/2, P, V...)',
+    paths: ['/cham-cong'],
+    actions: ['view', 'export'],
+  },
+  {
+    key: 'attendance_board.monthly_hours',
+    parentKey: 'attendance_board',
+    label: '↳ View: Tổng hợp giờ làm việc',
+    group: 'Quản lý chấm công & Lương',
+    description: 'Bảng giờ công chuẩn, giờ hành chính và sản lượng',
+    paths: ['/cham-cong'],
+    actions: ['view', 'export'],
+  },
+  {
+    key: 'attendance_board.monthly_ot',
+    parentKey: 'attendance_board',
+    label: '↳ View: Tổng hợp tăng ca (OT)',
+    group: 'Quản lý chấm công & Lương',
+    description: 'Theo dõi, chỉnh sửa và chốt giờ tăng ca hàng tháng',
+    paths: ['/cham-cong'],
+    actions: ['view', 'edit', 'approve', 'export'],
+  },
+  {
     key: 'meal_attendance',
     label: 'Báo công ăn & Tiền ăn',
     group: 'Quản lý chấm công & Lương',
     description: 'Theo dõi suất ăn trưa, cắt cơm, chế độ cắt cơm và bảng kê tiền ăn',
     paths: ['/bao-cong-an'],
     actions: ['view', 'create', 'edit', 'delete', 'export'],
+  },
+  {
+    key: 'meal_attendance.matrix',
+    parentKey: 'meal_attendance',
+    label: '↳ View: Bảng công ăn tháng',
+    group: 'Quản lý chấm công & Lương',
+    description: 'Chấm suất ăn trưa, đồng bộ vân tay và xuất Excel báo cơm',
+    paths: ['/bao-cong-an'],
+    actions: ['view', 'edit', 'export'],
+  },
+  {
+    key: 'meal_attendance.cost',
+    parentKey: 'meal_attendance',
+    label: '↳ View: Bảng kê tiền ăn & Đơn giá',
+    group: 'Quản lý chấm công & Lương',
+    description: 'Xem bảng kê tiền ăn, VAT và cấu hình đơn giá suất ăn',
+    paths: ['/bao-cong-an'],
+    actions: ['view', 'edit'],
+  },
+  {
+    key: 'meal_attendance.regimes',
+    parentKey: 'meal_attendance',
+    label: '↳ View: Chế độ cắt cơm (CĐ)',
+    group: 'Quản lý chấm công & Lương',
+    description: 'Quản lý danh sách nhân viên hưởng chế độ cắt cơm thai sản / con nhỏ',
+    paths: ['/bao-cong-an'],
+    actions: ['view', 'create', 'delete'],
   },
   {
     key: 'daily_shift_plan',
@@ -115,6 +187,51 @@ export const RBAC_MODULES: RbacModuleDef[] = [
     description: 'Hồ sơ đánh giá, tính %P2, bậc năng lực 1-5 và từ điển năng lực',
     paths: ['/ngach-luong-p2'],
     actions: ['view', 'create', 'edit', 'delete', 'approve', 'export'],
+  },
+  {
+    key: 'salary_grade_p2.assessments',
+    parentKey: 'salary_grade_p2',
+    label: '↳ View: Hồ sơ đánh giá P2',
+    group: 'Quản lý chấm công & Lương',
+    description: 'Xem, lập và duyệt phiếu đánh giá năng lực P2',
+    paths: ['/ngach-luong-p2'],
+    actions: ['view', 'create', 'edit', 'delete', 'approve', 'export'],
+  },
+  {
+    key: 'salary_grade_p2.positions',
+    parentKey: 'salary_grade_p2',
+    label: '↳ View: Khung tiêu chuẩn vị trí',
+    group: 'Quản lý chấm công & Lương',
+    description: 'Xem và cấu hình khung năng lực theo vị trí chức danh',
+    paths: ['/ngach-luong-p2'],
+    actions: ['view', 'create', 'edit', 'delete'],
+  },
+  {
+    key: 'salary_grade_p2.dictionary',
+    parentKey: 'salary_grade_p2',
+    label: '↳ View: Từ điển năng lực',
+    group: 'Quản lý chấm công & Lương',
+    description: 'Xem và chỉnh sửa bộ tiêu chí năng lực cấp độ 1-5',
+    paths: ['/ngach-luong-p2'],
+    actions: ['view', 'create', 'edit', 'delete'],
+  },
+  {
+    key: 'salary_grade_p2.grades',
+    parentKey: 'salary_grade_p2',
+    label: '↳ View: Ngạch bậc lương P1',
+    group: 'Quản lý chấm công & Lương',
+    description: 'Xem và thiết lập bảng ngạch bậc lương P1',
+    paths: ['/ngach-luong-p2'],
+    actions: ['view', 'create', 'edit', 'delete'],
+  },
+  {
+    key: 'salary_grade_p2.piecework',
+    parentKey: 'salary_grade_p2',
+    label: '↳ View: Lương khoán & Bậc tay nghề',
+    group: 'Quản lý chấm công & Lương',
+    description: 'Quản lý đơn giá khoán sản phẩm và bậc tay nghề công nhân',
+    paths: ['/ngach-luong-p2'],
+    actions: ['view', 'create', 'edit', 'delete'],
   },
   {
     key: 'tax_report',
@@ -160,9 +277,144 @@ export const RBAC_MODULES: RbacModuleDef[] = [
     key: 'system_settings',
     label: 'Cài đặt hệ thống & Phân quyền',
     group: 'Hệ thống & Cài đặt',
-    description: 'Thiết lập ca, ngày lễ, GPS, chính sách thuế, tài khoản và ma trận phân quyền',
+    description: 'Trang tổng hợp các mục cài đặt chấm công, lương, thiết bị và phân quyền',
     paths: ['/cai-dat-he-thong', '/thiet-lap', '/tai-khoan'],
     actions: ['view', 'create', 'edit', 'delete', 'approve'],
+  },
+  {
+    key: 'settings.shifts',
+    parentKey: 'system_settings',
+    label: '↳ Cài đặt: Ca làm việc & Nhận diện ca',
+    group: 'Hệ thống & Cài đặt',
+    description: 'Quản lý danh mục ca làm việc, giờ vào/ra và nghỉ trưa',
+    paths: ['/cai-dat-he-thong'],
+    actions: ['view', 'create', 'edit', 'delete'],
+  },
+  {
+    key: 'settings.general',
+    parentKey: 'system_settings',
+    label: '↳ Cài đặt: Quy tắc chấm công chung',
+    group: 'Hệ thống & Cài đặt',
+    description: 'Giờ chuẩn/ngày, ngưỡng 0.5/1.0 công, đi muộn/về sớm',
+    paths: ['/cai-dat-he-thong'],
+    actions: ['view', 'edit'],
+  },
+  {
+    key: 'settings.assignments',
+    parentKey: 'system_settings',
+    label: '↳ Cài đặt: Phân ca & Điều động bộ phận',
+    group: 'Hệ thống & Cài đặt',
+    description: 'Xếp ca từng ngày, ca linh hoạt, điều động hỗ trợ',
+    paths: ['/cai-dat-he-thong'],
+    actions: ['view', 'create', 'edit', 'delete', 'export'],
+  },
+  {
+    key: 'settings.holidays',
+    parentKey: 'system_settings',
+    label: '↳ Cài đặt: Ngày lễ & Nghỉ bù',
+    group: 'Hệ thống & Cài đặt',
+    description: 'Danh mục ngày lễ hưởng nguyên lương và lịch nghỉ bù',
+    paths: ['/cai-dat-he-thong'],
+    actions: ['view', 'create', 'delete'],
+  },
+  {
+    key: 'settings.locations',
+    parentKey: 'system_settings',
+    label: '↳ Cài đặt: Vị trí GPS & Bán kính',
+    group: 'Hệ thống & Cài đặt',
+    description: 'Cấu hình xác minh GPS, tọa độ văn phòng/xưởng và Wi-Fi',
+    paths: ['/cai-dat-he-thong'],
+    actions: ['view', 'create', 'edit', 'delete'],
+  },
+  {
+    key: 'settings.salary_mode',
+    parentKey: 'system_settings',
+    label: '↳ Cài đặt: Phân loại tính lương (SP / HC)',
+    group: 'Hệ thống & Cài đặt',
+    description: 'Thiết lập nhân sự tính theo Lương Khoán SP hay Hành chính',
+    paths: ['/cai-dat-he-thong'],
+    actions: ['view', 'edit'],
+  },
+  {
+    key: 'settings.piecework',
+    parentKey: 'system_settings',
+    label: '↳ Cài đặt: Lương khoán & Bậc tay nghề',
+    group: 'Hệ thống & Cài đặt',
+    description: 'Đơn giá khoán và bậc tay nghề công nhân theo xưởng',
+    paths: ['/cai-dat-he-thong'],
+    actions: ['view', 'create', 'edit', 'delete'],
+  },
+  {
+    key: 'settings.grades',
+    parentKey: 'system_settings',
+    label: '↳ Cài đặt: Ngạch bậc lương P1',
+    group: 'Hệ thống & Cài đặt',
+    description: 'Bảng ngạch lương P1 chuẩn theo chức danh',
+    paths: ['/cai-dat-he-thong'],
+    actions: ['view', 'create', 'edit', 'delete'],
+  },
+  {
+    key: 'settings.positions',
+    parentKey: 'system_settings',
+    label: '↳ Cài đặt: Khung tiêu chuẩn vị trí',
+    group: 'Hệ thống & Cài đặt',
+    description: 'Bộ tiêu chuẩn năng lực cho từng vị trí công việc',
+    paths: ['/cai-dat-he-thong'],
+    actions: ['view', 'create', 'edit', 'delete'],
+  },
+  {
+    key: 'settings.dictionary',
+    parentKey: 'system_settings',
+    label: '↳ Cài đặt: Từ điển năng lực & Hành vi',
+    group: 'Hệ thống & Cài đặt',
+    description: 'Bộ tiêu chí năng lực và cơ chế cộng điểm vi mô',
+    paths: ['/cai-dat-he-thong'],
+    actions: ['view', 'create', 'edit', 'delete'],
+  },
+  {
+    key: 'settings.tax_policy',
+    parentKey: 'system_settings',
+    label: '↳ Cài đặt: Chính sách Thuế & BHXH',
+    group: 'Hệ thống & Cài đặt',
+    description: 'Tỷ lệ BHXH/BHYT/BHTN, giảm trừ gia cảnh, hệ số OT',
+    paths: ['/cai-dat-he-thong'],
+    actions: ['view', 'edit'],
+  },
+  {
+    key: 'settings.salaries',
+    parentKey: 'system_settings',
+    label: '↳ Cài đặt: Hồ sơ lương & Người phụ thuộc',
+    group: 'Hệ thống & Cài đặt',
+    description: 'Mức lương cơ bản, lương đóng BH, MST và người phụ thuộc',
+    paths: ['/cai-dat-he-thong'],
+    actions: ['view', 'create', 'edit'],
+  },
+  {
+    key: 'settings.period_lock',
+    parentKey: 'system_settings',
+    label: '↳ Cài đặt: Khóa kỳ công',
+    group: 'Hệ thống & Cài đặt',
+    description: 'Chốt và khóa dữ liệu kỳ công hàng tháng',
+    paths: ['/cai-dat-he-thong'],
+    actions: ['view', 'approve'],
+  },
+  {
+    key: 'settings.devices',
+    parentKey: 'system_settings',
+    label: '↳ Cài đặt: Máy chấm công',
+    group: 'Hệ thống & Cài đặt',
+    description: 'Kết nối thiết bị Ronald Jack và đồng bộ log thủ công',
+    paths: ['/cai-dat-he-thong'],
+    actions: ['view', 'create', 'edit', 'delete'],
+  },
+  {
+    key: 'settings.accounts',
+    parentKey: 'system_settings',
+    label: '↳ Cài đặt: Tài khoản & Phân quyền',
+    group: 'Hệ thống & Cài đặt',
+    description: 'Quản lý tài khoản đăng nhập và ma trận phân quyền vai trò',
+    paths: ['/cai-dat-he-thong'],
+    actions: ['view', 'create', 'edit', 'delete'],
   },
 ];
 
@@ -211,6 +463,7 @@ function buildDefaultRolesSeed() {
         dashboard: makePerm(true, { scope: 'self' }),
         mobile_punch: makePerm(true, { create: true, scope: 'self' }),
         my_attendance: makePerm(true, { export: true, scope: 'self' }),
+        my_payslip: makePerm(true, { export: true, scope: 'self' }),
         requests: makePerm(true, { create: true, edit: true, delete: true, scope: 'self' }),
         attendance_board: makePerm(false),
         meal_attendance: makePerm(false),
@@ -1027,8 +1280,32 @@ export class AttendanceSettingsService {
       } catch {
         permissions = {};
       }
+      const roleKey = String(r.roleKey);
+      const fallbackScope = (r.dataScope || 'self') as DataScope;
+
+      if (!permissions.my_payslip && permissions.my_attendance) {
+        permissions.my_payslip = { ...permissions.my_attendance };
+      }
+      for (const mod of RBAC_MODULES) {
+        if (permissions[mod.key]) continue;
+        if (roleKey === 'admin') {
+          permissions[mod.key] = makePerm(true, {
+            create: true,
+            edit: true,
+            delete: true,
+            approve: true,
+            export: true,
+            scope: 'all',
+          });
+        } else if (mod.parentKey && permissions[mod.parentKey]) {
+          permissions[mod.key] = { ...permissions[mod.parentKey] };
+        } else {
+          permissions[mod.key] = makePerm(false, { scope: fallbackScope });
+        }
+      }
+
       return {
-        roleKey: String(r.roleKey),
+        roleKey,
         label: String(r.label),
         description: r.description ? String(r.description) : '',
         dataScope: (r.dataScope || 'self') as DataScope,
