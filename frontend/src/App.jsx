@@ -40,8 +40,10 @@ function ProtectedRoute({ children, path }) {
 }
 
 function RoleRoutes() {
-  const { user } = useAuth();
+  const { user, getScopedDepartments } = useAuth();
   const role = user?.role;
+  const requestsScopeDepts = getScopedDepartments('requests');
+  const attendanceScopeDepts = getScopedDepartments('attendance_board');
 
   return (
     <Suspense fallback={<PageLoader />}>
@@ -138,7 +140,7 @@ function RoleRoutes() {
             <ProtectedRoute path="/don-tu">
               <AttendanceWorkspace
                 allowedTabs={['requests']}
-                scopeDepartment={role === 'manager' ? user.departmentName : null}
+                scopeDepartments={requestsScopeDepts}
                 scopeMachineUserId={role === 'employee' ? user.machineUserId : null}
                 canPullRequests={role === 'hr'}
                 canManageDevice={false}
@@ -148,14 +150,14 @@ function RoleRoutes() {
           }
         />
 
-        {/* Bảng chấm công: Quản lý (chỉ phòng mình), HR/BGĐ (toàn cty) */}
+        {/* Bảng chấm công: Quản lý (chỉ phòng mình + kiêm nhiệm), HR/BGĐ (toàn cty) */}
         <Route
           path="cham-cong"
           element={
             <ProtectedRoute path="/cham-cong">
               <AttendanceWorkspace
                 allowedTabs={['daily', 'monthly', 'monthly-hours', 'monthly-ot']}
-                scopeDepartment={role === 'manager' ? user.departmentName : null}
+                scopeDepartments={attendanceScopeDepts}
                 canManageDevice={role === 'hr'}
                 canPullRequests={role === 'hr'}
                 canExport={true}

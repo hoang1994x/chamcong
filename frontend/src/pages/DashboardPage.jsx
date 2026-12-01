@@ -183,15 +183,22 @@ function EmployeeDashboard() {
 // ---------------------------------------------------------------------------
 // Quản lý / HR / Ban giám đốc (cùng khung, khác phạm vi)
 // ---------------------------------------------------------------------------
-function TeamDashboard({ scopeDepartment, showDevice, showDeptBreakdown }) {
+function TeamDashboard({ scopeDepartments, showDevice, showDeptBreakdown }) {
   const today = todayStr();
   const { data, loading, error } = useDaily(today);
   const device = useDeviceStatus();
 
+  const scopeDeptSet = useMemo(() => {
+    if (!Array.isArray(scopeDepartments) || scopeDepartments.length === 0) return null;
+    return new Set(scopeDepartments.map((d) => String(d || '').trim().toLowerCase()));
+  }, [scopeDepartments]);
+
   const records = useMemo(() => {
     const all = data?.records || [];
-    return scopeDepartment ? all.filter((r) => r.departmentName === scopeDepartment) : all;
-  }, [data, scopeDepartment]);
+    return scopeDeptSet
+      ? all.filter((r) => !r.isSupport && scopeDeptSet.has(String(r.departmentName || '').trim().toLowerCase()))
+      : all;
+  }, [data, scopeDeptSet]);
 
   const attended = records.filter((r) => ATTENDED.includes(r.status));
   const leave = records.filter((r) => r.status === 'leave');
@@ -214,7 +221,7 @@ function TeamDashboard({ scopeDepartment, showDevice, showDeptBreakdown }) {
     <>
       {error && <div className="form-error">Lỗi tải dữ liệu: {error}</div>}
       <div className="kpi-grid">
-        <KpiCard label={scopeDepartment ? 'Nhân sự phòng' : 'Tổng nhân sự'} value={loading ? '--' : records.length} hint={scopeDepartment || 'Toàn công ty'} icon={Users} tone="blue" />
+        <KpiCard label={scopeDeptSet ? 'Nhân sự phòng' : 'Tổng nhân sự'} value={loading ? '--' : records.length} hint={scopeDeptSet ? scopeDepartments.join(', ') : 'Toàn công ty'} icon={Users} tone="blue" />
         <KpiCard label="Có mặt hôm nay" value={loading ? '--' : attended.length} hint={`Tỷ lệ ${rate}%`} icon={CheckCircle2} tone="green" />
         <KpiCard label="Vắng chưa có đơn" value={loading ? '--' : absent.length} hint={`${leave.length} nghỉ phép có đơn`} icon={UserX} tone="red" />
         <KpiCard label="Thiếu giờ ra / quẹt 1 lần" value={loading ? '--' : missingOut.length} hint="Cần kiểm tra cuối ngày" icon={AlertTriangle} tone="orange" />
@@ -674,12 +681,13 @@ function AdminComprehensiveDashboard() {
 }
 
 export default function DashboardPage() {
-  const { user } = useAuth();
+  const { user, getAllowedDepartments } = useAuth();
   const role = user?.role;
+  const managerDepts = getAllowedDepartments();
 
   const subtitle = {
     employee: 'Theo dõi công và giờ làm của bạn',
-    manager: `Tình hình chấm công phòng ${user?.departmentName}`,
+    manager: `Tình hình chấm công phòng ${managerDepts.join(', ') || user?.departmentName}`,
     hr: 'Tình hình chấm công toàn công ty và trạng thái đồng bộ',
     director: 'Tổng hợp chấm công toàn công ty',
     admin: 'Trung tâm quản trị & kiểm tra toàn diện hệ thống',
@@ -689,7 +697,7 @@ export default function DashboardPage() {
     <div className="page">
       <PageHeader title="Tổng quan" subtitle={subtitle} />
       {role === 'employee' && <EmployeeDashboard />}
-      {role === 'manager' && <TeamDashboard scopeDepartment={user.departmentName} />}
+      {role === 'manager' && <TeamDashboard scopeDepartments={managerDepts} showDeptBreakdown={managerDepts.length > 1} />}
       {role === 'hr' && <TeamDashboard showDevice showDeptBreakdown />}
       {role === 'director' && <TeamDashboard showDeptBreakdown />}
       {role === 'admin' && <AdminComprehensiveDashboard />}

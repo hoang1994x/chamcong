@@ -27,6 +27,7 @@ import { useAuth } from '../context/AuthContext';
 export default function AttendanceWorkspace({
   allowedTabs = ['daily', 'monthly', 'monthly-hours', 'requests', 'raw-logs'],
   scopeDepartment = null,
+  scopeDepartments = null,
   scopeMachineUserId = null,
   canManageDevice = false,
   canPullRequests = false,
@@ -75,7 +76,24 @@ export default function AttendanceWorkspace({
   }, [effectiveAllowedTabs, currentTab]);
   const [selectedDate, setSelectedDate] = useState(getTodayStr());
   const [selectedMonth, setSelectedMonth] = useState(getThisMonthStr());
-  const [selectedDept, setSelectedDept] = useState(scopeDepartment || '');
+  const effectiveScopeDepts = useMemo(() => {
+    if (Array.isArray(scopeDepartments) && scopeDepartments.length > 0) return scopeDepartments;
+    if (scopeDepartment) return [scopeDepartment];
+    return null;
+  }, [scopeDepartments, scopeDepartment]);
+  const singleScopeDept = effectiveScopeDepts?.length === 1 ? effectiveScopeDepts[0] : null;
+  const scopeDeptSet = useMemo(
+    () => (effectiveScopeDepts ? new Set(effectiveScopeDepts.map((d) => String(d || '').trim().toLowerCase())) : null),
+    [effectiveScopeDepts],
+  );
+  const [selectedDept, setSelectedDept] = useState(singleScopeDept || '');
+  useEffect(() => {
+    if (singleScopeDept) {
+      setSelectedDept(singleScopeDept);
+    } else if (scopeDeptSet && selectedDept && !scopeDeptSet.has(selectedDept.trim().toLowerCase())) {
+      setSelectedDept('');
+    }
+  }, [singleScopeDept, scopeDeptSet, selectedDept]);
   const [searchQuery, setSearchQuery] = useState('');
 
   const [deviceStatus, setDeviceStatus] = useState(null);
@@ -361,7 +379,7 @@ export default function AttendanceWorkspace({
 
   // Departments list across all available data
   const departments = useMemo(() => {
-    if (scopeDepartment) return [scopeDepartment];
+    if (effectiveScopeDepts) return effectiveScopeDepts;
     if (dailyData?.departments?.length) return dailyData.departments;
     if (monthlyData?.departments?.length) return monthlyData.departments;
     const depts = new Set();
@@ -371,12 +389,16 @@ export default function AttendanceWorkspace({
       }
     });
     return Array.from(depts).sort();
-  }, [dailyData, monthlyData, rawLogs, scopeDepartment]);
+  }, [dailyData, monthlyData, rawLogs, effectiveScopeDepts]);
 
-  // Phạm vi theo nhân viên (khi xem dữ liệu của riêng mình)
+  // Phạm vi theo nhân viên & phòng ban (bao gồm kiêm nhiệm)
   const matchUser = useCallback(
     (item) => !scopeMachineUserId || Number(item.machineUserId) === Number(scopeMachineUserId),
     [scopeMachineUserId],
+  );
+  const matchScopeDept = useCallback(
+    (item) => !scopeDeptSet || scopeDeptSet.has(String(item?.departmentName || '').trim().toLowerCase()),
+    [scopeDeptSet],
   );
 
   // Filtered lists
@@ -384,7 +406,7 @@ export default function AttendanceWorkspace({
     if (!dailyData?.records) return [];
     return dailyData.records.filter((item) => {
       if (!selectedDept && item.isSupport) return false;
-      const matchDept = !selectedDept || item.departmentName === selectedDept;
+      const matchDept = matchScopeDept(item) && (!selectedDept || item.departmentName === selectedDept);
       const matchSearch =
         !searchQuery ||
         item.employeeName.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -392,13 +414,13 @@ export default function AttendanceWorkspace({
         String(item.machineUserId).includes(searchQuery);
       return matchDept && matchSearch && matchUser(item);
     });
-  }, [dailyData, selectedDept, searchQuery, matchUser]);
+  }, [dailyData, selectedDept, searchQuery, matchUser, matchScopeDept]);
 
   const filteredMonthlyRecords = useMemo(() => {
     if (!monthlyData?.records) return [];
     return monthlyData.records.filter((item) => {
       if (!selectedDept && item.isSupportRow) return false;
-      const matchDept = !selectedDept || item.departmentName === selectedDept;
+      const matchDept = matchScopeDept(item) && (!selectedDept || item.departmentName === selectedDept);
       const matchSearch =
         !searchQuery ||
         item.employeeName.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -406,12 +428,12 @@ export default function AttendanceWorkspace({
         String(item.machineUserId).includes(searchQuery);
       return matchDept && matchSearch && matchUser(item);
     });
-  }, [monthlyData, selectedDept, searchQuery, matchUser]);
+  }, [monthlyData, selectedDept, searchQuery, matchUser, matchScopeDept]);
 
   const filteredApprovedRequests = useMemo(() => {
     if (!approvedRequests) return [];
     return approvedRequests.filter((item) => {
-      const matchDept = !selectedDept || item.departmentName === selectedDept;
+      const matchDept = matchScopeDept(item) && (!selectedDept || item.departmentName === selectedDept);
       const matchSearch =
         !searchQuery ||
         (item.employeeName && item.employeeName.toLowerCase().includes(searchQuery.toLowerCase())) ||
@@ -420,12 +442,12 @@ export default function AttendanceWorkspace({
         item.requestId.toLowerCase().includes(searchQuery.toLowerCase());
       return matchDept && matchSearch && matchUser(item);
     });
-  }, [approvedRequests, selectedDept, searchQuery, matchUser]);
+  }, [approvedRequests, selectedDept, searchQuery, matchUser, matchScopeDept]);
 
   const filteredRawLogs = useMemo(() => {
     if (!rawLogs) return [];
     return rawLogs.filter((item) => {
-      const matchDept = !selectedDept || item.departmentName === selectedDept;
+      const matchDept = matchScopeDept(item) && (!selectedDept || item.departmentName === selectedDept);
       const matchSearch =
         !searchQuery ||
         (item.employeeName && item.employeeName.toLowerCase().includes(searchQuery.toLowerCase())) ||
@@ -433,12 +455,12 @@ export default function AttendanceWorkspace({
         String(item.machineUserId).includes(searchQuery);
       return matchDept && matchSearch && matchUser(item);
     });
-  }, [rawLogs, selectedDept, searchQuery, matchUser]);
+  }, [rawLogs, selectedDept, searchQuery, matchUser, matchScopeDept]);
 
-  // Thống kê theo phạm vi (Quản lý chỉ thấy số liệu phòng mình)
+  // Thống kê theo phạm vi (Quản lý chỉ thấy số liệu phòng mình + kiêm nhiệm)
   const scopedDailyData = useMemo(() => {
-    if (!dailyData || !scopeDepartment) return dailyData;
-    const recs = dailyData.records.filter((r) => r.departmentName === scopeDepartment);
+    if (!dailyData || !scopeDeptSet) return dailyData;
+    const recs = dailyData.records.filter((r) => !r.isSupport && matchScopeDept(r));
     const attended = recs.filter((r) => ['present', 'confirmed', 'work_confirm'].includes(r.status)).length;
     const leave = recs.filter((r) => r.status === 'leave').length;
     return {
@@ -452,11 +474,11 @@ export default function AttendanceWorkspace({
         attendanceRate: recs.length ? Math.round((attended / recs.length) * 100) : 0,
       },
     };
-  }, [dailyData, scopeDepartment]);
+  }, [dailyData, scopeDeptSet, matchScopeDept]);
 
   const scopedMonthlyData = useMemo(() => {
-    if (!monthlyData || !scopeDepartment) return monthlyData;
-    const recs = monthlyData.records.filter((r) => r.departmentName === scopeDepartment);
+    if (!monthlyData || !scopeDeptSet) return monthlyData;
+    const recs = monthlyData.records.filter((r) => !r.isSupportRow && matchScopeDept(r));
     const totalHours = recs.reduce((s, r) => s + (r.totalWorkHours || 0), 0);
     const totalDays = recs.reduce((s, r) => s + (r.totalDaysWorked || 0), 0);
     const round1 = (v) => Math.round(v * 10) / 10;
@@ -472,7 +494,7 @@ export default function AttendanceWorkspace({
         totalCompanyPunches: recs.reduce((s, r) => s + (r.totalPunches || 0), 0),
       },
     };
-  }, [monthlyData, scopeDepartment]);
+  }, [monthlyData, scopeDeptSet, matchScopeDept]);
 
   return (
     <div className="workspace">
@@ -510,8 +532,8 @@ export default function AttendanceWorkspace({
         onThisMonthClick={() => handleMonthChange(getThisMonthStr())}
         departments={departments}
         selectedDept={selectedDept}
-        onDeptChange={scopeDepartment ? () => {} : setSelectedDept}
-        lockDept={Boolean(scopeDepartment)}
+        onDeptChange={singleScopeDept ? () => {} : setSelectedDept}
+        lockDept={Boolean(singleScopeDept)}
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
         onExportExcel={canExport && currentTab !== 'requests' ? handleExportExcel : undefined}
@@ -554,7 +576,7 @@ export default function AttendanceWorkspace({
             canEditOt={canEditOt}
             canLockOt={canLockOt}
             canUnlockOt={canUnlockOt}
-            activeDepartment={scopeDepartment || selectedDept}
+            activeDepartment={singleScopeDept || selectedDept}
             onRefreshMonthly={() => loadMonthlyData(selectedMonth)}
             onNotify={showToast}
           />

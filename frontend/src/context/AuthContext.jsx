@@ -120,6 +120,34 @@ export function AuthProvider({ children }) {
     [user?.role, rolesMap],
   );
 
+  const getAllowedDepartments = useCallback(() => {
+    const set = new Set();
+    const mainDept = String(user?.departmentName || '').trim();
+    if (mainDept && mainDept !== 'Chưa phân bổ') {
+      set.add(mainDept);
+    }
+    const extra = Array.isArray(user?.allowedDepartments)
+      ? user.allowedDepartments
+      : String(user?.allowedDepartments || '')
+          .split(/[,;]+/)
+          .map((s) => s.trim())
+          .filter(Boolean);
+    for (const d of extra) {
+      if (d) set.add(d);
+    }
+    return Array.from(set);
+  }, [user?.departmentName, user?.allowedDepartments]);
+
+  const getScopedDepartments = useCallback(
+    (moduleKey) => {
+      const scope = getDataScope(moduleKey);
+      if (scope === 'all') return null;
+      if (scope === 'department') return getAllowedDepartments();
+      return [];
+    },
+    [getDataScope, getAllowedDepartments],
+  );
+
   const login = useCallback((profile, accessToken = null) => {
     if (accessToken) {
       saveAuthTokens(accessToken, null, profile?.hrmId);
@@ -153,8 +181,10 @@ export function AuthProvider({ children }) {
       refreshRoles,
       hasPermission,
       getDataScope,
+      getAllowedDepartments,
+      getScopedDepartments,
     }),
-    [user, login, logout, rolesMap, roleList, rbacModules, refreshRoles, hasPermission, getDataScope],
+    [user, login, logout, rolesMap, roleList, rbacModules, refreshRoles, hasPermission, getDataScope, getAllowedDepartments, getScopedDepartments],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

@@ -33,7 +33,12 @@ function getInitials(name) {
 }
 
 export default function EmployeesPage() {
-  const { user } = useAuth();
+  const { user, getScopedDepartments } = useAuth();
+  const scopedDepts = getScopedDepartments('employees');
+  const scopeDeptSet = useMemo(
+    () => (Array.isArray(scopedDepts) ? new Set(scopedDepts.map((d) => String(d || '').trim().toLowerCase())) : null),
+    [scopedDepts],
+  );
   const readOnly = isReadOnly(user?.role, '/nhan-vien');
   const { toasts, showToast } = useToast();
 
@@ -379,15 +384,21 @@ export default function EmployeesPage() {
   }, [employees]);
 
   const departments = useMemo(() => {
+    if (Array.isArray(scopedDepts) && scopedDepts.length > 0) return scopedDepts;
     const set = new Set();
     employees.forEach((e) => {
       if (e.departmentName) set.add(e.departmentName);
     });
     return Array.from(set).sort();
-  }, [employees]);
+  }, [employees, scopedDepts]);
 
   const filtered = useMemo(() => {
     return employees.filter((e) => {
+      if (scopeDeptSet) {
+        const empDept = String(e.departmentName || '').trim().toLowerCase();
+        const isSelf = user?.employeeCode && e.employeeCode === user.employeeCode;
+        if (!scopeDeptSet.has(empDept) && !isSelf) return false;
+      }
       const matchStatus =
         statusFilter === 'all' ||
         (statusFilter === 'active' ? e.status !== 'inactive' : e.status === 'inactive');
@@ -401,7 +412,7 @@ export default function EmployeesPage() {
         String(e.machineUserId || '').includes(q);
       return matchStatus && matchDept && matchSearch;
     });
-  }, [employees, statusFilter, selectedDept, search]);
+  }, [employees, statusFilter, selectedDept, search, scopeDeptSet, user?.employeeCode]);
 
   const handleExportExcel = () => {
     if (!filtered.length) {

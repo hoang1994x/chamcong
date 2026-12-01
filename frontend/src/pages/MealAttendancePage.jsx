@@ -135,7 +135,13 @@ function fmtVnd(n) {
 }
 
 export default function MealAttendancePage() {
-  const { user, hasPermission } = useAuth();
+  const { user, hasPermission, getScopedDepartments } = useAuth();
+  const scopedDepts = getScopedDepartments('meal_attendance');
+  const scopeDeptSet = useMemo(
+    () => (Array.isArray(scopedDepts) ? new Set(scopedDepts.map((d) => String(d || '').trim().toLowerCase())) : null),
+    [scopedDepts],
+  );
+  const singleScopeDept = Array.isArray(scopedDepts) && scopedDepts.length === 1 ? scopedDepts[0] : null;
   const { toasts, showToast } = useToast();
   const canViewMatrix = hasPermission?.('meal_attendance.matrix', 'view') ?? true;
   const canViewCost = hasPermission?.('meal_attendance.cost', 'view') ?? true;
@@ -166,7 +172,10 @@ export default function MealAttendancePage() {
       setActiveTab(visibleMealTabs[0]);
     }
   }, [visibleMealTabs, activeTab]);
-  const [departmentFilter, setDepartmentFilter] = useState('');
+  const [departmentFilter, setDepartmentFilter] = useState(singleScopeDept || '');
+  useEffect(() => {
+    if (singleScopeDept) setDepartmentFilter(singleScopeDept);
+  }, [singleScopeDept]);
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(false);
   const [syncing, setSyncing] = useState(false);
@@ -223,8 +232,20 @@ export default function MealAttendancePage() {
     loadRegimes();
   }, [loadRegimes]);
 
+  const availableDepartments = useMemo(() => {
+    if (Array.isArray(scopedDepts) && scopedDepts.length > 0) return scopedDepts;
+    return report?.departments || [];
+  }, [scopedDepts, report?.departments]);
+
   const filteredRecords = useMemo(() => {
-    const list = report?.records || [];
+    let list = report?.records || [];
+    if (scopeDeptSet) {
+      list = list.filter((r) => {
+        const dept = String(r.departmentName || '').trim().toLowerCase();
+        const isSelf = user?.employeeCode && r.employeeCode === user.employeeCode;
+        return scopeDeptSet.has(dept) || isSelf;
+      });
+    }
     const q = search.trim().toLowerCase();
     if (!q) return list;
     return list.filter(
@@ -233,7 +254,7 @@ export default function MealAttendancePage() {
         r.employeeName.toLowerCase().includes(q) ||
         r.departmentName.toLowerCase().includes(q),
     );
-  }, [report?.records, search]);
+  }, [report?.records, search, scopeDeptSet, user?.employeeCode]);
 
   const handleCellChange = async (employeeCode, day, symbol) => {
     if (!canEdit) return;
@@ -507,10 +528,13 @@ export default function MealAttendancePage() {
                 style={{ width: '215px' }}
                 value={departmentFilter}
                 onChange={(e) => setDepartmentFilter(e.target.value)}
+                disabled={Boolean(singleScopeDept)}
                 aria-label="Lọc theo phòng ban"
               >
-                <option value="">Tất cả phòng ban ({report?.departments?.length || 0})</option>
-                {(report?.departments || []).map((d) => (
+                {!singleScopeDept && (
+                  <option value="">Tất cả phòng ban ({availableDepartments.length})</option>
+                )}
+                {availableDepartments.map((d) => (
                   <option key={d} value={d}>
                     {d}
                   </option>

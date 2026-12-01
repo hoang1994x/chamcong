@@ -10,6 +10,7 @@ export interface AuthUserProfile {
   departmentName: string;
   title: string;
   role: 'employee' | 'manager' | 'hr' | 'director' | 'admin';
+  allowedDepartments?: string[];
   hrmId?: string | number | null;
   username?: string;
   avatar?: string | null;
@@ -168,6 +169,7 @@ export class AuthService {
       candidateKeys.add(lower.replace(/^0+/, '') || '0');
     }
 
+    let allowedDepartments: string[] = [];
     try {
       const localAccounts = await this.settingsService.listUserAccounts();
       const matchedAcc = localAccounts.find((acc) => {
@@ -181,6 +183,16 @@ export class AuthService {
       });
       if (matchedAcc?.role) {
         role = this.mapHrmRole(matchedAcc.role);
+      }
+      if (matchedAcc?.allowedDepartments) {
+        allowedDepartments = Array.from(
+          new Set(
+            String(matchedAcc.allowedDepartments)
+              .split(/[,;]+/)
+              .map((s) => s.trim())
+              .filter(Boolean),
+          ),
+        );
       }
     } catch {
       // Fallback to HRM role when local account table is unavailable
@@ -228,6 +240,7 @@ export class AuthService {
         'Chưa phân bổ',
       title: matchedEmp?.title || hrmUserData?.title || hrmUserData?.position || hrmUserData?.positionName || '',
       role,
+      allowedDepartments,
       hrmId: hrmUserData?.id || hrmUserData?.hrmId || jwtPayload?.hrmId || jwtPayload?.sub || null,
       username: hrmUserData?.username || jwtPayload?.username || usernameOrCode,
       avatar: this.normalizeAvatarUrl(rawAvatar, primaryBase),

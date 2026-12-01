@@ -41,12 +41,29 @@ export class McpService {
     return ctx.dataScope !== 'self';
   }
 
+  private getUserAllowedDepartments(ctx: McpAuthContext): string[] {
+    const set = new Set<string>();
+    const main = (ctx.user.departmentName || '').trim();
+    if (main && main !== 'Chưa phân bổ') set.add(main);
+    for (const d of ctx.user.allowedDepartments || []) {
+      const clean = String(d || '').trim();
+      if (clean) set.add(clean);
+    }
+    return Array.from(set);
+  }
+
   private getAllowedDepartment(ctx: McpAuthContext, requestedDept?: string): string | undefined {
+    const req = requestedDept?.trim();
     if (ctx.dataScope === 'all') {
-      return requestedDept?.trim() || undefined;
+      return req || undefined;
     }
     if (ctx.dataScope === 'department') {
-      return ctx.user.departmentName || requestedDept?.trim() || undefined;
+      const allowed = this.getUserAllowedDepartments(ctx);
+      if (req && allowed.some((d) => d.toLowerCase() === req.toLowerCase())) {
+        return req;
+      }
+      if (allowed.length === 1) return allowed[0];
+      return undefined;
     }
     return undefined;
   }
@@ -58,13 +75,17 @@ export class McpService {
     if (!Array.isArray(rows)) return [];
     if (ctx.dataScope === 'all') return rows;
     if (ctx.dataScope === 'department') {
-      const dept = (ctx.user.departmentName || '').trim().toLowerCase();
-      if (!dept) return rows.filter((r) => this.isSelfRow(r, ctx));
+      const allowedLower = new Set(
+        this.getUserAllowedDepartments(ctx).map((d) => d.toLowerCase()),
+      );
+      if (allowedLower.size === 0) return rows.filter((r) => this.isSelfRow(r, ctx));
       return rows.filter(
         (r) =>
-          String(r.departmentName || r.department || r.TenPhongBan || '')
-            .trim()
-            .toLowerCase() === dept || this.isSelfRow(r, ctx),
+          allowedLower.has(
+            String(r.departmentName || r.department || r.TenPhongBan || '')
+              .trim()
+              .toLowerCase(),
+          ) || this.isSelfRow(r, ctx),
       );
     }
     return rows.filter((r) => this.isSelfRow(r, ctx));
@@ -336,6 +357,7 @@ export class McpService {
           machineUserId: ctx.user.machineUserId,
           employeeName: ctx.user.employeeName,
           departmentName: ctx.user.departmentName,
+          allowedDepartments: this.getUserAllowedDepartments(ctx),
           title: ctx.user.title,
           role: ctx.user.role,
           dataScope: ctx.dataScope,
@@ -491,13 +513,17 @@ export class McpService {
         const month = Number(args.month) || now.getMonth() + 1;
         const dept = this.getAllowedDepartment(ctx, args.department);
         const report: any = await this.mealService.getMonthlyReport(year, month, dept);
+        const scopedEmps = this.filterRowsByScope(
+          Array.isArray(report?.employees) ? report.employees : [],
+          ctx,
+        );
         return {
           year,
           month,
-          department: dept || 'Tất cả',
+          department: dept || (ctx.dataScope === 'department' ? this.getUserAllowedDepartments(ctx).join(', ') : 'Tất cả'),
           summary: report?.summary || null,
-          totalEmployees: Array.isArray(report?.employees) ? report.employees.length : 0,
-          employees: Array.isArray(report?.employees) ? report.employees.slice(0, 100) : [],
+          totalEmployees: scopedEmps.length,
+          employees: scopedEmps.slice(0, 100),
         };
       }
 
