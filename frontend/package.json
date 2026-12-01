@@ -10,9 +10,9 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "@capacitor/android": "^9.0.0",
-    "@capacitor/camera": "^9.0.0",
-    "@capacitor/core": "^9.0.0",
+    "@capacitor/android": "^8.6.3",
+    "@capacitor/camera": "^8.2.7",
+    "@capacitor/core": "^8.6.3",
     "@capacitor/geolocation": "^8.2.6",
     "lucide-react": "^1.61.0",
     "react": "^19.3.1",
