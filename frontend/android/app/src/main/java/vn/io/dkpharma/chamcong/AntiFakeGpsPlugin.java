@@ -90,7 +90,9 @@ public class AntiFakeGpsPlugin extends Plugin {
             return;
         }
 
-        String provider = gpsEnabled ? LocationManager.GPS_PROVIDER : LocationManager.NETWORK_PROVIDER;
+        final boolean hasGps = gpsEnabled;
+        final boolean hasNet = netEnabled;
+        final String provider = hasGps ? LocationManager.GPS_PROVIDER : LocationManager.NETWORK_PROVIDER;
         Handler handler = new Handler(Looper.getMainLooper());
         final boolean[] resolved = new boolean[] { false };
 
@@ -112,7 +114,7 @@ public class AntiFakeGpsPlugin extends Plugin {
         handler.post(() -> {
             try {
                 lm.requestLocationUpdates(provider, 0L, 0f, listener, Looper.getMainLooper());
-                if (gpsEnabled && netEnabled) {
+                if (hasGps && hasNet) {
                     lm.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 0L, 0f, listener, Looper.getMainLooper());
                 }
             } catch (Exception e) {
