@@ -1,8 +1,9 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { createPool, Pool, PoolOptions, ResultSetHeader, RowDataPacket } from 'mysql2/promise';
 import * as ExcelJS from 'exceljs';
 import { AttendanceSummaryService } from '../../attendance/services/attendance-summary.service';
+import { AttendanceSyncService } from '../../attendance/services/attendance-sync.service';
 
 export type MealCutRegime = {
   id: number;
@@ -76,15 +77,23 @@ function getWeekdayLabel(year: number, month: number, day: number): string {
 }
 
 @Injectable()
-export class MealService {
+export class MealService implements OnModuleInit {
   private readonly logger = new Logger(MealService.name);
   private readonly pool: Pool;
+  private readonly mealCutoffTime: string;
+  private readonly mealCutoffSeconds: number;
   private initPromise?: Promise<void>;
 
   constructor(
     configService: ConfigService,
     private readonly attendanceSummaryService: AttendanceSummaryService,
+    private readonly attendanceSyncService: AttendanceSyncService,
   ) {
+    const rawCutoff = String(configService.get<string>('MEAL_SYNC_CUTOFF_TIME', '09:00') || '09:00').trim();
+    const parsedCutoff = this.parseTimeToSeconds(rawCutoff);
+    this.mealCutoffTime = parsedCutoff !== null ? rawCutoff : '09:00';
+    this.mealCutoffSeconds = parsedCutoff !== null ? parsedCutoff : 9 * 3600;
+
     const mysqlPort = Number.parseInt(configService.get<string>('MYSQL_PORT', '3306'), 10);
     const options: PoolOptions = {
       host: configService.get<string>('MYSQL_HOST', '127.0.0.1'),
@@ -98,6 +107,47 @@ export class MealService {
       waitForConnections: true,
     };
     this.pool = createPool(options);
+  }
+
+  onModuleInit() {
+    this.attendanceSyncService.registerPostSyncHook(async (syncResult) => {
+      const now = new Date();
+      const year = now.getFullYear();
+      const month = now.getMonth() + 1;
+      const res = await this.syncFromAttendance(year, month, false);
+      this.logger.log(
+        `Auto-synced meal attendance after ${syncResult.trigger} attendance sync (${month}/${year}, cutoff < ${this.mealCutoffTime}): ${res.syncedCells} cells`,
+      );
+    });
+  }
+
+  private parseTimeToSeconds(raw: string | undefined | null): number | null {
+    if (!raw) return null;
+    const match = /^(\d{1,2}):(\d{2})(?::(\d{2}))?/.exec(String(raw).trim());
+    if (!match) return null;
+    const h = Number.parseInt(match[1], 10);
+    const m = Number.parseInt(match[2], 10);
+    const s = match[3] ? Number.parseInt(match[3], 10) : 0;
+    if (h < 0 || h > 23 || m < 0 || m > 59 || s < 0 || s > 59) return null;
+    return h * 3600 + m * 60 + s;
+  }
+
+  private isCheckInBeforeCutoff(checkIn?: string, punchTimes?: string[]): boolean {
+    const candidates: string[] = [];
+    if (checkIn) candidates.push(checkIn);
+    if (Array.isArray(punchTimes)) {
+      for (const t of punchTimes) {
+        if (t) candidates.push(t);
+      }
+    }
+    let earliestSeconds: number | null = null;
+    for (const c of candidates) {
+      const sec = this.parseTimeToSeconds(c);
+      if (sec !== null && (earliestSeconds === null || sec < earliestSeconds)) {
+        earliestSeconds = sec;
+      }
+    }
+    return earliestSeconds !== null && earliestSeconds < this.mealCutoffSeconds;
   }
 
   private ensureInitialized() {
@@ -683,7 +733,10 @@ export class MealService {
           symbol = 'CC';
         } else if (dayInfo) {
           if (dayInfo.status === 'present') {
-            symbol = '1';
+            // Nguyên tắc: chỉ chấm ăn cho nhân viên chấm công vào trước giờ chốt (mặc định 09:00)
+            if (this.isCheckInBeforeCutoff(dayInfo.checkIn, dayInfo.punchTimes)) {
+              symbol = '1';
+            }
           } else if (dayInfo.status === 'work_confirm') {
             symbol = 'C';
           } else if (dayInfo.status === 'leave' || dayInfo.status === 'leave_half') {
@@ -706,6 +759,13 @@ export class MealService {
             [year, month, code, d, symbol],
           );
           syncedCells++;
+        } else if (dayInfo?.status === 'present') {
+          // Nếu chấm công sau giờ chốt (09:00), xóa dấu '1' cũ nếu trước đó do SYSTEM_SYNC tạo (không đụng ô sửa tay)
+          await this.pool.execute(
+            `DELETE FROM att_meal_daily_records
+             WHERE year = ? AND month = ? AND employeeCode = ? AND day = ? AND updatedBy = 'SYSTEM_SYNC'`,
+            [year, month, code, d],
+          );
         }
       }
     }

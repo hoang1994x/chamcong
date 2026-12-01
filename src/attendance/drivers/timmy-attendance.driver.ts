@@ -16,20 +16,30 @@ export class TimmyAttendanceDriver implements AttendanceMachineDriver {
     config: AttendanceDeviceConfig,
     timeoutMs: number,
     fn: (client: TimmyTcpClient) => Promise<T>,
+    maxAttempts = 2,
   ): Promise<T> {
-    const client = new TimmyTcpClient(
-      config.ip,
-      config.port || 5005,
-      1,
-      timeoutMs,
-    );
-    try {
-      await client.connect();
-      await client.open();
-      return await fn(client);
-    } finally {
-      client.close();
+    let lastError: unknown;
+    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+      const client = new TimmyTcpClient(
+        config.ip,
+        config.port || 5005,
+        1,
+        timeoutMs,
+      );
+      try {
+        await client.connect();
+        await client.open();
+        return await fn(client);
+      } catch (err) {
+        lastError = err;
+        if (attempt < maxAttempts) {
+          await new Promise((r) => setTimeout(r, 1500));
+        }
+      } finally {
+        client.close();
+      }
     }
+    throw lastError;
   }
 
   async checkConnection(config: AttendanceDeviceConfig): Promise<DeviceStatus> {

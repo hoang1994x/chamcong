@@ -76,6 +76,7 @@ export class TimmyTcpClient {
     return new Promise((resolve, reject) => {
       const sock = createConnection({ host: this.host, port: this.port });
       this.sock = sock;
+      sock.setNoDelay(true);
       sock.setTimeout(this.timeoutMs);
 
       const onInitialError = (err: Error) => reject(err);
@@ -261,15 +262,34 @@ export class TimmyTcpClient {
     }
 
     const countBlk = await this.readExact(10);
-    const total = countBlk.readUInt32LE(4);
+    const total = info.value || countBlk.readUInt32LE(4);
     if (total === 0) {
       return [];
     }
 
-    await this.sendCommand(0x0107, 0xffffffff, 1);
+    // param2 = 0 reads ALL general logs (independent of device unread pointer)
+    let streamHdr = await this.sendCommand(0x0107, 0xffffffff, 0);
+    if (streamHdr.result === 1) {
+      const hdr2 = await this.readExact(14);
+      if (hdr2.readUInt16LE(0) !== 0x55aa) {
+        throw new Error(
+          `Invalid Timmy stream start header: ${hdr2.toString('hex')}`,
+        );
+      }
+      streamHdr = {
+        err: hdr2.readUInt16LE(4),
+        result: hdr2.readUInt16LE(6),
+        value: hdr2.readUInt32LE(8),
+      };
+    }
+
+    const expectedTotal = streamHdr.value > 0 ? streamHdr.value : total;
+    const compact8Byte = streamHdr.result === 2;
+    const recordSize = compact8Byte ? 8 : 12;
+    const maxSubCount = compact8Byte ? 100 : 85;
 
     const records: TimmyTcpLogRecord[] = [];
-    let remaining = total;
+    let remaining = expectedTotal;
 
     while (remaining > 0) {
       const batchCount = Math.min(100, remaining);
@@ -277,16 +297,17 @@ export class TimmyTcpClient {
 
       let batchLeft = batchCount;
       while (batchLeft > 0) {
-        const subCount = Math.min(85, batchLeft);
-        const frame = await this.readExact(4 + subCount * 12 + 2);
+        const subCount = Math.min(maxSubCount, batchLeft);
+        const payloadLen = 4 + subCount * recordSize;
+        const frame = await this.readExact(payloadLen + 2);
         if (frame.readUInt16LE(0) !== 0xa55a) {
           throw new Error(
             `Invalid Timmy log frame magic: ${frame.subarray(0, 8).toString('hex')}`,
           );
         }
 
-        const expectedCksum = checksum16(frame, 4 + subCount * 12);
-        const actualCksum = frame.readUInt16LE(4 + subCount * 12);
+        const expectedCksum = checksum16(frame, payloadLen);
+        const actualCksum = frame.readUInt16LE(payloadLen);
         if (expectedCksum !== actualCksum) {
           throw new Error(
             `Timmy log frame checksum mismatch: expected ${expectedCksum}, got ${actualCksum}`,
@@ -294,11 +315,23 @@ export class TimmyTcpClient {
         }
 
         for (let i = 0; i < subCount; i++) {
-          const off = 4 + i * 12;
+          const off = 4 + i * recordSize;
           const sec = frame.readUInt32LE(off);
-          const enroll = frame.readUInt32LE(off + 4);
-          const verifyMode = frame[off + 8];
-          const inout = frame[off + 9];
+          let enroll: number;
+          let verifyMode: number;
+          let inout: number;
+
+          if (compact8Byte) {
+            const packed = frame.readUInt32LE(off + 4);
+            verifyMode = packed & 0x0f;
+            enroll = (packed >>> 4) & 0x00ffffff;
+            inout = (packed >>> 28) & 0x0f;
+          } else {
+            enroll = frame.readUInt32LE(off + 4);
+            verifyMode = frame[off + 8];
+            inout = frame[off + 9];
+          }
+
           const d = new Date(TIMMY_EPOCH_MS + sec * 1000);
           const recordedAtRaw = d.toISOString().slice(0, 19).replace('T', ' ');
 

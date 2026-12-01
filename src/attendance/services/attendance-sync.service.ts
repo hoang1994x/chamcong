@@ -3,6 +3,7 @@ import {
   ConflictException,
   Inject,
   Injectable,
+  Logger,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import {
@@ -36,7 +37,11 @@ export type AttendanceSyncResult = {
 
 @Injectable()
 export class AttendanceSyncService {
+  private readonly logger = new Logger(AttendanceSyncService.name);
   private currentSync?: Promise<AttendanceSyncResult>;
+  private readonly postSyncHooks: Array<
+    (result: AttendanceSyncResult) => Promise<void> | void
+  > = [];
 
   constructor(
     private readonly configService: ConfigService,
@@ -45,6 +50,12 @@ export class AttendanceSyncService {
     @Inject(ATTENDANCE_RECORD_REPOSITORY)
     private readonly attendanceRecordRepository: AttendanceRecordRepository,
   ) {}
+
+  registerPostSyncHook(
+    hook: (result: AttendanceSyncResult) => Promise<void> | void,
+  ) {
+    this.postSyncHooks.push(hook);
+  }
 
   async checkDefaultDevice() {
     const config = this.resolveDeviceConfig();
@@ -97,7 +108,7 @@ export class AttendanceSyncService {
       device: config,
     });
 
-    return {
+    const result: AttendanceSyncResult = {
       device: config,
       driver: this.attendanceMachineDriver.driverName,
       trigger,
@@ -107,6 +118,18 @@ export class AttendanceSyncService {
       skipped: saved.skipped,
       timestamp: new Date().toISOString(),
     };
+
+    for (const hook of this.postSyncHooks) {
+      try {
+        await hook(result);
+      } catch (err) {
+        this.logger.error(
+          `Post-sync hook failed: ${err instanceof Error ? err.message : String(err)}`,
+        );
+      }
+    }
+
+    return result;
   }
 
   private resolveDeviceConfig(
