@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">DKPharma Chấm Công</string>
+    <string name="title_activity_main">DKPharma Chấm Công</string>
+    <string name="package_name">vn.io.dkpharma.chamcong</string>
+    <string name="custom_url_scheme">vn.io.dkpharma.chamcong</string>
+</resources>

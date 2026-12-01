@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import PageHeader from '../components/PageHeader';
 import { apiGet, apiPost, todayStr } from '../api';
+import { getVerifiedGpsPosition, isNativeApp, getNativePlatform } from '../utils/nativeGps';
 import { useAuth } from '../context/AuthContext';
 import useToast from '../hooks/useToast';
 import Toast from '../components/Toast';
@@ -61,6 +62,8 @@ export default function MobilePunchPage() {
 
   // Cấu hình xác minh GPS từ Cài đặt hệ thống
   const [requireGpsVerification, setRequireGpsVerification] = useState(true);
+  const [requireNativeAppForGps, setRequireNativeAppForGps] = useState(false);
+  const [mockInfo, setMockInfo] = useState({ isMock: false, reason: '' });
 
   // Punching state
   const [isPunching, setIsPunching] = useState(false);
@@ -86,6 +89,9 @@ export default function MobilePunchPage() {
       setLocations(locRes || []);
       if (genRes && typeof genRes.requireGpsVerification === 'boolean') {
         setRequireGpsVerification(genRes.requireGpsVerification);
+      }
+      if (genRes && typeof genRes.requireNativeAppForGps === 'boolean') {
+        setRequireNativeAppForGps(genRes.requireNativeAppForGps);
       }
     } catch (err) {
       console.warn('Lỗi tải danh sách địa điểm:', err);
@@ -146,54 +152,51 @@ export default function MobilePunchPage() {
     }
   }, []);
 
-  // 4. Request GPS Location
-  const requestLocation = useCallback(() => {
-    if (!navigator.geolocation) {
-      setGpsError('Thiết bị hoặc trình duyệt không hỗ trợ định vị GPS.');
-      return;
-    }
-
+  // 4. Request GPS Location (ưu tiên Native Anti-Fake-GPS nếu chạy trên App Mobile)
+  const requestLocation = useCallback(async () => {
     setIsGettingGps(true);
     setGpsError('');
+    setMockInfo({ isMock: false, reason: '' });
 
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        setIsGettingGps(false);
-        const lat = pos.coords.latitude;
-        const lng = pos.coords.longitude;
-        setCoords({ lat, lng, accuracy: pos.coords.accuracy });
+    try {
+      const pos = await getVerifiedGpsPosition();
+      setIsGettingGps(false);
 
-        if (locations.length > 0) {
-          let nearest = locations[0];
-          let minDist = calculateDistanceMeters(lat, lng, nearest.latitude, nearest.longitude);
+      if (pos.isMockLocation) {
+        const reasonText = pos.mockReason ? ` (${pos.mockReason})` : '';
+        setMockInfo({ isMock: true, reason: pos.mockReason || 'Mock location detected' });
+        setGpsError(`Phát hiện giả lập vị trí (Fake GPS)${reasonText}! Vui lòng tắt Fake GPS để chấm công.`);
+        return;
+      }
 
-          for (let i = 1; i < locations.length; i++) {
-            const d = calculateDistanceMeters(lat, lng, locations[i].latitude, locations[i].longitude);
-            if (d < minDist) {
-              minDist = d;
-              nearest = locations[i];
-            }
+      const lat = pos.latitude;
+      const lng = pos.longitude;
+      setCoords({ lat, lng, accuracy: pos.accuracy });
+
+      if (locations.length > 0) {
+        let nearest = locations[0];
+        let minDist = calculateDistanceMeters(lat, lng, nearest.latitude, nearest.longitude);
+
+        for (let i = 1; i < locations.length; i++) {
+          const d = calculateDistanceMeters(lat, lng, locations[i].latitude, locations[i].longitude);
+          if (d < minDist) {
+            minDist = d;
+            nearest = locations[i];
           }
-
-          setNearestLocation(nearest);
-          setDistance(minDist);
-          setIsInsideGeofence(minDist <= nearest.radiusMeters);
         }
-      },
-      (err) => {
-        setIsGettingGps(false);
-        let msg = 'Lỗi không xác định khi lấy GPS';
-        if (err.code === 1) msg = 'Bạn đã từ chối cấp quyền vị trí GPS!';
-        else if (err.code === 2) msg = 'Không bắt được tín hiệu vệ tinh GPS!';
-        else if (err.code === 3) msg = 'Quá thời gian lấy vị trí GPS!';
-        setGpsError(msg);
-      },
-      {
-        enableHighAccuracy: true,
-        timeout: 10000,
-        maximumAge: 0,
-      },
-    );
+
+        setNearestLocation(nearest);
+        setDistance(minDist);
+        setIsInsideGeofence(minDist <= nearest.radiusMeters);
+      }
+    } catch (err) {
+      setIsGettingGps(false);
+      let msg = err?.message || 'Lỗi không xác định khi lấy GPS';
+      if (err?.code === 1) msg = 'Bạn đã từ chối cấp quyền vị trí GPS!';
+      else if (err?.code === 2) msg = 'Không bắt được tín hiệu vệ tinh GPS!';
+      else if (err?.code === 3) msg = 'Quá thời gian lấy vị trí GPS!';
+      setGpsError(msg);
+    }
   }, [locations]);
 
   useEffect(() => {
@@ -230,6 +233,16 @@ export default function MobilePunchPage() {
   const handlePunch = async (punchType) => {
     if (!user || !user.machineUserId) {
       showToast('Chưa có thông tin nhân viên đăng nhập! Vui lòng chọn tài khoản nhân viên trước.', 'error');
+      return;
+    }
+
+    if (requireNativeAppForGps && !isNativeApp()) {
+      showToast('Hệ thống đang bật chế độ chỉ cho phép chấm công GPS trên App Mobile DKPharma.', 'error');
+      return;
+    }
+
+    if (mockInfo.isMock) {
+      showToast('Phát hiện giả lập vị trí (Fake GPS)! Vui lòng tắt Fake GPS để chấm công.', 'error');
       return;
     }
 
@@ -309,6 +322,10 @@ export default function MobilePunchPage() {
         photoBase64,
         punchType,
         deviceInfo: navigator.userAgent.slice(0, 100),
+        isNativeApp: isNativeApp(),
+        nativePlatform: getNativePlatform(),
+        isMockLocation: Boolean(mockInfo.isMock),
+        mockReason: mockInfo.reason || undefined,
       };
 
       const res = await apiPost('/api/v1/attendance-records/mobile-punch', payload);

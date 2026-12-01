@@ -53,6 +53,10 @@ export class GeneralSettingsDto {
   requireGpsVerification?: boolean;
 
   @IsOptional()
+  @IsBoolean()
+  requireNativeAppForGps?: boolean;
+
+  @IsOptional()
   @IsNumber()
   @Min(0.5)
   @Max(12)

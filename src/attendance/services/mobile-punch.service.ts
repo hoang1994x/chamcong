@@ -122,6 +122,21 @@ export class MobilePunchService {
     await this.ensureInitialized();
 
     const generalSettings = await this.settingsService.getGeneralSettings();
+
+    // 0. Chống Fake GPS & kiểm tra yêu cầu App Mobile Native (nếu Admin bật)
+    if (dto.isMockLocation === true) {
+      const reason = dto.mockReason ? ` (${dto.mockReason})` : '';
+      throw new BadRequestException(
+        `Phát hiện giả lập vị trí (Fake GPS)${reason}! Vui lòng tắt ứng dụng giả lập GPS để chấm công.`,
+      );
+    }
+
+    if (generalSettings.requireNativeAppForGps === true && dto.isNativeApp !== true) {
+      throw new BadRequestException(
+        'Quản trị viên đã bật chế độ chỉ cho phép chấm công GPS trên App Mobile DKPharma. Vui lòng mở ứng dụng trên điện thoại để chấm công.',
+      );
+    }
+
     const skipGeofence =
       options?.skipGeofence ?? generalSettings.requireGpsVerification === false;
 

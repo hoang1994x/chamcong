@@ -93,6 +93,7 @@ export default function SettingsPage({ embeddedTab }) {
     earlyLeaveGraceMinutes: 5,
     standardHoursPerDay: 8,
     requireGpsVerification: true,
+    requireNativeAppForGps: false,
     halfDayMinHours: 3.5,
     fullDayMinHours: 6.5,
     singlePunchCredit: 0.5,
@@ -1549,6 +1550,72 @@ export default function SettingsPage({ embeddedTab }) {
               />
               <span style={{ color: general.requireGpsVerification !== false ? '#15803d' : '#b45309' }}>
                 {general.requireGpsVerification !== false ? 'Bắt buộc GPS' : 'Không bắt buộc GPS'}
+              </span>
+            </label>
+          </div>
+
+          {/* Bật/Tắt chế độ chỉ cho phép chấm công GPS qua App Mobile Native */}
+          <div
+            className="panel"
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              flexWrap: 'wrap',
+              gap: '12px',
+              background: general.requireNativeAppForGps ? '#eff6ff' : '#f8fafc',
+              borderColor: general.requireNativeAppForGps ? '#93c5fd' : '#e2e8f0',
+            }}
+          >
+            <div>
+              <div style={{ fontWeight: 700, fontSize: '0.95rem', color: '#0f172a' }}>
+                Chống Fake GPS: Chỉ cho phép chấm công GPS trên App Mobile Native
+              </div>
+              <div style={{ fontSize: '0.82rem', color: '#475569', marginTop: '3px' }}>
+                {general.requireNativeAppForGps
+                  ? 'ĐANG BẬT: Chặn chấm công GPS từ trình duyệt Web (Chrome/Safari); chỉ App Mobile DKPharma (có kiểm tra Mock Location) mới chấm được.'
+                  : 'ĐANG TẮT: Cho phép chấm công GPS từ cả trình duyệt Web lẫn App Mobile Native (vẫn chặn nếu phát hiện Fake GPS từ App Native).'}
+              </div>
+            </div>
+            <label
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '8px',
+                cursor: readOnly ? 'not-allowed' : 'pointer',
+                fontWeight: 600,
+                fontSize: '0.9rem',
+                padding: '6px 12px',
+                borderRadius: '8px',
+                background: '#fff',
+                border: '1px solid #cbd5e1',
+              }}
+            >
+              <input
+                type="checkbox"
+                disabled={readOnly || loading}
+                checked={Boolean(general.requireNativeAppForGps)}
+                onChange={async (e) => {
+                  if (readOnly) return;
+                  const nextValue = e.target.checked;
+                  const nextGeneral = { ...general, requireNativeAppForGps: nextValue };
+                  setGeneral(nextGeneral);
+                  try {
+                    await apiPut('/api/v1/settings/general', nextGeneral);
+                    showToast(
+                      nextValue
+                        ? 'Đã BẬT chế độ chỉ cho phép chấm công GPS trên App Mobile Native!'
+                        : 'Đã TẮT chế độ chặn chấm công GPS từ Web!',
+                      'success',
+                    );
+                  } catch (err) {
+                    setGeneral(general);
+                    showToast(`Lỗi lưu cài đặt: ${err.message}`, 'error');
+                  }
+                }}
+              />
+              <span style={{ color: general.requireNativeAppForGps ? '#1d4ed8' : '#475569' }}>
+                {general.requireNativeAppForGps ? 'Chỉ App Native' : 'Web + App Native'}
               </span>
             </label>
           </div>

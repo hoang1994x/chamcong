@@ -1,6 +1,10 @@
+import { Capacitor } from '@capacitor/core';
 import { getAccessToken, saveAuthTokens } from './utils/authStorage';
 
-export const API_HOST = import.meta.env.VITE_API_HOST || '';
+const DEFAULT_NATIVE_API_HOST = 'https://chamcong.dkpharma.io.vn';
+export const API_HOST =
+  import.meta.env.VITE_API_HOST ||
+  (Capacitor.isNativePlatform() ? DEFAULT_NATIVE_API_HOST : '');
 
 let meCache = null;
 

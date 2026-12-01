@@ -1,0 +1,18 @@
+{
+  "appId": "vn.io.dkpharma.chamcong",
+  "appName": "DKPharma Chấm Công",
+  "webDir": "../public",
+  "server": {
+    "androidScheme": "https",
+    "allowNavigation": [
+      "chamcong.dkpharma.io.vn",
+      "hrmserver.dkpharma.io.vn",
+      "server.dkpharma.io.vn"
+    ]
+  },
+  "plugins": {
+    "CapacitorHttp": {
+      "enabled": true
+    }
+  }
+}
