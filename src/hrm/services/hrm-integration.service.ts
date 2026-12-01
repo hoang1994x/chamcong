@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   Injectable,
   Logger,
@@ -535,15 +536,51 @@ export class HrmIntegrationService {
     newMachineUserId: number;
     newMachineName?: string;
   }) {
+    if (!Number.isInteger(dto.newMachineUserId) || dto.newMachineUserId === 0) {
+      throw new BadRequestException('Mã máy chấm công phải là số nguyên khác 0 (có thể nhập số dương hoặc số âm).');
+    }
+
     // 1. Kiểm tra mã mới đã bị nhân viên nào khác dùng chưa
     const [conflict] = await this.pool.execute<EmployeeRow[]>(
-      `SELECT MaNhanVien, TenNhanVien, MaChamCong FROM NHANVIEN WHERE MaChamCong = ? AND MaNhanVien <> ? LIMIT 1`,
+      `SELECT MaNhanVien, TenNhanVien, MaChamCong, NghiViecTamThoi, UserEnable
+       FROM NHANVIEN
+       WHERE MaChamCong = ? AND MaNhanVien <> ?
+       LIMIT 1`,
       [dto.newMachineUserId, dto.employeeCode],
     );
 
     if (conflict.length > 0) {
-      throw new ConflictException(
-        `Mã máy #${dto.newMachineUserId} đang được gắn cho nhân viên ${conflict[0].TenNhanVien} (${conflict[0].MaNhanVien}). Vui lòng chọn mã khác!`,
+      const holder = conflict[0];
+      const isHolderInactive =
+        Number(holder.NghiViecTamThoi) === 1 ||
+        String(holder.UserEnable || '').toLowerCase() === 'false';
+
+      if (!isHolderInactive) {
+        throw new ConflictException(
+          `Mã máy #${dto.newMachineUserId} đang được gắn cho nhân viên đang làm việc ${holder.TenNhanVien} (${holder.MaNhanVien}). Vui lòng chọn mã khác!`,
+        );
+      }
+
+      // Nhân viên giữ mã cũ đã nghỉ việc -> giải phóng mã bằng cách chuyển người nghỉ việc sang mã âm duy nhất
+      const [[minRow]] = await this.pool.execute<RowDataPacket[]>(
+        `SELECT COALESCE(MIN(MaChamCong), 0) AS minMcc FROM NHANVIEN`,
+      );
+      const releasedMcc = Math.min(0, Number(minRow?.minMcc ?? 0)) - 1;
+
+      await this.pool.execute(
+        `UPDATE NHANVIEN SET MaChamCong = ? WHERE MaNhanVien = ?`,
+        [releasedMcc, holder.MaNhanVien],
+      );
+      await this.pool.execute(
+        `UPDATE CheckInOut SET MaChamCong = ? WHERE MaChamCong = ?`,
+        [releasedMcc, dto.newMachineUserId],
+      );
+      await this.pool.execute(
+        `UPDATE ApprovedRequests SET machineUserId = ? WHERE machineUserId = ?`,
+        [releasedMcc, dto.newMachineUserId],
+      );
+      this.logger.log(
+        `Released MaChamCong #${dto.newMachineUserId} from resigned employee ${holder.MaNhanVien} -> #${releasedMcc}`,
       );
     }
 

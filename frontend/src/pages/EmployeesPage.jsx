@@ -192,8 +192,8 @@ export default function EmployeesPage() {
     e.preventDefault();
     if (!editingEmp) return;
     const newId = Number(inputMachineId);
-    if (!newId || newId <= 0) {
-      showToast('Mã máy chấm công phải là số nguyên dương!', 'error');
+    if (!Number.isInteger(newId) || newId === 0) {
+      showToast('Mã máy chấm công phải là số nguyên khác 0 (có thể nhập số âm)!', 'error');
       return;
     }
     try {
@@ -280,8 +280,8 @@ export default function EmployeesPage() {
       setIsSavingDetail(true);
       if (isNewEmp) {
         const mcc = Number(detailForm.machineUserId);
-        if (!mcc || mcc <= 0) {
-          showToast('Mã chấm công (User ID) phải là số nguyên dương!', 'warning');
+        if (!Number.isInteger(mcc) || mcc === 0) {
+          showToast('Mã chấm công (User ID) phải là số nguyên khác 0 (có thể nhập số âm)!', 'warning');
           setIsSavingDetail(false);
           return;
         }
@@ -817,9 +817,12 @@ export default function EmployeesPage() {
                     className="form-control"
                     value={inputMachineId}
                     onChange={(e) => setInputMachineId(e.target.value)}
-                    min="1"
+                    step="1"
                     required
                   />
+                  <div style={{ fontSize: '0.76rem', color: '#64748b', marginTop: '4px' }}>
+                    Nhập số dương (trên máy chấm công) hoặc số âm (vd: -1, -2... cho nhân sự không chấm công tại máy). Có thể dùng lại mã của nhân viên đã nghỉ việc.
+                  </div>
                   {nextMachineId && (
                     <div style={{ marginTop: '6px' }}>
                       <button

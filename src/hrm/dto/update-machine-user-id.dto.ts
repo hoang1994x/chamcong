@@ -1,4 +1,4 @@
-import { IsInt, IsOptional, IsString, Min } from 'class-validator';
+import { IsInt, IsOptional, IsString, NotEquals } from 'class-validator';
 
 export class UpdateMachineUserIdDto {
   @IsOptional()
@@ -6,7 +6,7 @@ export class UpdateMachineUserIdDto {
   employeeCode?: string;
 
   @IsInt()
-  @Min(1)
+  @NotEquals(0, { message: 'Mã máy chấm công không được bằng 0 (có thể nhập số dương hoặc số âm).' })
   newMachineUserId!: number;
 
   @IsOptional()
