@@ -165,13 +165,16 @@ export default function MobilePunchPage() {
       if (pos.isMockLocation) {
         const reasonText = pos.mockReason ? ` (${pos.mockReason})` : '';
         setMockInfo({ isMock: true, reason: pos.mockReason || 'Mock location detected' });
+        setCoords(null);
+        setDistance(null);
+        setIsInsideGeofence(false);
         setGpsError(`Phát hiện giả lập vị trí (Fake GPS)${reasonText}! Vui lòng tắt Fake GPS để chấm công.`);
         return;
       }
 
       const lat = pos.latitude;
       const lng = pos.longitude;
-      setCoords({ lat, lng, accuracy: pos.accuracy });
+      setCoords({ lat, lng, accuracy: pos.accuracy, provider: pos.provider || '' });
 
       if (locations.length > 0) {
         let nearest = locations[0];
@@ -540,7 +543,10 @@ export default function MobilePunchPage() {
                 </div>
                 <div>
                   <span>Sai số bắt sóng (Accuracy)</span>
-                  <strong>&plusmn;{Math.round(coords.accuracy)} mét</strong>
+                  <strong>
+                    &plusmn;{Math.round(coords.accuracy)} mét
+                    {coords.provider ? ` (${coords.provider})` : ''}
+                  </strong>
                 </div>
                 <div>
                   <span>Địa điểm chấm công so khớp</span>

@@ -21,6 +21,7 @@ export async function getVerifiedGpsPosition() {
       latitude: Number(res.latitude),
       longitude: Number(res.longitude),
       accuracy: Math.round(Number(res.accuracy || 0)),
+      provider: res.provider || 'android',
       isNativeApp: true,
       nativePlatform: 'android',
       isMockLocation: Boolean(res.isMock),

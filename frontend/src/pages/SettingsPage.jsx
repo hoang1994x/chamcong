@@ -220,15 +220,23 @@ export default function SettingsPage({ embeddedTab }) {
     }
     navigator.geolocation.getCurrentPosition(
       (pos) => {
+        const acc = Math.round(pos.coords.accuracy || 0);
         setNewLoc((prev) => ({
           ...prev,
           latitude: Number(pos.coords.latitude.toFixed(6)),
           longitude: Number(pos.coords.longitude.toFixed(6)),
         }));
-        showToast(`Đã điền tọa độ GPS của bạn: ${pos.coords.latitude.toFixed(6)}, ${pos.coords.longitude.toFixed(6)}`, 'success');
+        if (acc > 150) {
+          showToast(
+            `Cảnh báo: Sai số định vị rất lớn (±${acc}m - thường do máy tính lấy theo IP mạng)! Nên lấy tọa độ chính xác từ Google Maps hoặc điện thoại.`,
+            'warn',
+          );
+        } else {
+          showToast(`Đã điền tọa độ GPS của bạn: ${pos.coords.latitude.toFixed(6)}, ${pos.coords.longitude.toFixed(6)} (±${acc}m)`, 'success');
+        }
       },
       (err) => showToast(`Lỗi GPS: ${err.message}`, 'error'),
-      { enableHighAccuracy: true },
+      { enableHighAccuracy: true, maximumAge: 0, timeout: 12000 },
     );
   };
 
