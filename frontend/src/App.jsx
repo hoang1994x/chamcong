@@ -18,6 +18,7 @@ const AnnualTaxReportPage = lazy(() => import('./pages/AnnualTaxReportPage'));
 const SalaryGradeP2Page = lazy(() => import('./pages/SalaryGradeP2Page'));
 const MealAttendancePage = lazy(() => import('./pages/MealAttendancePage'));
 const SystemSettingsPage = lazy(() => import('./pages/SystemSettingsPage'));
+const PrivacyPolicyPage = lazy(() => import('./pages/PrivacyPolicyPage'));
 
 function PageLoader() {
   return (
@@ -52,6 +53,7 @@ function RoleRoutes() {
         path="/login"
         element={user ? <Navigate to="/" replace /> : <LoginPage />}
       />
+      <Route path="/privacy-policy" element={<PrivacyPolicyPage />} />
 
       <Route
         path="/"

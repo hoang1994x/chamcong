@@ -15,15 +15,15 @@ export async function getVerifiedGpsPosition() {
   const native = Capacitor.isNativePlatform();
   const platform = Capacitor.getPlatform();
 
-  if (native && platform === 'android') {
+  if (native && (platform === 'android' || platform === 'ios')) {
     const res = await AntiFakeGps.getVerifiedLocation();
     return {
       latitude: Number(res.latitude),
       longitude: Number(res.longitude),
       accuracy: Math.round(Number(res.accuracy || 0)),
-      provider: res.provider || 'android',
+      provider: res.provider || platform,
       isNativeApp: true,
-      nativePlatform: 'android',
+      nativePlatform: platform,
       isMockLocation: Boolean(res.isMock),
       mockReason: res.mockReason || '',
     };

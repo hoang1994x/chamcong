@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { Link } from 'react-router-dom';
 import { Eye, EyeOff, Loader2 } from 'lucide-react';
 import BrandLogo from '../components/BrandLogo';
 import Toast from '../components/Toast';
@@ -261,7 +262,11 @@ export default function LoginPage() {
         </div>
 
         <p className="login-policy">
-          Đăng nhập đồng nghĩa với đã đồng ý điều khoản và chính sách của chúng tôi.
+          Đăng nhập đồng nghĩa với việc bạn đồng ý với điều khoản và{' '}
+          <Link to="/privacy-policy" className="login-link">
+            Chính sách quyền riêng tư
+          </Link>{' '}
+          của DK Pharma.
         </p>
       </div>
 
