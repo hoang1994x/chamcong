@@ -11,8 +11,8 @@ import { ApiOperation, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { ApprovedRequestDto } from '../dto/approved-request.dto';
 import { RequestIntegrationService } from '../services/request-integration.service';
 
-@ApiTags('Requests')
-@Controller('requests')
+@ApiTags('Attendance Requests Integration')
+@Controller('attendance-requests')
 export class RequestIntegrationController {
   constructor(
     private readonly requestService: RequestIntegrationService,

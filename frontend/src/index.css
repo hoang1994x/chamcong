@@ -728,14 +728,19 @@ textarea:focus-visible,
 
 .matrix-day-cell {
   text-align: center !important;
-  padding: 6px 2px !important;
-  min-width: 38px;
-  max-width: 42px;
-  font-size: 0.8rem;
+  padding: 6px 3px !important;
+  min-width: 44px;
+  max-width: 56px;
+  font-size: 0.76rem;
   font-weight: 600;
+  white-space: nowrap;
   border-right: 1px solid var(--border-color);
   cursor: pointer;
   transition: background-color 0.15s;
+}
+
+.matrix-day-cell.has-att-error {
+  box-shadow: inset 0 2px 0 #ef4444;
 }
 
 .matrix-day-cell:hover {

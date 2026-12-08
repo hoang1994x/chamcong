@@ -38,7 +38,7 @@ export default function DailyTableView({
     if (r.status === 'confirmed') {
       return (
         <span className="status-badge" style={{ background: '#e0f2fe', color: '#0284c7', border: '1px solid #bae6fd' }}>
-          <Star size={13} aria-hidden="true" /> Bù công (*)
+          <Star size={13} aria-hidden="true" /> Bù công (1)
         </span>
       );
     }
@@ -58,16 +58,16 @@ export default function DailyTableView({
         </div>
         <div className="table-legend">
           <span className="legend-item">
-            <span className="legend-dot green"></span> Đã chấm
+            <span className="legend-dot green"></span> Đã chấm (1)
           </span>
           <span className="legend-item">
-            <span className="legend-tag tag-work-confirm">CT</span> Công tác
+            <span className="legend-tag tag-work-confirm">CT/HN/TX</span> Công tác / Từ xa
           </span>
           <span className="legend-item">
-            <span className="legend-tag tag-leave">P</span> Phép
+            <span className="legend-tag tag-leave">P/Ro/Ô</span> Nghỉ / Chế độ
           </span>
           <span className="legend-item">
-            <span className="legend-tag tag-confirmed">*</span> Bù công
+            <span className="legend-tag tag-confirmed">1</span> Bù công
           </span>
           <span className="legend-item">
             <span className="legend-dot red"></span> Chưa chấm

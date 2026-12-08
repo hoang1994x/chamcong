@@ -6,7 +6,7 @@ import { AuthService } from './auth.service';
 
 @Module({
   imports: [HrmModule, SettingsModule],
-  controllers: [AuthController],
+  controllers: [],
   providers: [AuthService],
   exports: [AuthService],
 })

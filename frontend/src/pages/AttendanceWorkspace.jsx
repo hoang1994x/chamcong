@@ -167,7 +167,7 @@ export default function AttendanceWorkspace({
   const loadApprovedRequests = useCallback(async (month) => {
     try {
       setIsLoadingRequests(true);
-      const res = await fetch(`/api/v1/requests/approved?month=${month}`);
+      const res = await fetch(`/api/v1/attendance-requests/approved?month=${month}`);
       if (!res.ok) throw new Error('Không thể tải danh sách đơn từ');
       const data = await res.json();
       setApprovedRequests(data || []);
@@ -285,7 +285,7 @@ export default function AttendanceWorkspace({
       );
 
       const res = await fetch(
-        `/api/v1/requests/pull-sync?month=${selectedMonth}`,
+        `/api/v1/attendance-requests/pull-sync?month=${selectedMonth}`,
         {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },

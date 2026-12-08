@@ -682,15 +682,18 @@ export class PayrollService implements OnModuleInit {
 
       // Thống kê ngày công
       const congThucTe = Number(rec.totalDaysWorked || 0);
-      const congNghiPhep = Number(rec.totalLeaveDays || 0);
+      const congNghiPhep = Number(rec.totalPaidLeaveDays ?? rec.totalLeaveDays ?? 0);
       const congHuongLuong = Math.min(cc, congThucTe + congNghiPhep);
       const gioOT = Number(rec.totalApprovedOtHours || 0);
 
-      // Đếm số ngày nghỉ không lương
+      // Đếm số ngày nghỉ không lương / ngừng việc / vắng không đề nghị
       let congKhongLuong = 0;
       if (rec.days) {
         for (const d of Object.values(rec.days) as EmployeeDaySummary[]) {
-          if (d.status === 'absent') congKhongLuong++;
+          const c = String(d.code || '').trim();
+          if (d.status === 'absent' || c === 'Ro' || c === 'N') {
+            congKhongLuong++;
+          }
         }
       }
 

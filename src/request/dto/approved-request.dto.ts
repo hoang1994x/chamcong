@@ -11,7 +11,7 @@ import {
 export class ApprovedRequestDetailsDto {
   @IsOptional()
   @IsString()
-  leaveType?: 'ANNUAL' | 'UNPAID' | 'SICK' | 'MATERNITY' | 'OTHER';
+  leaveType?: string;
 
   @IsOptional()
   @IsString()

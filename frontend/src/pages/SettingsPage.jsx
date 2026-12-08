@@ -1315,7 +1315,7 @@ export default function SettingsPage({ embeddedTab }) {
       {activeTab === 'holidays' && (
         <div style={{ display: 'grid', gridTemplateColumns: readOnly ? '1fr' : 'minmax(0, 1fr) 340px', alignItems: 'start', gap: '20px' }}>
           <div className="panel">
-            <div className="panel-title">Danh sách ngày nghỉ lễ (Ký hiệu: L)</div>
+            <div className="panel-title">Danh sách ngày nghỉ lễ (Ký hiệu: NL)</div>
             <table className="mini-table">
               <thead>
                 <tr>
@@ -1383,7 +1383,7 @@ export default function SettingsPage({ embeddedTab }) {
                       checked={newHoliday.isPaid}
                       onChange={(e) => setNewHoliday({ ...newHoliday, isPaid: e.target.checked })}
                     />
-                    Tính nguyên lương (Ký hiệu L)
+                    Tính nguyên lương (Ký hiệu NL)
                   </label>
                 </div>
                 <button type="submit" className="btn btn-primary" style={{ width: '100%' }}>

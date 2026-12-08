@@ -12,3 +12,11 @@ public/index.html
 *.log
 *.xlsx
 att_backup_*.sql
+
+frontend-request/node_modules
+frontend-request/build
+frontend-request/.env
+frontend-request/.vite
+uploads/*
+!uploads/.gitkeep
+output/

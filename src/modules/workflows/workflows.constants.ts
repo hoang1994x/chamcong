@@ -1,0 +1,735 @@
+export interface WorkflowStep {
+  step: number;
+  title: string;
+  approver_type:
+    | 'DIRECT_MANAGER'
+    | 'DEPARTMENT_LEADER'
+    | 'FUNCTIONAL_LEADER'
+    | 'CEO'
+    | 'SPECIFIC_USER'
+    | 'ROLE';
+  department?: string | null;
+  user_id?: number | null;
+  user_name?: string | null;
+  role_code?: string | null;
+  is_required: boolean;
+}
+
+export interface DefaultWorkflowDefinition {
+  request_type_id: number;
+  request_type_code: string;
+  request_type_name: string;
+  department_name: string;
+  approval_type: 'sequential' | 'parallel';
+  deadline_hours: number;
+  steps: WorkflowStep[];
+  description?: string;
+}
+
+export const DEFAULT_WORKFLOWS: DefaultWorkflowDefinition[] = [
+  {
+    request_type_id: 1,
+    request_type_code: 'PAYMENT',
+    request_type_name: 'Đề nghị thanh toán',
+    department_name: 'Kế toán',
+    approval_type: 'sequential',
+    deadline_hours: 24,
+    description: 'Quy trình thanh toán nội bộ và chi phí hoạt động',
+    steps: [
+      {
+        step: 1,
+        title: 'Quản lý trực tiếp',
+        approver_type: 'DIRECT_MANAGER',
+        is_required: true,
+      },
+      {
+        step: 2,
+        title: 'Trưởng phòng Kế toán',
+        approver_type: 'FUNCTIONAL_LEADER',
+        department: 'Kế toán',
+        is_required: true,
+      },
+      {
+        step: 3,
+        title: 'Ban Giám Đốc (CEO)',
+        approver_type: 'CEO',
+        department: 'BGĐ',
+        is_required: true,
+      },
+    ],
+  },
+  {
+    request_type_id: 2,
+    request_type_code: 'ADVANCE_MONEY',
+    request_type_name: 'Đề nghị tạm ứng',
+    department_name: 'Kế toán',
+    approval_type: 'sequential',
+    deadline_hours: 24,
+    description:
+      'Quy trình tạm ứng tiền mặt hoặc chuyển khoản phục vụ công tác',
+    steps: [
+      {
+        step: 1,
+        title: 'Quản lý trực tiếp',
+        approver_type: 'DIRECT_MANAGER',
+        is_required: true,
+      },
+      {
+        step: 2,
+        title: 'Trưởng phòng Kế toán',
+        approver_type: 'FUNCTIONAL_LEADER',
+        department: 'Kế toán',
+        is_required: true,
+      },
+      {
+        step: 3,
+        title: 'Ban Giám Đốc (CEO)',
+        approver_type: 'CEO',
+        department: 'BGĐ',
+        is_required: true,
+      },
+    ],
+  },
+  {
+    request_type_id: 3,
+    request_type_code: 'LEAVE',
+    request_type_name: 'Đề nghị xin nghỉ',
+    department_name: 'Tổ chức',
+    approval_type: 'sequential',
+    deadline_hours: 12,
+    description: 'Xin nghỉ phép năm, nghỉ ốm, nghỉ không lương',
+    steps: [
+      {
+        step: 1,
+        title: 'Quản lý trực tiếp',
+        approver_type: 'DIRECT_MANAGER',
+        is_required: true,
+      },
+    ],
+  },
+  {
+    request_type_id: 4,
+    request_type_code: 'STATIONERY',
+    request_type_name: 'Đề nghị cung ứng VPP',
+    department_name: 'Tổ chức',
+    approval_type: 'sequential',
+    deadline_hours: 24,
+    description: 'Yêu cầu cấp phát văn phòng phẩm cho phòng ban',
+    steps: [
+      {
+        step: 1,
+        title: 'Chuyên viên Hành chính',
+        approver_type: 'ROLE',
+        role_code: 'SPECIALIST_ADMIN',
+        is_required: true,
+      },
+    ],
+  },
+  {
+    request_type_id: 7,
+    request_type_code: 'OVERTIME',
+    request_type_name: 'Đăng ký làm thêm giờ',
+    department_name: 'Tổ chức',
+    approval_type: 'sequential',
+    deadline_hours: 12,
+    description: 'Đăng ký làm ngoài giờ (OT)',
+    steps: [
+      {
+        step: 1,
+        title: 'Quản lý trực tiếp',
+        approver_type: 'DIRECT_MANAGER',
+        is_required: true,
+      },
+      {
+        step: 2,
+        title: 'Trưởng phòng Tổ chức',
+        approver_type: 'FUNCTIONAL_LEADER',
+        department: 'Tổ chức',
+        is_required: true,
+      },
+    ],
+  },
+  {
+    request_type_id: 8,
+    request_type_code: 'TASK_CONFIRM',
+    request_type_name: 'Xác nhận công việc',
+    department_name: 'Tổ chức',
+    approval_type: 'sequential',
+    deadline_hours: 24,
+    description: 'Xác nhận khối lượng hoặc tiến độ thực hiện công việc',
+    steps: [
+      {
+        step: 1,
+        title: 'Quản lý trực tiếp',
+        approver_type: 'DIRECT_MANAGER',
+        is_required: true,
+      },
+      {
+        step: 2,
+        title: 'Trưởng phòng Tổ chức',
+        approver_type: 'FUNCTIONAL_LEADER',
+        department: 'Tổ chức',
+        is_required: true,
+      },
+    ],
+  },
+  {
+    request_type_id: 9,
+    request_type_code: 'RECRUITMENT',
+    request_type_name: 'Đề nghị tuyển dụng',
+    department_name: 'Tổ chức',
+    approval_type: 'sequential',
+    deadline_hours: 48,
+    description: 'Đề xuất bổ sung nhân sự cho phòng ban',
+    steps: [
+      {
+        step: 1,
+        title: 'Quản lý trực tiếp',
+        approver_type: 'DIRECT_MANAGER',
+        is_required: true,
+      },
+      {
+        step: 2,
+        title: 'Trưởng phòng Tổ chức',
+        approver_type: 'FUNCTIONAL_LEADER',
+        department: 'Tổ chức',
+        is_required: true,
+      },
+      {
+        step: 3,
+        title: 'Ban Giám Đốc (CEO)',
+        approver_type: 'CEO',
+        department: 'BGĐ',
+        is_required: true,
+      },
+    ],
+  },
+  {
+    request_type_id: 14,
+    request_type_code: 'MEETING_ROOM',
+    request_type_name: 'Chuẩn bị phòng họp',
+    department_name: 'Tổ chức',
+    approval_type: 'sequential',
+    deadline_hours: 8,
+    description: 'Đăng ký sử dụng phòng họp và thiết bị trình chiếu',
+    steps: [
+      {
+        step: 1,
+        title: 'Chuyên viên Hành chính',
+        approver_type: 'ROLE',
+        role_code: 'SPECIALIST_ADMIN',
+        is_required: true,
+      },
+    ],
+  },
+  {
+    request_type_id: 15,
+    request_type_code: 'EXPRESS_DELIVERY',
+    request_type_name: 'Đề nghị chuyển phát nhanh',
+    department_name: 'Tổ chức',
+    approval_type: 'sequential',
+    deadline_hours: 8,
+    description: 'Gửi thư từ, bưu phẩm, tài liệu chuyển phát nhanh',
+    steps: [
+      {
+        step: 1,
+        title: 'Chuyên viên Hành chính',
+        approver_type: 'ROLE',
+        role_code: 'SPECIALIST_ADMIN',
+        is_required: true,
+      },
+    ],
+  },
+  {
+    request_type_id: 16,
+    request_type_code: 'EQUIPMENT_REPAIR',
+    request_type_name: 'Sửa chữa thiết bị văn phòng',
+    department_name: 'Tổ chức',
+    approval_type: 'sequential',
+    deadline_hours: 24,
+    description: 'Báo hỏng và đề nghị bảo dưỡng sửa chữa thiết bị',
+    steps: [
+      {
+        step: 1,
+        title: 'Quản lý trực tiếp',
+        approver_type: 'DIRECT_MANAGER',
+        is_required: true,
+      },
+      {
+        step: 2,
+        title: 'Trưởng phòng Tổ chức',
+        approver_type: 'FUNCTIONAL_LEADER',
+        department: 'Tổ chức',
+        is_required: true,
+      },
+    ],
+  },
+  {
+    request_type_id: 17,
+    request_type_code: 'OFFICE_DOCUMENT',
+    request_type_name: 'Hỗ trợ công tác văn thư',
+    department_name: 'Tổ chức',
+    approval_type: 'sequential',
+    deadline_hours: 24,
+    description: 'Lấy số công văn, đóng dấu tài liệu văn thư',
+    steps: [
+      {
+        step: 1,
+        title: 'Chuyên viên Hành chính',
+        approver_type: 'ROLE',
+        role_code: 'SPECIALIST_ADMIN',
+        is_required: true,
+      },
+    ],
+  },
+  {
+    request_type_id: 18,
+    request_type_code: 'OFFICE_EQUIPMENT',
+    request_type_name: 'Đề nghị trang thiết bị VP',
+    department_name: 'Tổ chức',
+    approval_type: 'sequential',
+    deadline_hours: 24,
+    description: 'Mua sắm bổ sung máy tính, bàn ghế, thiết bị làm việc',
+    steps: [
+      {
+        step: 1,
+        title: 'Quản lý trực tiếp',
+        approver_type: 'DIRECT_MANAGER',
+        is_required: true,
+      },
+      {
+        step: 2,
+        title: 'Trưởng phòng Tổ chức',
+        approver_type: 'FUNCTIONAL_LEADER',
+        department: 'Tổ chức',
+        is_required: true,
+      },
+    ],
+  },
+  {
+    request_type_id: 19,
+    request_type_code: 'DOCUMENT_EDIT',
+    request_type_name: 'Đề nghị chỉnh sửa tài liệu',
+    department_name: 'Tổ chức',
+    approval_type: 'sequential',
+    deadline_hours: 24,
+    description: 'Soạn thảo, cập nhật SOP, biểu mẫu quy trình tài liệu',
+    steps: [
+      {
+        step: 1,
+        title: 'Quản lý trực tiếp',
+        approver_type: 'DIRECT_MANAGER',
+        is_required: true,
+      },
+      {
+        step: 2,
+        title: 'Phụ trách Quản lý chất lượng (ĐBCL)',
+        approver_type: 'FUNCTIONAL_LEADER',
+        department: 'ĐBCL',
+        is_required: true,
+      },
+    ],
+  },
+  {
+    request_type_id: 20,
+    request_type_code: 'ADVANCE_CLEARANCE',
+    request_type_name: 'Quyết toán tạm ứng',
+    department_name: 'Kế toán',
+    approval_type: 'sequential',
+    deadline_hours: 24,
+    description: 'Quyết toán số tiền đã tạm ứng kèm hóa đơn chứng từ',
+    steps: [
+      {
+        step: 1,
+        title: 'Quản lý trực tiếp',
+        approver_type: 'DIRECT_MANAGER',
+        is_required: true,
+      },
+      {
+        step: 2,
+        title: 'Trưởng phòng Kế toán',
+        approver_type: 'FUNCTIONAL_LEADER',
+        department: 'Kế toán',
+        is_required: true,
+      },
+      {
+        step: 3,
+        title: 'Ban Giám Đốc (CEO)',
+        approver_type: 'CEO',
+        department: 'BGĐ',
+        is_required: true,
+      },
+    ],
+  },
+  {
+    request_type_id: 21,
+    request_type_code: 'INVOICE',
+    request_type_name: 'Đề nghị xuất hóa đơn',
+    department_name: 'Kế toán',
+    approval_type: 'sequential',
+    deadline_hours: 24,
+    description: 'Yêu cầu phòng Kế toán phát hành hóa đơn GTGT điện tử',
+    steps: [
+      {
+        step: 1,
+        title: 'Trưởng phòng Kế toán',
+        approver_type: 'FUNCTIONAL_LEADER',
+        department: 'Kế toán',
+        is_required: true,
+      },
+    ],
+  },
+  {
+    request_type_id: 22,
+    request_type_code: 'UNION_PAYMENT',
+    request_type_name: 'Thanh toán tiền công đoàn',
+    department_name: 'Kế toán',
+    approval_type: 'sequential',
+    deadline_hours: 24,
+    description: 'Chi hoạt động thăm hỏi, hiếu hỷ đoàn thể',
+    steps: [
+      {
+        step: 1,
+        title: 'Chủ tịch Công đoàn',
+        approver_type: 'FUNCTIONAL_LEADER',
+        department: 'Công đoàn',
+        is_required: true,
+      },
+    ],
+  },
+  {
+    request_type_id: 23,
+    request_type_code: 'NOTARIZATION',
+    request_type_name: 'Đề nghị công chứng, sao y',
+    department_name: 'Tổ chức',
+    approval_type: 'sequential',
+    deadline_hours: 12,
+    description: 'Sao y bản chính, công chứng hồ sơ pháp lý',
+    steps: [
+      {
+        step: 1,
+        title: 'Chuyên viên Hành chính',
+        approver_type: 'ROLE',
+        role_code: 'SPECIALIST_ADMIN',
+        is_required: true,
+      },
+    ],
+  },
+  {
+    request_type_id: 24,
+    request_type_code: 'TRAINING',
+    request_type_name: 'Đề nghị đào tạo',
+    department_name: 'Tổ chức',
+    approval_type: 'sequential',
+    deadline_hours: 48,
+    description: 'Cử nhân sự tham gia khóa đào tạo nâng cao chuyên môn',
+    steps: [
+      {
+        step: 1,
+        title: 'Quản lý trực tiếp',
+        approver_type: 'DIRECT_MANAGER',
+        is_required: true,
+      },
+      {
+        step: 2,
+        title: 'Trưởng phòng Tổ chức',
+        approver_type: 'FUNCTIONAL_LEADER',
+        department: 'Tổ chức',
+        is_required: true,
+      },
+      {
+        step: 3,
+        title: 'Ban Giám Đốc (CEO)',
+        approver_type: 'CEO',
+        department: 'BGĐ',
+        is_required: true,
+      },
+    ],
+  },
+  {
+    request_type_id: 25,
+    request_type_code: 'VEHICLE',
+    request_type_name: 'Đề nghị đặt xe',
+    department_name: 'Tổ chức',
+    approval_type: 'sequential',
+    deadline_hours: 8,
+    description: 'Điều phối xe công tác đi tỉnh hoặc nội thành',
+    steps: [
+      {
+        step: 1,
+        title: 'Quản lý trực tiếp',
+        approver_type: 'DIRECT_MANAGER',
+        is_required: true,
+      },
+      {
+        step: 2,
+        title: 'Điều phối xe',
+        approver_type: 'ROLE',
+        role_code: 'SPECIALIST_ADMIN',
+        is_required: true,
+      },
+    ],
+  },
+  {
+    request_type_id: 27,
+    request_type_code: 'LUNCH_STOP',
+    request_type_name: 'Đề nghị dừng ăn trưa',
+    department_name: 'Tổ chức',
+    approval_type: 'sequential',
+    deadline_hours: 12,
+    description: 'Báo cắt cơm trưa khi đi công tác dài ngày',
+    steps: [
+      {
+        step: 1,
+        title: 'Quản lý trực tiếp',
+        approver_type: 'DIRECT_MANAGER',
+        is_required: true,
+      },
+      {
+        step: 2,
+        title: 'Trưởng phòng Tổ chức',
+        approver_type: 'FUNCTIONAL_LEADER',
+        department: 'Tổ chức',
+        is_required: true,
+      },
+    ],
+  },
+  {
+    request_type_id: 28,
+    request_type_code: 'BUSINESS_PAYMENT',
+    request_type_name: 'Thanh toán tiền kinh doanh/dự án',
+    department_name: 'Kế toán',
+    approval_type: 'sequential',
+    deadline_hours: 24,
+    description: 'Thanh toán chi phí phát sinh theo hợp đồng dự án',
+    steps: [
+      {
+        step: 1,
+        title: 'Quản lý trực tiếp',
+        approver_type: 'DIRECT_MANAGER',
+        is_required: true,
+      },
+      {
+        step: 2,
+        title: 'Trưởng phòng Kinh doanh',
+        approver_type: 'FUNCTIONAL_LEADER',
+        department: 'Kinh doanh',
+        is_required: true,
+      },
+      {
+        step: 3,
+        title: 'Trưởng phòng Kế toán',
+        approver_type: 'FUNCTIONAL_LEADER',
+        department: 'Kế toán',
+        is_required: true,
+      },
+      {
+        step: 4,
+        title: 'Ban Giám Đốc (CEO)',
+        approver_type: 'CEO',
+        department: 'BGĐ',
+        is_required: true,
+      },
+    ],
+  },
+  {
+    request_type_id: 29,
+    request_type_code: 'BUSINESS_ADVANCE_MONEY',
+    request_type_name: 'Ứng tiền kinh doanh/dự án',
+    department_name: 'Kế toán',
+    approval_type: 'sequential',
+    deadline_hours: 24,
+    description: 'Tạm ứng thực hiện công tác dự án kinh doanh',
+    steps: [
+      {
+        step: 1,
+        title: 'Quản lý trực tiếp',
+        approver_type: 'DIRECT_MANAGER',
+        is_required: true,
+      },
+      {
+        step: 2,
+        title: 'Trưởng phòng Kinh doanh',
+        approver_type: 'FUNCTIONAL_LEADER',
+        department: 'Kinh doanh',
+        is_required: true,
+      },
+      {
+        step: 3,
+        title: 'Trưởng phòng Kế toán',
+        approver_type: 'FUNCTIONAL_LEADER',
+        department: 'Kế toán',
+        is_required: true,
+      },
+      {
+        step: 4,
+        title: 'Ban Giám Đốc (CEO)',
+        approver_type: 'CEO',
+        department: 'BGĐ',
+        is_required: true,
+      },
+    ],
+  },
+  {
+    request_type_id: 30,
+    request_type_code: 'BUSINESS_ADVANCE_CLEARANCE',
+    request_type_name: 'Quyết toán tạm ứng kinh doanh',
+    department_name: 'Kế toán',
+    approval_type: 'sequential',
+    deadline_hours: 24,
+    description: 'Hoàn ứng quyết toán tiền dự án',
+    steps: [
+      {
+        step: 1,
+        title: 'Quản lý trực tiếp',
+        approver_type: 'DIRECT_MANAGER',
+        is_required: true,
+      },
+      {
+        step: 2,
+        title: 'Trưởng phòng Kinh doanh',
+        approver_type: 'FUNCTIONAL_LEADER',
+        department: 'Kinh doanh',
+        is_required: true,
+      },
+      {
+        step: 3,
+        title: 'Trưởng phòng Kế toán',
+        approver_type: 'FUNCTIONAL_LEADER',
+        department: 'Kế toán',
+        is_required: true,
+      },
+      {
+        step: 4,
+        title: 'Ban Giám Đốc (CEO)',
+        approver_type: 'CEO',
+        department: 'BGĐ',
+        is_required: true,
+      },
+    ],
+  },
+  {
+    request_type_id: 31,
+    request_type_code: 'PROMOTION',
+    request_type_name: 'Đề nghị bổ nhiệm',
+    department_name: 'Tổ chức',
+    approval_type: 'sequential',
+    deadline_hours: 48,
+    description: 'Đề xuất nâng cấp bậc, bổ nhiệm cán bộ quản lý',
+    steps: [
+      {
+        step: 1,
+        title: 'Quản lý trực tiếp',
+        approver_type: 'DIRECT_MANAGER',
+        is_required: true,
+      },
+      {
+        step: 2,
+        title: 'Trưởng phòng Tổ chức',
+        approver_type: 'FUNCTIONAL_LEADER',
+        department: 'Tổ chức',
+        is_required: true,
+      },
+      {
+        step: 3,
+        title: 'Ban Giám Đốc (CEO)',
+        approver_type: 'CEO',
+        department: 'BGĐ',
+        is_required: true,
+      },
+    ],
+  },
+  {
+    request_type_id: 32,
+    request_type_code: 'TRANSFER',
+    request_type_name: 'Đề nghị thuyên chuyển',
+    department_name: 'Tổ chức',
+    approval_type: 'sequential',
+    deadline_hours: 48,
+    description: 'Đề xuất điều động nhân sự giữa các bộ phận',
+    steps: [
+      {
+        step: 1,
+        title: 'Quản lý trực tiếp',
+        approver_type: 'DIRECT_MANAGER',
+        is_required: true,
+      },
+      {
+        step: 2,
+        title: 'Trưởng phòng Tổ chức',
+        approver_type: 'FUNCTIONAL_LEADER',
+        department: 'Tổ chức',
+        is_required: true,
+      },
+      {
+        step: 3,
+        title: 'Ban Giám Đốc (CEO)',
+        approver_type: 'CEO',
+        department: 'BGĐ',
+        is_required: true,
+      },
+    ],
+  },
+  {
+    request_type_id: 33,
+    request_type_code: 'RESIGNATION',
+    request_type_name: 'Đơn xin thôi việc',
+    department_name: 'Tổ chức',
+    approval_type: 'sequential',
+    deadline_hours: 48,
+    description: 'Nguyện vọng chấm dứt hợp đồng lao động',
+    steps: [
+      {
+        step: 1,
+        title: 'Quản lý trực tiếp',
+        approver_type: 'DIRECT_MANAGER',
+        is_required: true,
+      },
+      {
+        step: 2,
+        title: 'Trưởng phòng Tổ chức',
+        approver_type: 'FUNCTIONAL_LEADER',
+        department: 'Tổ chức',
+        is_required: true,
+      },
+      {
+        step: 3,
+        title: 'Ban Giám Đốc (CEO)',
+        approver_type: 'CEO',
+        department: 'BGĐ',
+        is_required: true,
+      },
+    ],
+  },
+  {
+    request_type_id: 34,
+    request_type_code: 'INNOVATION',
+    request_type_name: 'Sáng kiến cải tiến',
+    department_name: 'Tổ chức',
+    approval_type: 'sequential',
+    deadline_hours: 48,
+    description: 'Đề xuất sáng kiến kỹ thuật, cải tiến hiệu quả làm việc',
+    steps: [
+      {
+        step: 1,
+        title: 'Quản lý trực tiếp',
+        approver_type: 'DIRECT_MANAGER',
+        is_required: true,
+      },
+      {
+        step: 2,
+        title: 'Trưởng phòng Kỹ thuật',
+        approver_type: 'FUNCTIONAL_LEADER',
+        department: 'Kỹ Thuật',
+        is_required: true,
+      },
+      {
+        step: 3,
+        title: 'Ban Giám Đốc (CEO)',
+        approver_type: 'CEO',
+        department: 'BGĐ',
+        is_required: true,
+      },
+    ],
+  },
+];

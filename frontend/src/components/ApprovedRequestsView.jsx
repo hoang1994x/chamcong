@@ -17,8 +17,10 @@ import {
   Star,
   UtensilsCrossed,
 } from 'lucide-react';
-import { apiPost, todayStr } from '../api';
-import { useAuth } from '../context/AuthContext';
+import {
+  getLeaveTypeLabel,
+  getWorkConfirmLabel,
+} from '../constants/attendanceSymbols';
 
 export default function ApprovedRequestsView({
   requests,
@@ -28,18 +30,10 @@ export default function ApprovedRequestsView({
   onPullRequests,
   isPulling,
 }) {
-  const { user } = useAuth();
   const [typeFilter, setTypeFilter] = useState('ALL');
   const [showConfigModal, setShowConfigModal] = useState(false);
   const [customUrl, setCustomUrl] = useState('');
   const [customToken, setCustomToken] = useState('');
-  const [showMealCutModal, setShowMealCutModal] = useState(false);
-  const [mealCutForm, setMealCutForm] = useState({
-    employeeCode: user?.employeeCode || '',
-    date: todayStr(),
-    note: '',
-  });
-  const [savingMealCut, setSavingMealCut] = useState(false);
 
   const filteredRequests = useMemo(() => {
     if (!requests) return [];
@@ -124,30 +118,10 @@ export default function ApprovedRequestsView({
 
   const renderDetails = (r) => {
     if (r.requestType === 'WORK_CONFIRM' || r.requestType === 'BUSINESS_TRIP') {
-      const rangeStr =
-        r.timeRange === 'MORNING'
-          ? 'Buổi sáng (4.0 giờ / 0.5 công)'
-          : r.timeRange === 'AFTERNOON'
-          ? 'Buổi chiều (4.0 giờ / 0.5 công)'
-          : 'Cả ngày (8.0 giờ / 1.0 công)';
-      return `Xác nhận công tác bên ngoài - ${rangeStr}`;
+      return getWorkConfirmLabel(r.leaveType || 'CT', r.timeRange);
     }
     if (r.requestType === 'LEAVE') {
-      const typeStr =
-        r.leaveType === 'UNPAID'
-          ? 'Nghỉ không lương (KP)'
-          : r.leaveType === 'SICK'
-          ? 'Nghỉ ốm (O)'
-          : r.leaveType === 'MATERNITY'
-          ? 'Thai sản (TS)'
-          : 'Phép năm (P)';
-      const rangeStr =
-        r.timeRange === 'MORNING'
-          ? 'Buổi sáng (0.5 ngày)'
-          : r.timeRange === 'AFTERNOON'
-          ? 'Buổi chiều (0.5 ngày)'
-          : 'Cả ngày (1.0 ngày)';
-      return `${typeStr} - ${rangeStr}`;
+      return getLeaveTypeLabel(r.leaveType, r.timeRange);
     }
     if (r.requestType === 'OT') {
       return `${r.approvedOtHours || 0} giờ làm thêm (Hệ số x${r.otRate || 1.5})`;
@@ -156,7 +130,7 @@ export default function ApprovedRequestsView({
       return `Giờ vào: ${r.confirmedCheckIn || '--'} | Giờ ra: ${r.confirmedCheckOut || '--'}`;
     }
     if (r.requestType === 'MEAL_CUT') {
-      return 'Xin cắt cơm trưa (tự động cập nhật vào Bảng công ăn)';
+      return 'Đề nghị dừng ăn trưa từ DK Request (tự động cập nhật ký hiệu CC vào Bảng công ăn)';
     }
     return '--';
   };
@@ -179,22 +153,6 @@ export default function ApprovedRequestsView({
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
-          <button
-            className="btn btn-secondary btn-sm"
-            style={{ background: '#fffbeb', color: '#b45309', borderColor: '#fcd34d', fontWeight: 600 }}
-            onClick={() => {
-              setMealCutForm({
-                employeeCode: user?.employeeCode || '',
-                date: todayStr(),
-                note: '',
-              });
-              setShowMealCutModal(true);
-            }}
-          >
-            <UtensilsCrossed size={14} />
-            <span>Xin cắt cơm</span>
-          </button>
-
           {/* Nút Chủ động gọi API sang App Request kéo dữ liệu (chỉ hiện với vai trò được phép) */}
           {onPullRequests && (
           <button
@@ -231,7 +189,7 @@ export default function ApprovedRequestsView({
                 {requests?.filter((r) => r.requestType === 'OT').length || 0})
               </option>
               <option value="ATTENDANCE_CONFIRM">Bù chấm công ({stats.confirm})</option>
-              <option value="MEAL_CUT">Xin cắt cơm ({stats.mealCut || 0})</option>
+              <option value="MEAL_CUT">Dừng ăn trưa ({stats.mealCut || 0})</option>
             </select>
           </div>
 
@@ -670,84 +628,6 @@ Response: [
                 <span>Lưu & Kéo Dữ Liệu Ngay</span>
               </button>
             </div>
-          </div>
-        </div>
-      )}
-
-      {showMealCutModal && (
-        <div className="modal-backdrop" onClick={() => setShowMealCutModal(false)}>
-          <div className="modal" onClick={(e) => e.stopPropagation()} style={{ maxWidth: '440px' }}>
-            <div className="modal-header">
-              <h3 style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <UtensilsCrossed size={18} style={{ color: '#d97706' }} />
-                Gửi đơn xin cắt cơm
-              </h3>
-              <button className="btn-icon" onClick={() => setShowMealCutModal(false)}>
-                <X size={18} />
-              </button>
-            </div>
-            <form
-              onSubmit={async (e) => {
-                e.preventDefault();
-                try {
-                  setSavingMealCut(true);
-                  await apiPost('/api/v1/requests', {
-                    requestId: `MC-${mealCutForm.employeeCode}-${mealCutForm.date}-${Date.now()}`,
-                    type: 'MEAL_CUT',
-                    employeeCode: mealCutForm.employeeCode.trim(),
-                    date: mealCutForm.date,
-                    note: mealCutForm.note.trim() || 'Xin cắt cơm trưa',
-                    approvedBy: user?.employeeName || user?.employeeCode || 'NV',
-                  });
-                  setShowMealCutModal(false);
-                  if (onRefresh) onRefresh();
-                } catch (err) {
-                  alert(`Lỗi gửi đơn cắt cơm: ${err.message}`);
-                } finally {
-                  setSavingMealCut(false);
-                }
-              }}
-              style={{ padding: '16px 20px', display: 'flex', flexDirection: 'column', gap: '12px' }}
-            >
-              <div className="form-group">
-                <label className="form-label">Mã nhân viên</label>
-                <input
-                  type="text"
-                  required
-                  className="form-control"
-                  value={mealCutForm.employeeCode}
-                  onChange={(e) => setMealCutForm({ ...mealCutForm, employeeCode: e.target.value })}
-                />
-              </div>
-              <div className="form-group">
-                <label className="form-label">Ngày cắt cơm</label>
-                <input
-                  type="date"
-                  required
-                  className="form-control"
-                  value={mealCutForm.date}
-                  onChange={(e) => setMealCutForm({ ...mealCutForm, date: e.target.value })}
-                />
-              </div>
-              <div className="form-group">
-                <label className="form-label">Lý do / Ghi chú</label>
-                <input
-                  type="text"
-                  placeholder="VD: Xin nghỉ ăn trưa, đi công tác..."
-                  className="form-control"
-                  value={mealCutForm.note}
-                  onChange={(e) => setMealCutForm({ ...mealCutForm, note: e.target.value })}
-                />
-              </div>
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', marginTop: '6px' }}>
-                <button type="button" className="btn btn-secondary btn-sm" onClick={() => setShowMealCutModal(false)}>
-                  Hủy
-                </button>
-                <button type="submit" className="btn btn-primary btn-sm" disabled={savingMealCut}>
-                  {savingMealCut ? 'Đang gửi...' : 'Xác nhận cắt cơm'}
-                </button>
-              </div>
-            </form>
           </div>
         </div>
       )}

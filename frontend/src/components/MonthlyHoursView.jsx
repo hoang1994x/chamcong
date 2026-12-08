@@ -52,7 +52,7 @@ export default function MonthlyHoursView({
             <span className="legend-tag tag-leave" style={{ minWidth: '32px' }}>P</span> Nghỉ phép
           </span>
           <span className="legend-item">
-            <span className="legend-tag tag-weekend">N</span> Cuối tuần
+            <span className="legend-tag tag-weekend">CN</span> Chủ nhật
           </span>
         </div>
       </div>
@@ -176,7 +176,7 @@ export default function MonthlyHoursView({
                           cellClass = 'present';
                           subOtText = `+${otValue || ds.workHours}h`;
                         } else {
-                          cellText = 'N';
+                          cellText = ds.code || 'CN';
                           cellClass = 'weekend';
                         }
                       } else if (ds.status === 'future') {

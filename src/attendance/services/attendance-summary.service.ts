@@ -7,6 +7,14 @@ import {
   RequestIntegrationService,
 } from '../../request/services/request-integration.service';
 import { AttendanceSettingsService } from '../../settings/services/attendance-settings.service';
+import {
+  ATTENDANCE_ERROR_RULES,
+  ATTENDANCE_SYMBOLS,
+  detectWorkConfirmCode,
+  isPaidLeaveType,
+  resolveLeaveSymbol,
+  resolveWorkConfirmSymbol,
+} from '../constants/attendance-symbols.constants';
 
 type EmployeeRow = RowDataPacket & {
   MaNhanVien: string | null;
@@ -93,6 +101,7 @@ export type EmployeeDaySummary = {
   isOtEdited?: boolean;
   otNote?: string;
   requestNote?: string;
+  attendanceError?: string;
 };
 
 export type MonthlyRecordItem = {
@@ -108,6 +117,8 @@ export type MonthlyRecordItem = {
   days: Record<number, EmployeeDaySummary>;
   totalDaysWorked: number;
   totalLeaveDays: number;
+  totalPaidLeaveDays?: number;
+  totalUnpaidLeaveDays?: number;
   totalApprovedOtHours: number;
   totalSundayHours?: number;
   totalHolidayHours?: number;
@@ -593,12 +604,14 @@ export class AttendanceSummaryService {
 
       let status: 'present' | 'absent' | 'leave' | 'confirmed' | 'work_confirm' =
         punchCount > 0 ? 'present' : 'absent';
-      let statusCode = punchCount > 0 ? 'X' : 'V';
+      let statusCode = punchCount > 0 ? '1' : 'V';
       let requestNote = '';
 
       if (workReq) {
         status = 'work_confirm';
-        statusCode = 'CT';
+        const wcCode = workReq.leaveType || detectWorkConfirmCode(workReq.note);
+        const isHalf = (workReq.timeRange || 'FULL_DAY').toUpperCase() !== 'FULL_DAY';
+        statusCode = resolveWorkConfirmSymbol(wcCode, isHalf);
         attendedCount += 1;
         requestNote = `Công tác / CV: ${workReq.note || 'Làm việc bên ngoài'}`;
       } else if (confirmReq) {
@@ -609,16 +622,14 @@ export class AttendanceSummaryService {
           checkOut = confirmReq.confirmedCheckOut;
         }
         status = 'confirmed';
-        statusCode = 'X*';
+        statusCode = '1';
         attendedCount += 1;
         requestNote = `Xác nhận công: ${confirmReq.note || 'Đã duyệt'}`;
       } else if (leaveReq && punchCount === 0) {
         status = 'leave';
         leaveCount += 1;
-        const lt = leaveReq.leaveType?.toUpperCase();
-        if (lt === 'UNPAID') statusCode = 'KP';
-        else if (lt === 'SICK') statusCode = 'O';
-        else statusCode = 'P';
+        const isHalf = (leaveReq.timeRange || 'FULL_DAY').toUpperCase() !== 'FULL_DAY';
+        statusCode = resolveLeaveSymbol(leaveReq.leaveType, isHalf);
         requestNote = `Nghỉ phép: ${leaveReq.note || leaveReq.leaveType}`;
       } else if (status === 'present') {
         attendedCount += 1;
@@ -980,6 +991,8 @@ export class AttendanceSummaryService {
       const daysSummary: Record<number, EmployeeDaySummary> = {};
       let totalDaysWorked = 0;
       let totalLeaveDays = 0;
+      let totalPaidLeaveDays = 0;
+      let totalUnpaidLeaveDays = 0;
       let totalApprovedOtHours = 0;
       let totalSundayHours = 0;
       let totalHolidayHours = 0;
@@ -1053,7 +1066,7 @@ export class AttendanceSummaryService {
         // 2. Base status from punches or confirmation
         if (count > 0 || (isAttendanceConfirmed && checkIn && checkOut)) {
           status = 'present';
-          code = isAttendanceConfirmed && count === 0 ? 'X*' : 'X';
+          code = '1';
 
           if (checkIn && checkOut && checkIn !== checkOut) {
             const calc = this.calculateShiftWorkAndOtHours(
@@ -1083,7 +1096,7 @@ export class AttendanceSummaryService {
           workHoursFormatted = '-';
         } else if (dayMeta.isWeekend || resolvedShift.isPlannedOff) {
           status = 'weekend';
-          code = dayMeta.isHoliday ? 'L' : 'N';
+          code = dayMeta.isHoliday ? 'NL' : dayMeta.dayOfWeek === 'CN' ? 'CN' : '-';
           workHoursFormatted = code;
           if (dayMeta.isHoliday) requestNote = `Nghỉ lễ: ${dayMeta.holidayName ?? ''}`;
           else if (resolvedShift.isPlannedOff) requestNote = 'Nghỉ theo phân ca';
@@ -1096,32 +1109,33 @@ export class AttendanceSummaryService {
         // 3. Reconcile with Work Confirmation / Business Trip (Đơn xác nhận công tác / công việc ngoài)
         if (workReq) {
           isWorkConfirmed = true;
+          const wcCode = workReq.leaveType || detectWorkConfirmCode(workReq.note);
           const tr = (workReq.timeRange || 'FULL_DAY').toUpperCase();
           if (tr === 'FULL_DAY') {
             status = 'work_confirm';
-            code = 'CT';
+            code = resolveWorkConfirmSymbol(wcCode, false);
             workHours = 8.0;
             regularHours = 8.0;
             dayOtHours = 0;
-            workHoursFormatted = '8h (CT)';
-            requestNote = `Công tác cả ngày: ${workReq.note || 'Làm việc bên ngoài'}`;
+            workHoursFormatted = `8h (${code})`;
+            requestNote = `${code}: ${workReq.note || 'Làm việc bên ngoài'}`;
           } else {
-            // Nửa ngày công tác (4h)
+            // Nửa ngày công tác / từ xa / học tập (4h)
+            const halfSym = resolveWorkConfirmSymbol(wcCode, true);
+            status = 'work_confirm';
             if (count > 0 || isAttendanceConfirmed) {
-              status = 'work_confirm';
-              code = 'X/CT';
+              code = halfSym === `0.5/${wcCode}` ? `0.5/${wcCode}` : halfSym;
               regularHours = Math.min(8.0, regularHours + 4.0);
               workHours = Math.round((regularHours + dayOtHours) * 100) / 100;
-              workHoursFormatted = `${workHours}h (CT)`;
+              workHoursFormatted = `${workHours}h (${code})`;
             } else {
-              status = 'work_confirm';
-              code = 'V/CT';
+              code = halfSym;
               workHours = 4.0;
               regularHours = 4.0;
               dayOtHours = 0;
-              workHoursFormatted = '4h (CT)';
+              workHoursFormatted = `4h (${code})`;
             }
-            requestNote = `Công tác nửa ngày: ${workReq.note || 'Làm việc bên ngoài'}`;
+            requestNote = `${code} nửa ngày: ${workReq.note || 'Làm việc bên ngoài'}`;
           }
         }
 
@@ -1129,12 +1143,11 @@ export class AttendanceSummaryService {
         if (leaveReq && !workReq) {
           const lt = (leaveReq.leaveType || 'ANNUAL').toUpperCase();
           const tr = (leaveReq.timeRange || 'FULL_DAY').toUpperCase();
-          let leaveCode = 'P';
-          if (lt === 'UNPAID') leaveCode = 'KP';
-          else if (lt === 'SICK') leaveCode = 'O';
-          else if (lt === 'MATERNITY') leaveCode = 'TS';
+          const isHalf = tr !== 'FULL_DAY';
+          const leaveCode = resolveLeaveSymbol(lt, isHalf);
+          const paidLeave = isPaidLeaveType(lt);
 
-          if (tr === 'FULL_DAY') {
+          if (!isHalf) {
             status = 'leave';
             code = leaveCode;
             workHours = 0;
@@ -1142,23 +1155,27 @@ export class AttendanceSummaryService {
             dayOtHours = 0;
             workHoursFormatted = leaveCode;
             totalLeaveDays += 1;
-            requestNote = `Nghỉ cả ngày: ${leaveReq.note || lt}`;
+            if (paidLeave) totalPaidLeaveDays += 1;
+            else totalUnpaidLeaveDays += 1;
+            requestNote = `Nghỉ cả ngày (${leaveCode}): ${leaveReq.note || lt}`;
           } else {
             // Nửa ngày phép
             totalLeaveDays += 0.5;
+            if (paidLeave) totalPaidLeaveDays += 0.5;
+            else totalUnpaidLeaveDays += 0.5;
             if (count > 0) {
               status = 'leave_half';
-              code = `X/${leaveCode}`;
+              code = leaveCode.startsWith('1/2') ? leaveCode : `0.5/${leaveCode}`;
               workHoursFormatted = `${workHoursFormatted}+${leaveCode}`;
             } else {
               status = 'leave_half';
-              code = `V/${leaveCode}`;
+              code = leaveCode;
               workHours = 0;
               regularHours = 0;
               dayOtHours = 0;
               workHoursFormatted = leaveCode;
             }
-            requestNote = `Nghỉ nửa ngày (${tr}): ${leaveReq.note || lt}`;
+            requestNote = `Nghỉ nửa ngày (${tr} - ${leaveCode}): ${leaveReq.note || lt}`;
           }
         }
 
@@ -1194,9 +1211,11 @@ export class AttendanceSummaryService {
         }
         if (status === 'present') {
           if (dayWorkUnit === 0.5) {
-            code = isAttendanceConfirmed && count === 0 ? 'X*/2' : 'X/2';
+            code = '0.5';
           } else if (dayWorkUnit === 0) {
-            code = 'X0';
+            code = '0';
+          } else {
+            code = '1';
           }
         }
         totalDaysWorked += dayWorkUnit;
@@ -1231,7 +1250,7 @@ export class AttendanceSummaryService {
         if (finalOt > 0) {
           approvedOt = finalOt;
           totalApprovedOtHours += finalOt;
-          if (code === 'X' || code === 'X*') {
+          if (code === '1' || code === '0.5') {
             code = `${code}+OT`;
           }
           const otOrigin = isWorker
@@ -1241,13 +1260,54 @@ export class AttendanceSummaryService {
         }
         if (finalSundayHours > 0) {
           totalSundayHours += finalSundayHours;
-          if (code === 'X' || code === 'X*') code = `${code}+CN`;
+          if (code === '1' || code === '0.5') code = `${code}+CN`;
           requestNote = `${requestNote ? `${requestNote} | ` : ''}Làm thêm CN: ${finalSundayHours}h`;
         }
         if (finalHolidayHours > 0) {
           totalHolidayHours += finalHolidayHours;
-          if (code === 'X' || code === 'X*') code = `${code}+Lễ`;
+          if (code === '1' || code === '0.5') code = `${code}+NL`;
           requestNote = `${requestNote ? `${requestNote} | ` : ''}Làm thêm Lễ: ${finalHolidayHours}h`;
+        }
+
+        // Kiểm tra 3 quy tắc Lỗi chấm công theo quy định Công ty (Sheet 2)
+        let attendanceError: string | undefined;
+        const toMin = (hm?: string) => {
+          if (!hm || !hm.includes(':')) return null;
+          const [h, m] = hm.split(':').map((v) => Number.parseInt(v, 10));
+          return Number.isNaN(h) || Number.isNaN(m) ? null : h * 60 + m;
+        };
+        if (status === 'absent') {
+          attendanceError =
+            'Lỗi chấm công: Nghỉ nhưng không làm đề nghị trên DK Request';
+        } else if (
+          count === 1 &&
+          !isAttendanceConfirmed &&
+          !workReq &&
+          !leaveReq
+        ) {
+          attendanceError =
+            'Lỗi chấm công: Không chấm công đủ (thiếu giờ đến hoặc giờ về)';
+        } else if (
+          status === 'present' &&
+          dayType === 'NORMAL' &&
+          checkIn &&
+          checkOut &&
+          checkIn !== checkOut &&
+          !leaveReq &&
+          !workReq &&
+          !isAttendanceConfirmed
+        ) {
+          const inMin = toMin(checkIn);
+          const outMin = toMin(checkOut);
+          const shiftStartMin = toMin(resolvedShift.shift?.startTime || '08:00');
+          const shiftEndMin = toMin(resolvedShift.shift?.endTime || '17:00');
+          if (
+            (inMin !== null && shiftStartMin !== null && inMin > shiftStartMin + 15) ||
+            (outMin !== null && shiftEndMin !== null && outMin < shiftEndMin - 15)
+          ) {
+            attendanceError =
+              'Lỗi chấm công: Đi làm muộn hoặc về sớm chưa có đề nghị duyệt trên DK Request';
+          }
         }
 
         const setAdminHours = Number(dayPlan?.adminHours || 0);
@@ -1292,6 +1352,7 @@ export class AttendanceSummaryService {
           isOtEdited,
           otNote: otNote || undefined,
           requestNote: requestNote || undefined,
+          attendanceError,
         };
       }
 
@@ -1318,6 +1379,8 @@ export class AttendanceSummaryService {
         days: daysSummary,
         totalDaysWorked,
         totalLeaveDays: Math.round(totalLeaveDays * 10) / 10,
+        totalPaidLeaveDays: Math.round(totalPaidLeaveDays * 10) / 10,
+        totalUnpaidLeaveDays: Math.round(totalUnpaidLeaveDays * 10) / 10,
         totalApprovedOtHours: Math.round(totalApprovedOtHours * 100) / 100,
         totalSundayHours: Math.round(totalSundayHours * 100) / 100,
         totalHolidayHours: Math.round(totalHolidayHours * 100) / 100,
@@ -1394,6 +1457,8 @@ export class AttendanceSummaryService {
           days: filteredDays,
           totalDaysWorked: sWorkDays,
           totalLeaveDays: 0,
+          totalPaidLeaveDays: 0,
+          totalUnpaidLeaveDays: 0,
           totalApprovedOtHours: Math.round(sOt * 100) / 100,
           totalSundayHours: Math.round(sSun * 100) / 100,
           totalHolidayHours: Math.round(sHol * 100) / 100,
@@ -1619,30 +1684,30 @@ export class AttendanceSummaryService {
         const code = String(cell.value || '');
 
         cell.alignment = { horizontal: 'center', vertical: 'middle' };
-        if (d.isWeekend) {
+        if (d.isWeekend || code === 'CN') {
           cell.fill = {
             type: 'pattern',
             pattern: 'solid',
             fgColor: { argb: 'FFF9ECEC' },
           };
-        } else if (code.startsWith('X')) {
+        } else if (code === '1' || code.startsWith('1+') || code === '0.5' || code.startsWith('0.5') || code === 'X' || code === '1/2X') {
           cell.font = { bold: true, color: { argb: 'FF006100' } }; // Green
-        } else if (code.includes('CT') || code.includes('CV')) {
+        } else if (['CT', 'HN', 'BN', 'HB', 'TX', '1/2TX', 'H', '1/2H'].some((k) => code.includes(k))) {
           cell.font = { bold: true, color: { argb: 'FF1F4E78' } }; // Blue
           cell.fill = {
             type: 'pattern',
             pattern: 'solid',
-            fgColor: { argb: 'FFDDEBF7' }, // Soft blue
+            fgColor: { argb: 'FFDDEBF7' },
           };
-        } else if (code.includes('P') || code.includes('KP') || code.includes('O')) {
-          cell.font = { bold: true, color: { argb: 'FF9C6500' } }; // Yellow/Amber
+        } else if (['P', '1/2P', 'NL', 'CĐ', 'Cn', 'NB', 'NBLT', 'Ô', 'TS', '1/2TS', 'DS'].some((k) => code.includes(k))) {
+          cell.font = { bold: true, color: { argb: 'FF9C6500' } }; // Amber
           cell.fill = {
             type: 'pattern',
             pattern: 'solid',
             fgColor: { argb: 'FFFFEB9C' },
           };
-        } else if (code === 'V') {
-          cell.font = { color: { argb: 'FF9C0006' } }; // Red
+        } else if (code === 'Ro' || code === 'N' || code === 'V') {
+          cell.font = { bold: true, color: { argb: 'FF9C0006' } }; // Red
         }
       });
 
@@ -1687,6 +1752,24 @@ export class AttendanceSummaryService {
     }
 
     worksheet.views = [{ state: 'frozen', xSplit: 4, ySplit: 5 }];
+
+    // Sheet 2: Quy định Ký hiệu & Lỗi chấm công chính thức
+    const refSheet = workbook.addWorksheet('Ki hieu & Loi cham cong');
+    refSheet.addRow(['QUY ĐỊNH KÝ HIỆU CHẤM CÔNG CHÍNH THỨC']).font = { bold: true, size: 13, color: { argb: 'FF1F4E78' } };
+    refSheet.addRow(['Ký hiệu chính', 'Nửa ngày', 'Diễn giải', 'Hưởng lương']);
+    refSheet.getRow(2).font = { bold: true };
+    ATTENDANCE_SYMBOLS.forEach((sym) => {
+      refSheet.addRow([sym.code, sym.halfCode || '', sym.label, sym.paid ? 'Có' : 'Không / BHXH']);
+    });
+    refSheet.addRow([]);
+    refSheet.addRow(['CÁC LỖI CHẤM CÔNG (SHEET 2)']).font = { bold: true, size: 12, color: { argb: 'FF9C0006' } };
+    ATTENDANCE_ERROR_RULES.forEach((rule) => {
+      refSheet.addRow([rule.title, rule.description]);
+    });
+    refSheet.getColumn(1).width = 24;
+    refSheet.getColumn(2).width = 16;
+    refSheet.getColumn(3).width = 48;
+    refSheet.getColumn(4).width = 16;
 
     const output = await workbook.xlsx.writeBuffer();
     const buffer = Buffer.isBuffer(output) ? output : Buffer.from(output);
@@ -1819,7 +1902,7 @@ export class AttendanceSummaryService {
         ...data.daysMeta.map((d) => {
           const ds = record.days[d.day];
           if (!ds) return '';
-          if (ds.status === 'weekend') return 'N';
+          if (ds.status === 'weekend') return ds.code || 'CN';
           if (ds.status === 'future') return '-';
           if (ds.status === 'leave') return ds.code;
           if (ds.status === 'absent') return '0';
@@ -1942,6 +2025,24 @@ export class AttendanceSummaryService {
     }
 
     worksheet.views = [{ state: 'frozen', xSplit: 4, ySplit: 5 }];
+
+    // Sheet 2: Quy định Ký hiệu & Lỗi chấm công chính thức
+    const refSheet = workbook.addWorksheet('Ki hieu & Loi cham cong');
+    refSheet.addRow(['QUY ĐỊNH KÝ HIỆU CHẤM CÔNG CHÍNH THỨC']).font = { bold: true, size: 13, color: { argb: 'FF1F4E78' } };
+    refSheet.addRow(['Ký hiệu chính', 'Nửa ngày', 'Diễn giải', 'Hưởng lương']);
+    refSheet.getRow(2).font = { bold: true };
+    ATTENDANCE_SYMBOLS.forEach((sym) => {
+      refSheet.addRow([sym.code, sym.halfCode || '', sym.label, sym.paid ? 'Có' : 'Không / BHXH']);
+    });
+    refSheet.addRow([]);
+    refSheet.addRow(['CÁC LỖI CHẤM CÔNG (SHEET 2)']).font = { bold: true, size: 12, color: { argb: 'FF9C0006' } };
+    ATTENDANCE_ERROR_RULES.forEach((rule) => {
+      refSheet.addRow([rule.title, rule.description]);
+    });
+    refSheet.getColumn(1).width = 24;
+    refSheet.getColumn(2).width = 16;
+    refSheet.getColumn(3).width = 48;
+    refSheet.getColumn(4).width = 16;
 
     const output = await workbook.xlsx.writeBuffer();
     const buffer = Buffer.isBuffer(output) ? output : Buffer.from(output);

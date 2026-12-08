@@ -435,14 +435,14 @@ export class MealService implements OnModuleInit {
     try {
       const [reqRows] = await this.pool.execute<RowDataPacket[]>(
         `SELECT TRIM(employeeCode) AS employeeCode, DATE_FORMAT(requestDate, '%Y-%m-%d') AS requestDate
-         FROM att_approved_requests
+         FROM ApprovedRequests
          WHERE requestType = 'MEAL_CUT'
            AND requestDate LIKE ?`,
         [`${monthStr}%`],
       );
       mealCutRequests = reqRows;
     } catch {
-      // Ignore if att_approved_requests hasn't been initialized yet
+      // Ignore if ApprovedRequests hasn't been initialized yet
     }
 
     const reqCutMap = new Set<string>();
@@ -685,7 +685,7 @@ export class MealService implements OnModuleInit {
     try {
       const [reqRows] = await this.pool.execute<RowDataPacket[]>(
         `SELECT TRIM(employeeCode) AS employeeCode, DATE_FORMAT(requestDate, '%Y-%m-%d') AS requestDate
-         FROM att_approved_requests
+         FROM ApprovedRequests
          WHERE requestType = 'MEAL_CUT' AND requestDate LIKE ?`,
         [`${monthStr}%`],
       );
@@ -740,11 +740,12 @@ export class MealService implements OnModuleInit {
           } else if (dayInfo.status === 'work_confirm') {
             symbol = 'C';
           } else if (dayInfo.status === 'leave' || dayInfo.status === 'leave_half') {
-            const noteStr = String((dayInfo as any).leaveType || (dayInfo as any).note || (dayInfo as any).symbol || '').toUpperCase();
-            if (noteStr.includes('TS') || noteStr.includes('THAI SẢN')) symbol = 'TS';
-            else if (noteStr.includes('DS') || noteStr.includes('DƯỠNG SỨC')) symbol = 'DS';
-            else if (noteStr.includes('ỐM') || noteStr.includes('OM')) symbol = 'Ô';
-            else if (noteStr.includes('NGỪNG') || noteStr.includes('NG')) symbol = 'NG';
+            const codeUp = String((dayInfo as any).code || '').trim().toUpperCase();
+            const noteStr = String((dayInfo as any).leaveType || (dayInfo as any).note || '').toUpperCase();
+            if (codeUp.includes('TS') || noteStr.includes('TS') || noteStr.includes('THAI SẢN') || noteStr.includes('MATERNITY')) symbol = 'TS';
+            else if (codeUp === 'DS' || noteStr.includes('DS') || noteStr.includes('DƯỠNG SỨC') || noteStr.includes('RECOVERY')) symbol = 'DS';
+            else if (codeUp === 'Ô' || codeUp === 'O' || noteStr.includes('ỐM') || noteStr.includes('SICK')) symbol = 'Ô';
+            else if (codeUp === 'N' || noteStr.includes('NGỪNG') || noteStr.includes('STOP_WORK')) symbol = 'NG';
             else symbol = 'N';
           } else if (dayInfo.status === 'absent') {
             symbol = 'N';

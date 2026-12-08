@@ -1,0 +1,41 @@
+import { createSlice } from '@reduxjs/toolkit';
+import { createAsyncThunk } from '@reduxjs/toolkit';
+import { getAllUsersService } from '../../services/usersService';
+
+const fetchUsers = createAsyncThunk('users/fetchUsers', async () => {
+    const response = await getAllUsersService();
+    if (response) {
+        return response;
+    } else {
+        throw new Error('Không thể lấy danh sách người dùng');
+    }
+});
+
+const usersSlice = createSlice({
+    name: 'users',
+    initialState: {
+        users: [] as any[],
+        loading: false,
+        error: null as string | null,
+    },
+    reducers: {},
+    extraReducers: (builder) => {
+        builder
+            .addCase(fetchUsers.pending, (state) => {
+                state.loading = true;
+                state.error = null;
+            })
+            .addCase(fetchUsers.fulfilled, (state, action) => {
+                const raw: any = action.payload;
+                state.users = Array.isArray(raw) ? raw : raw?.result || raw?.data || [];
+                state.loading = false;
+            })
+            .addCase(fetchUsers.rejected, (state, action) => {
+                state.loading = false;
+                state.error = action.error.message;
+            });
+    },
+});
+
+export { fetchUsers };
+export default usersSlice.reducer;

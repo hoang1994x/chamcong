@@ -1,0 +1,1083 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model administrative_requests {
+  id               Int       @id @default(autoincrement())
+  request_id       Int
+  purpose          String    @db.Text
+  detailed_content String    @db.Text
+  completion_time  DateTime? @db.DateTime(0)
+  created_at       DateTime? @db.DateTime(0)
+  updated_at       DateTime? @db.DateTime(0)
+  requests         requests  @relation(fields: [request_id], references: [id], onDelete: Cascade, map: "administrative_requests_ibfk_1")
+
+  @@index([request_id], map: "request_id")
+}
+
+model advance_clearance_spendings {
+  id                   Int                @id @default(autoincrement())
+  advance_clearance_id Int
+  document_number      String?            @db.VarChar(50)
+  spending_date        DateTime?          @db.Date
+  amount               Decimal            @db.Decimal(15, 2)
+  created_at           DateTime?          @db.DateTime(0)
+  updated_at           DateTime?          @db.DateTime(0)
+  advance_clearances   advance_clearances @relation(fields: [advance_clearance_id], references: [id], onDelete: Cascade, map: "advance_clearance_spendings_ibfk_1")
+
+  @@index([advance_clearance_id], map: "advance_clearance_id")
+}
+
+model advance_clearance_vouchers {
+  id                   Int                @id @default(autoincrement())
+  advance_clearance_id Int
+  voucher_number       String?            @db.VarChar(50)
+  voucher_date         DateTime?          @db.Date
+  amount               Decimal            @db.Decimal(15, 2)
+  created_at           DateTime?          @db.DateTime(0)
+  updated_at           DateTime?          @db.DateTime(0)
+  advance_clearances   advance_clearances @relation(fields: [advance_clearance_id], references: [id], onDelete: Cascade, map: "advance_clearance_vouchers_ibfk_1")
+
+  @@index([advance_clearance_id], map: "advance_clearance_id")
+}
+
+model advance_clearances {
+  id                          Int                           @id @default(autoincrement())
+  request_id                  Int
+  address                     String?                       @db.VarChar(255)
+  unspent_amount              Decimal?                      @db.Decimal(15, 2)
+  bank_account_number         String?                       @db.VarChar(50)
+  beneficiary_name            String?                       @db.VarChar(255)
+  bank_name                   String?                       @db.VarChar(255)
+  created_at                  DateTime?                     @db.DateTime(0)
+  updated_at                  DateTime?                     @db.DateTime(0)
+  advance_clearance_spendings advance_clearance_spendings[]
+  advance_clearance_vouchers  advance_clearance_vouchers[]
+  requests                    requests                      @relation(fields: [request_id], references: [id], onDelete: Cascade, map: "advance_clearances_ibfk_1")
+
+  @@index([request_id], map: "request_id")
+}
+
+model advance_money_requests {
+  id                  Int       @id @default(autoincrement())
+  request_id          Int
+  user_id             Int
+  address             String?   @db.Text
+  reason              String?   @db.Text
+  amount              Decimal   @db.Decimal(15, 2)
+  due_date            DateTime? @db.Date
+  bank_account_number String?   @db.VarChar(50)
+  beneficiary_name    String?   @db.VarChar(255)
+  bank_name           String?   @db.VarChar(255)
+  created_at          DateTime? @db.DateTime(0)
+  updated_at          DateTime? @db.DateTime(0)
+  requests            requests  @relation(fields: [request_id], references: [id], onDelete: Cascade, map: "advance_money_requests_ibfk_33")
+  users               users     @relation(fields: [user_id], references: [id], map: "advance_money_requests_ibfk_34")
+
+  @@index([request_id], map: "request_id")
+  @@index([user_id], map: "user_id")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model approval_workflows {
+  id                Int                              @id @default(autoincrement())
+  request_type_id   Int                              @unique(map: "request_type_id")
+  request_type_code String?                          @db.VarChar(100)
+  request_type_name String                           @db.VarChar(255)
+  department_name   String?                          @db.VarChar(100)
+  approval_type     approval_workflows_approval_type @default(sequential)
+  deadline_hours    Int                              @default(24)
+  steps             Json
+  is_active         Boolean                          @default(true)
+  description       String?                          @db.Text
+  created_at        DateTime                         @db.DateTime(0)
+  updated_at        DateTime                         @db.DateTime(0)
+}
+
+model business_advance_clearance_spendings {
+  id                          Int                         @id @default(autoincrement())
+  advance_clearance_id        Int
+  document_number             String?                     @db.VarChar(50)
+  spending_date               DateTime?                   @db.Date
+  amount                      Decimal                     @db.Decimal(15, 2)
+  created_at                  DateTime?                   @db.DateTime(0)
+  updated_at                  DateTime?                   @db.DateTime(0)
+  business_advance_clearances business_advance_clearances @relation(fields: [advance_clearance_id], references: [id], onDelete: Cascade, map: "business_advance_clearance_spendings_ibfk_1")
+
+  @@index([advance_clearance_id], map: "advance_clearance_id")
+}
+
+model business_advance_clearance_vouchers {
+  id                          Int                         @id @default(autoincrement())
+  advance_clearance_id        Int
+  voucher_number              String?                     @db.VarChar(50)
+  voucher_date                DateTime?                   @db.Date
+  amount                      Decimal                     @db.Decimal(15, 2)
+  created_at                  DateTime?                   @db.DateTime(0)
+  updated_at                  DateTime?                   @db.DateTime(0)
+  business_advance_clearances business_advance_clearances @relation(fields: [advance_clearance_id], references: [id], onDelete: Cascade, map: "business_advance_clearance_vouchers_ibfk_1")
+
+  @@index([advance_clearance_id], map: "advance_clearance_id")
+}
+
+model business_advance_clearances {
+  id                                   Int                                    @id @default(autoincrement())
+  request_id                           Int
+  address                              String?                                @db.VarChar(255)
+  unspent_amount                       Decimal?                               @db.Decimal(15, 2)
+  bank_account_number                  String?                                @db.VarChar(50)
+  beneficiary_name                     String?                                @db.VarChar(255)
+  bank_name                            String?                                @db.VarChar(255)
+  created_at                           DateTime?                              @db.DateTime(0)
+  updated_at                           DateTime?                              @db.DateTime(0)
+  business_advance_clearance_spendings business_advance_clearance_spendings[]
+  business_advance_clearance_vouchers  business_advance_clearance_vouchers[]
+  requests                             requests                               @relation(fields: [request_id], references: [id], onDelete: Cascade, map: "business_advance_clearances_ibfk_1")
+
+  @@index([request_id], map: "request_id")
+}
+
+model business_advance_money_requests {
+  id                  Int       @id @default(autoincrement())
+  request_id          Int
+  user_id             Int
+  address             String?   @db.Text
+  reason              String?   @db.Text
+  amount              Decimal   @db.Decimal(15, 2)
+  due_date            DateTime? @db.Date
+  bank_account_number String?   @db.VarChar(50)
+  beneficiary_name    String?   @db.VarChar(255)
+  bank_name           String?   @db.VarChar(255)
+  created_at          DateTime? @db.DateTime(0)
+  updated_at          DateTime? @db.DateTime(0)
+  requests            requests  @relation(fields: [request_id], references: [id], onDelete: Cascade, map: "business_advance_money_requests_ibfk_27")
+  users               users     @relation(fields: [user_id], references: [id], map: "business_advance_money_requests_ibfk_28")
+
+  @@index([request_id], map: "request_id")
+  @@index([user_id], map: "user_id")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model business_partners {
+  CardCode     String  @id @db.VarChar(50)
+  FederalTaxID String? @db.VarChar(50)
+  CardName     String  @db.VarChar(255)
+  U_Diachi     String? @db.VarChar(255)
+  U_NLH        String? @db.VarChar(255)
+  U_SDT        String? @db.VarChar(50)
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model business_payment_request {
+  id                  Int                                   @id @default(autoincrement())
+  request_id          Int
+  user_id             Int
+  payment_type        business_payment_request_payment_type
+  payment_content     String?                               @db.Text
+  pay_to              String?                               @db.VarChar(255)
+  amount              Decimal                               @db.Decimal(15, 2)
+  currency            String                                @default("VND") @db.VarChar(255)
+  due_date            DateTime?                             @db.Date
+  bank_account_number String?                               @db.VarChar(50)
+  beneficiary_name    String?                               @db.VarChar(255)
+  bank_name           String?                               @db.VarChar(255)
+  created_at          DateTime?                             @db.DateTime(0)
+  updated_at          DateTime?                             @db.DateTime(0)
+  requests            requests                              @relation(fields: [request_id], references: [id], onDelete: Cascade, map: "business_payment_request_ibfk_27")
+  users               users                                 @relation(fields: [user_id], references: [id], map: "business_payment_request_ibfk_28")
+
+  @@index([request_id], map: "request_id")
+  @@index([user_id], map: "user_id")
+}
+
+model comment_files {
+  id         Int      @id @default(autoincrement())
+  comment_id Int
+  file_name  String   @db.VarChar(255)
+  file_type  String   @db.VarChar(255)
+  comments   comments @relation(fields: [comment_id], references: [id], onDelete: Cascade, map: "comment_files_ibfk_1")
+
+  @@index([comment_id], map: "comment_id")
+}
+
+model comment_mentions {
+  id                Int       @id @default(autoincrement())
+  comment_id        Int
+  mentioned_user_id Int
+  createdAt         DateTime? @db.DateTime(0)
+  comments          comments  @relation(fields: [comment_id], references: [id], onDelete: Cascade, map: "comment_mentions_ibfk_33")
+  users             users     @relation(fields: [mentioned_user_id], references: [id], onDelete: Cascade, map: "comment_mentions_ibfk_34")
+
+  @@index([comment_id], map: "comment_id")
+  @@index([mentioned_user_id], map: "mentioned_user_id")
+}
+
+model comments {
+  id               Int                @id @default(autoincrement())
+  request_id       Int
+  user_id          Int
+  comment_text     String             @db.Text
+  createdAt        DateTime?          @db.DateTime(0)
+  updatedAt        DateTime?          @db.DateTime(0)
+  comment_files    comment_files[]
+  comment_mentions comment_mentions[]
+  requests         requests           @relation(fields: [request_id], references: [id], onDelete: Cascade, map: "comments_ibfk_35")
+  users            users              @relation(fields: [user_id], references: [id], onDelete: Cascade, map: "comments_ibfk_36")
+
+  @@index([request_id], map: "request_id")
+  @@index([user_id], map: "user_id")
+}
+
+model document_edit_requests {
+  id            Int       @id @default(autoincrement())
+  request_id    Int
+  type          String    @db.VarChar(100)
+  document_name String    @db.Text
+  reason        String?   @db.Text
+  deadline      DateTime? @db.DateTime(0)
+  created_at    DateTime? @db.DateTime(0)
+  updated_at    DateTime? @db.DateTime(0)
+  requests      requests  @relation(fields: [request_id], references: [id], onDelete: Cascade, map: "document_edit_requests_ibfk_1")
+
+  @@index([request_id], map: "request_id")
+}
+
+model express_delivery_requests {
+  id                    Int       @id @default(autoincrement())
+  request_id            Int
+  item_type             String    @db.VarChar(255)
+  item_weight           String    @db.VarChar(255)
+  delivery_method       String    @db.VarChar(255)
+  express_reason        String?   @db.VarChar(255)
+  expected_receive_date DateTime? @db.Date
+  receiving_unit        String    @db.VarChar(255)
+  receiving_address     String    @db.VarChar(500)
+  recipient_name        String    @db.VarChar(255)
+  recipient_phone       String    @db.VarChar(50)
+  created_at            DateTime  @db.DateTime(0)
+  updated_at            DateTime  @db.DateTime(0)
+  requests              requests  @relation(fields: [request_id], references: [id], onDelete: Cascade, map: "express_delivery_requests_ibfk_1")
+
+  @@index([request_id], map: "request_id")
+}
+
+model favoriterequesttypes {
+  user_id         Int
+  request_type_id Int
+  favorited_at    DateTime? @db.DateTime(0)
+
+  @@id([user_id, request_type_id])
+}
+
+model innovation_proposals {
+  id                  Int      @id @default(autoincrement())
+  request_id          Int
+  innovation_name     String   @db.VarChar(255)
+  description         String?  @db.Text
+  implementer         String?  @db.VarChar(255)
+  expected_benefit    String   @db.Text
+  expected_cost       String   @db.VarChar(255)
+  implementation_time String   @db.VarChar(255)
+  created_at          DateTime @db.DateTime(0)
+  updated_at          DateTime @db.DateTime(0)
+  requests            requests @relation(fields: [request_id], references: [id], onDelete: Cascade, map: "innovation_proposals_ibfk_1")
+
+  @@index([request_id], map: "request_id")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model invoice_items {
+  id                 Int              @id @default(autoincrement())
+  invoice_request_id Int
+  product_code       String?          @db.VarChar(100)
+  product_name       String           @db.VarChar(255)
+  batch_number       String?          @db.VarChar(100)
+  quantity           Decimal          @db.Decimal(18, 2)
+  unit_price         Decimal          @db.Decimal(18, 3)
+  tax_rate           Decimal          @default(0.000) @db.Decimal(5, 3)
+  notes              String?          @db.VarChar(500)
+  unit               String?          @db.VarChar(50)
+  created_at         DateTime?        @db.DateTime(0)
+  invoice_requests   invoice_requests @relation(fields: [invoice_request_id], references: [id], onDelete: Cascade, map: "invoice_items_ibfk_1")
+
+  @@index([invoice_request_id], map: "invoice_request_id")
+}
+
+model invoice_requests {
+  id                Int             @id @default(autoincrement())
+  request_id        Int
+  customer_name     String          @db.VarChar(255)
+  customer_address  String?         @db.VarChar(500)
+  customer_tax_code String?         @db.VarChar(50)
+  created_at        DateTime?       @db.DateTime(0)
+  invoice_items     invoice_items[]
+  requests          requests        @relation(fields: [request_id], references: [id], onDelete: Cascade, map: "invoice_requests_ibfk_1")
+
+  @@index([request_id], map: "request_id")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model items {
+  product_code String    @id @db.VarChar(50)
+  product_name String    @db.VarChar(255)
+  unit         String    @db.VarChar(50)
+  created_at   DateTime? @db.DateTime(0)
+  updated_at   DateTime? @db.DateTime(0)
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model leave_registrations {
+  id               Int      @id @default(autoincrement())
+  request_id       Int
+  start_time       DateTime @db.DateTime(0)
+  end_time         DateTime @db.DateTime(0)
+  hours            Float?   @db.Float
+  hours_text       String?  @db.VarChar(50)
+  reason           String   @db.Text
+  handover_user_id Int?
+  requests         requests @relation(fields: [request_id], references: [id], onDelete: Cascade, map: "leave_registrations_ibfk_33")
+  users            users?   @relation(fields: [handover_user_id], references: [id], map: "leave_registrations_ibfk_34")
+
+  @@index([handover_user_id], map: "handover_user_id")
+  @@index([request_id], map: "request_id")
+}
+
+model lunch_stop_requests {
+  id         Int       @id @default(autoincrement())
+  request_id Int
+  from_date  DateTime  @db.DateTime(0)
+  to_date    DateTime? @db.DateTime(0)
+  reason     String?   @db.Text
+  created_at DateTime  @db.DateTime(0)
+  updated_at DateTime  @db.DateTime(0)
+  requests   requests  @relation(fields: [request_id], references: [id], onDelete: Cascade, map: "lunch_stop_requests_ibfk_1")
+
+  @@index([request_id], map: "request_id")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model meeting_room_requests {
+  id                     Int       @id @default(autoincrement())
+  request_id             Int
+  usage_date             DateTime  @db.Date
+  start_time             DateTime  @db.Time(0)
+  end_time               DateTime  @db.Time(0)
+  location               String    @db.VarChar(255)
+  room_name              String    @db.VarChar(255)
+  purpose                String?   @db.Text
+  participant_count      Int?
+  equipment_requirements String?   @db.Text
+  additional_notes       String?   @db.Text
+  created_at             DateTime? @db.DateTime(0)
+  requests               requests  @relation(fields: [request_id], references: [id], onDelete: Cascade, map: "meeting_room_requests_ibfk_1")
+
+  @@index([request_id], map: "request_id")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model notarization_requests {
+  id                 Int       @id @default(autoincrement())
+  request_id         Int
+  document_type      String    @db.VarChar(255)
+  document_name      String    @db.VarChar(255)
+  copies             Int
+  required_time      DateTime  @db.DateTime(0)
+  purpose            String?   @db.Text
+  official_number    String?   @db.VarChar(100)
+  other_requirements String?   @db.Text
+  created_at         DateTime? @db.DateTime(0)
+  updated_at         DateTime? @db.DateTime(0)
+  requests           requests  @relation(fields: [request_id], references: [id], onDelete: Cascade, map: "notarization_requests_ibfk_1")
+
+  @@index([request_id], map: "request_id")
+}
+
+model notifications {
+  id                                      Int       @id @default(autoincrement())
+  user_id                                 Int
+  message                                 String    @db.Text
+  endpoint                                String?   @db.VarChar(255)
+  is_read                                 Boolean?  @default(false)
+  from_user_id                            Int?
+  created_at                              DateTime? @db.DateTime(0)
+  receiver                                users     @relation("notifications_user_idTousers", fields: [user_id], references: [id], onDelete: Cascade, map: "notifications_ibfk_1")
+  sender                                  users?    @relation("notifications_from_user_idTousers", fields: [from_user_id], references: [id], map: "notifications_ibfk_2")
+
+  @@index([from_user_id], map: "from_user_id")
+  @@index([user_id], map: "user_id")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model office_documents {
+  id                 Int       @id @default(autoincrement())
+  request_id         Int
+  document_type      String    @db.VarChar(255)
+  document_name      String    @db.VarChar(255)
+  document_number    String?   @db.VarChar(100)
+  issue_date         DateTime? @db.Date
+  copy_count         Int?      @default(1)
+  purpose            String?   @db.Text
+  approved_by        String?   @db.VarChar(100)
+  seal_type          String?   @db.VarChar(100)
+  other_requirements String?   @db.Text
+  created_at         DateTime? @db.DateTime(0)
+  updated_at         DateTime? @db.DateTime(0)
+  requests           requests  @relation(fields: [request_id], references: [id], onDelete: Cascade, map: "office_documents_ibfk_1")
+
+  @@index([request_id], map: "request_id")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model office_equipment_repair {
+  id                 Int      @id @default(autoincrement())
+  request_id         Int
+  asset_name         String   @db.VarChar(255)
+  damage_description String   @db.Text
+  damage_location    String   @db.VarChar(255)
+  urgency_level      String   @db.Text
+  detected_at        DateTime @db.DateTime(0)
+  requester_phone    String   @db.VarChar(20)
+  proposed_solution  String?  @db.Text
+  requests           requests @relation(fields: [request_id], references: [id], onDelete: Cascade, map: "office_equipment_repair_ibfk_1")
+
+  @@index([request_id], map: "request_id")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model office_equipment_requests {
+  id                     Int       @id @default(autoincrement())
+  request_id             Int
+  name                   String?   @db.VarChar(255)
+  reason                 String?   @db.Text
+  unit                   String?   @db.VarChar(255)
+  quantity               Int?
+  unit_price             Decimal?  @db.Decimal(15, 2)
+  reference_info         String?   @db.Text
+  handling_old_equipment String?   @db.Text
+  created_at             DateTime? @db.DateTime(0)
+  updated_at             DateTime? @db.DateTime(0)
+  requests               requests  @relation(fields: [request_id], references: [id], onDelete: Cascade, map: "office_equipment_requests_ibfk_1")
+
+  @@index([request_id], map: "request_id")
+}
+
+model overtime_registrations {
+  id         Int      @id @default(autoincrement())
+  request_id Int
+  start_time DateTime @db.DateTime(0)
+  end_time   DateTime @db.DateTime(0)
+  hours      Float    @db.Float
+  reason     String   @db.Text
+  requests   requests @relation(fields: [request_id], references: [id], onDelete: Cascade, map: "overtime_registrations_ibfk_1")
+
+  @@index([request_id], map: "request_id")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model payment_request {
+  id                  Int                          @id @default(autoincrement())
+  request_id          Int
+  user_id             Int
+  payment_type        payment_request_payment_type
+  payment_content     String?                      @db.Text
+  pay_to              String?                      @db.VarChar(255)
+  amount              Decimal                      @db.Decimal(15, 2)
+  currency            String                       @default("VND") @db.VarChar(255)
+  due_date            DateTime?                    @db.Date
+  bank_account_number String?                      @db.VarChar(50)
+  beneficiary_name    String?                      @db.VarChar(255)
+  bank_name           String?                      @db.VarChar(255)
+  created_at          DateTime?                    @db.DateTime(0)
+  updated_at          DateTime?                    @db.DateTime(0)
+  requests            requests                     @relation(fields: [request_id], references: [id], onDelete: Cascade, map: "payment_request_ibfk_33")
+  users               users                        @relation(fields: [user_id], references: [id], map: "payment_request_ibfk_34")
+
+  @@index([request_id], map: "request_id")
+  @@index([user_id], map: "user_id")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model permissions {
+  id               Int                @id @default(autoincrement())
+  code             String             @unique(map: "code") @db.VarChar(100)
+  name             String             @db.VarChar(150)
+  module           String             @db.VarChar(50)
+  description      String?            @db.VarChar(255)
+  createdAt        DateTime           @db.DateTime(0)
+  updatedAt        DateTime           @db.DateTime(0)
+  role_permissions role_permissions[]
+  user_permissions user_permissions[]
+}
+
+model promotion_requests {
+  id         Int      @id @default(autoincrement())
+  request_id Int
+  details    Json?
+  created_at DateTime @db.DateTime(0)
+  updated_at DateTime @db.DateTime(0)
+  requests   requests @relation(fields: [request_id], references: [id], onDelete: Cascade, map: "promotion_requests_ibfk_1")
+
+  @@index([request_id], map: "request_id")
+}
+
+model recruitment_requests {
+  id                   Int       @id @default(autoincrement())
+  request_id           Int
+  position             String?   @db.VarChar(255)
+  quantity             Int?
+  probation_start_date DateTime? @db.Date
+  probation_salary     Decimal?  @db.Decimal(15, 2)
+  official_salary      Decimal?  @db.Decimal(15, 2)
+  recruitment_reason   String?   @db.VarChar(255)
+  education_level      String?   @db.VarChar(255)
+  foreign_language     String?   @db.VarChar(255)
+  computer_skill       String?   @db.VarChar(255)
+  contract_type        String?   @db.VarChar(100)
+  gender               String?   @db.VarChar(50)
+  age_range            String?   @db.VarChar(50)
+  major                String?   @db.VarChar(255)
+  experience           String?   @db.VarChar(255)
+  other_requirements   String?   @db.Text
+  work_location        String?   @db.VarChar(255)
+  working_hours        String?   @db.VarChar(100)
+  job_description      String?   @db.Text
+  created_at           DateTime  @db.DateTime(0)
+  updated_at           DateTime  @db.DateTime(0)
+  requests             requests  @relation(fields: [request_id], references: [id], onDelete: Cascade, map: "recruitment_requests_ibfk_1")
+
+  @@index([request_id], map: "request_id")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model request_approvers {
+  id          Int                       @id @default(autoincrement())
+  request_id  Int
+  user_id     Int
+  step        Int?                      @default(1)
+  deadline    DateTime?                 @db.DateTime(0)
+  approved_at DateTime?                 @db.DateTime(0)
+  status      request_approvers_status? @default(pending)
+  note        String?                   @db.Text
+  requests    requests                  @relation(fields: [request_id], references: [id], onDelete: Cascade, map: "request_approvers_ibfk_39")
+  users       users                     @relation(fields: [user_id], references: [id], onDelete: Cascade, map: "request_approvers_ibfk_40")
+
+  @@index([user_id, status], map: "idx_approvers_user_status")
+  @@index([request_id], map: "request_id")
+}
+
+model request_attachments {
+  id         Int      @id @default(autoincrement())
+  request_id Int
+  file_group String   @db.Text
+  file_name  String   @db.VarChar(255)
+  created_at DateTime @db.DateTime(0)
+  updated_at DateTime @db.DateTime(0)
+  requests   requests @relation(fields: [request_id], references: [id], onDelete: Cascade, map: "request_attachments_ibfk_1")
+
+  @@index([request_id], map: "request_id")
+}
+
+model request_followers {
+  id         Int       @id @default(autoincrement())
+  request_id Int
+  user_id    Int
+  added_at   DateTime? @db.DateTime(0)
+  requests   requests  @relation(fields: [request_id], references: [id], onDelete: Cascade, map: "request_followers_ibfk_41")
+  users      users     @relation(fields: [user_id], references: [id], onDelete: Cascade, map: "request_followers_ibfk_42")
+
+  @@index([request_id], map: "request_id")
+  @@index([user_id], map: "user_id")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model request_statuses {
+  request_id                                Int       @id
+  isCanceled                                Boolean   @default(false)
+  canceled_by                               Int?
+  canceled_at                               DateTime? @db.DateTime(0)
+  cancel_reason                             String?   @db.Text
+  isBlocked                                 Boolean   @default(false)
+  blocked_by                                Int?
+  blocked_at                                DateTime? @db.DateTime(0)
+  block_reason                              String?   @db.Text
+  updated_at                                DateTime? @db.DateTime(0)
+  requests                                  requests  @relation(fields: [request_id], references: [id], onDelete: Cascade)
+  users_request_statuses_canceled_byTousers users?    @relation("request_statuses_canceled_byTousers", fields: [canceled_by], references: [id], map: "request_statuses_ibfk_1")
+  users_request_statuses_blocked_byTousers  users?    @relation("request_statuses_blocked_byTousers", fields: [blocked_by], references: [id], map: "request_statuses_ibfk_2")
+
+  @@index([blocked_by], map: "blocked_by")
+  @@index([canceled_by], map: "canceled_by")
+}
+
+model request_views {
+  user_id    Int
+  request_id Int
+  viewed_at  DateTime? @db.DateTime(0)
+
+  @@id([user_id, request_id])
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model requests {
+  id                                 Int                               @id @default(autoincrement())
+  requestName                        String                            @db.VarChar(255)
+  requestType_id                     Int
+  requestor_id                       Int
+  description                        String?                           @db.Text
+  createAt                           DateTime?                         @db.DateTime(0)
+  updateAt                           DateTime?                         @db.DateTime(0)
+  isCompleted                        Boolean                           @default(false)
+  completedBy                        Int?
+  completed_at                       DateTime?                         @db.DateTime(0)
+  isReceived                         Boolean                           @default(false)
+  receivedBy                         Int?
+  received_at                        DateTime?                         @db.DateTime(0)
+  form_data                          Json?
+  administrative_requests            administrative_requests[]
+  advance_clearances                 advance_clearances[]
+  advance_money_requests             advance_money_requests[]
+  business_advance_clearances        business_advance_clearances[]
+  business_advance_money_requests    business_advance_money_requests[]
+  business_payment_request           business_payment_request[]
+  comments                           comments[]
+  document_edit_requests             document_edit_requests[]
+  express_delivery_requests          express_delivery_requests[]
+  innovation_proposals               innovation_proposals[]
+  invoice_requests                   invoice_requests[]
+  leave_registrations                leave_registrations[]
+  lunch_stop_requests                lunch_stop_requests[]
+  meeting_room_requests              meeting_room_requests[]
+  notarization_requests              notarization_requests[]
+  office_documents                   office_documents[]
+  office_equipment_repair            office_equipment_repair[]
+  office_equipment_requests          office_equipment_requests[]
+  overtime_registrations             overtime_registrations[]
+  payment_request                    payment_request[]
+  promotion_requests                 promotion_requests[]
+  recruitment_requests               recruitment_requests[]
+  request_approvers                  request_approvers[]
+  request_attachments                request_attachments[]
+  request_followers                  request_followers[]
+  request_statuses                   request_statuses?
+  requesttypes                       requesttypes                      @relation(fields: [requestType_id], references: [id], onDelete: Cascade, map: "requests_ibfk_1")
+  users_requests_requestor_idTousers users                             @relation("requests_requestor_idTousers", fields: [requestor_id], references: [id], onDelete: Cascade, map: "requests_ibfk_78")
+  users_requests_completedByTousers  users?                            @relation("requests_completedByTousers", fields: [completedBy], references: [id], map: "requests_ibfk_79")
+  users_requests_receivedByTousers   users?                            @relation("requests_receivedByTousers", fields: [receivedBy], references: [id], map: "requests_ibfk_80")
+  resignation_requests               resignation_requests[]
+  supply_stationery                  supply_stationery[]
+  task_registrations                 task_registrations[]
+  training_request                   training_request[]
+  transfer_requests                  transfer_requests[]
+  union_payment_request              union_payment_request[]
+  vehicle_requests                   vehicle_requests[]
+
+  @@index([completedBy], map: "completedBy")
+  @@index([createAt], map: "idx_requests_createAt")
+  @@index([requestor_id], map: "idx_requests_requestor")
+  @@index([isCompleted, isReceived], map: "idx_requests_status")
+  @@index([requestType_id], map: "idx_requests_type")
+  @@index([requestType_id, isReceived, isCompleted], map: "idx_requests_type_received_completed")
+  @@index([receivedBy], map: "receivedBy")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model requesttypes {
+  id                      Int                        @id @default(autoincrement())
+  name                    String                     @db.VarChar(255)
+  sort                    Int                        @default(0)
+  path                    String                     @db.VarChar(255)
+  description             String?                    @db.Text
+  despartmentName         String                     @db.VarChar(255)
+  created_at              DateTime?                  @db.DateTime(0)
+  approval_type           requesttypes_approval_type @default(sequential)
+  approval_deadline_hours Int                        @default(24)
+  form_schema             Json?
+  requests                requests[]
+  teams                   teams                      @relation(fields: [despartmentName], references: [name], onDelete: Cascade, map: "requesttypes_ibfk_1")
+
+  @@index([despartmentName], map: "despartmentName")
+}
+
+model resignation_requests {
+  id         Int      @id @default(autoincrement())
+  request_id Int
+  details    Json?
+  created_at DateTime @db.DateTime(0)
+  updated_at DateTime @db.DateTime(0)
+  requests   requests @relation(fields: [request_id], references: [id], onDelete: Cascade, map: "resignation_requests_ibfk_1")
+
+  @@index([request_id], map: "request_id")
+}
+
+model role_permissions {
+  id            Int         @id @default(autoincrement())
+  role_id       Int
+  permission_id Int
+  createdAt     DateTime    @db.DateTime(0)
+  updatedAt     DateTime    @db.DateTime(0)
+  roles         roles       @relation(fields: [role_id], references: [id], onDelete: Cascade, map: "role_permissions_ibfk_25")
+  permissions   permissions @relation(fields: [permission_id], references: [id], onDelete: Cascade, map: "role_permissions_ibfk_26")
+
+  @@unique([role_id, permission_id], map: "role_permissions_permission_id_role_id_unique")
+  @@unique([role_id, permission_id], map: "role_permissions_role_id_permission_id")
+  @@index([permission_id], map: "permission_id")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model roles {
+  id               Int                @id @default(autoincrement())
+  code             String             @unique(map: "code") @db.VarChar(50)
+  name             String             @db.VarChar(100)
+  description      String?            @db.VarChar(255)
+  is_system        Boolean?           @default(false)
+  createdAt        DateTime           @db.DateTime(0)
+  updatedAt        DateTime           @db.DateTime(0)
+  role_permissions role_permissions[]
+  user_roles       user_roles[]
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model sapitems {
+  ItemCode  String  @id @db.VarChar(50)
+  ItemName  String  @db.VarChar(255)
+  SalesUnit String? @db.VarChar(50)
+  U_MDK     String? @db.VarChar(255)
+}
+
+model supply_stationery {
+  id            Int       @id @default(autoincrement())
+  request_id    Int
+  product_code  String?   @db.VarChar(50)
+  product_name  String?   @db.VarChar(255)
+  quantity      Int?
+  unit          String?   @db.VarChar(50)
+  usage_purpose String?   @db.Text
+  note          String?   @db.Text
+  created_at    DateTime? @db.DateTime(0)
+  updated_at    DateTime? @db.DateTime(0)
+  requests      requests  @relation(fields: [request_id], references: [id], onDelete: Cascade, map: "supply_stationery_ibfk_1")
+
+  @@index([request_id], map: "request_id")
+}
+
+model task_registrations {
+  id         Int      @id @default(autoincrement())
+  request_id Int
+  start_time DateTime @db.DateTime(0)
+  end_time   DateTime @db.DateTime(0)
+  hours      Float    @db.Float
+  reason     String   @db.Text
+  requests   requests @relation(fields: [request_id], references: [id], onDelete: Cascade, map: "task_registrations_ibfk_1")
+
+  @@index([request_id], map: "request_id")
+}
+
+model teams {
+  MaPhongBan                     String?        @unique @db.Char(7)
+  name                           String         @id @unique(map: "uq_phongban_TenPhongBan") @map("TenPhongBan") @db.VarChar(255)
+  description                    String?        @db.Text
+  team_leader                    Int?
+  created_at                     DateTime?      @db.Timestamp(0)
+  requestTypes                   requesttypes[]
+  teamLeader                     users?         @relation("teams_team_leaderTousers", fields: [team_leader], references: [id], map: "fk_phongban_team_leader")
+  users                          users[]        @relation("users_departmentToteams")
+
+  @@index([team_leader], map: "team_leader")
+  @@map("phongban")
+}
+
+model tokens {
+  id      Int    @id @default(autoincrement())
+  user_id Int
+  token   String @db.VarChar(255)
+  users   users  @relation(fields: [user_id], references: [id], onDelete: Cascade, map: "tokens_ibfk_1")
+
+  @@index([user_id], map: "user_id")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model training_participants {
+  id                  Int              @id @default(autoincrement())
+  training_request_id Int
+  employee_code       String           @db.VarChar(50)
+  employee_name       String           @db.VarChar(255)
+  position            String?          @db.VarChar(255)
+  department          String?          @db.VarChar(255)
+  phone_number        String?          @db.VarChar(20)
+  email               String?          @db.VarChar(255)
+  created_at          DateTime?        @db.DateTime(0)
+  updated_at          DateTime?        @db.DateTime(0)
+  training_request    training_request @relation(fields: [training_request_id], references: [id], onDelete: Cascade, map: "training_participants_ibfk_1")
+
+  @@index([training_request_id], map: "training_request_id")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model training_request {
+  id                     Int                     @id @default(autoincrement())
+  request_id             Int
+  course_name            String                  @db.VarChar(255)
+  training_provider      String?                 @db.VarChar(255)
+  start_time             DateTime?               @db.DateTime(0)
+  end_time               DateTime?               @db.DateTime(0)
+  session_count          Int?
+  budget                 Decimal?                @db.Decimal(15, 2)
+  necessity              String?                 @db.Text
+  training_goal          String?                 @db.Text
+  training_mode          String?                 @db.VarChar(255)
+  training_location_type String?                 @db.VarChar(255)
+  trainer_type           String?                 @db.VarChar(255)
+  created_at             DateTime?               @db.DateTime(0)
+  updated_at             DateTime?               @db.DateTime(0)
+  training_participants  training_participants[]
+  requests               requests                @relation(fields: [request_id], references: [id], onDelete: Cascade, map: "training_request_ibfk_1")
+
+  @@index([request_id], map: "request_id")
+}
+
+model transfer_requests {
+  id         Int      @id @default(autoincrement())
+  request_id Int
+  details    Json?
+  created_at DateTime @db.DateTime(0)
+  updated_at DateTime @db.DateTime(0)
+  requests   requests @relation(fields: [request_id], references: [id], onDelete: Cascade, map: "transfer_requests_ibfk_1")
+
+  @@index([request_id], map: "request_id")
+}
+
+model union_payment_request {
+  id                  Int                                @id @default(autoincrement())
+  request_id          Int
+  user_id             Int
+  payment_type        union_payment_request_payment_type
+  payment_content     String?                            @db.Text
+  pay_to              String?                            @db.VarChar(255)
+  amount              Decimal                            @db.Decimal(15, 2)
+  currency            String                             @default("VND") @db.VarChar(255)
+  due_date            DateTime?                          @db.DateTime(0)
+  bank_account_number String?                            @db.VarChar(50)
+  beneficiary_name    String?                            @db.VarChar(255)
+  bank_name           String?                            @db.VarChar(255)
+  created_at          DateTime?                          @db.DateTime(0)
+  updated_at          DateTime?                          @db.DateTime(0)
+  requests            requests                           @relation(fields: [request_id], references: [id], onDelete: Cascade, map: "union_payment_request_ibfk_29")
+  users               users                              @relation(fields: [user_id], references: [id], onDelete: Cascade, map: "union_payment_request_ibfk_30")
+
+  @@index([request_id], map: "idx_request_id")
+  @@index([user_id], map: "idx_user_id")
+}
+
+model user_annual_leaves {
+  id                Int       @id @default(autoincrement())
+  user_id           Int
+  year              Int
+  total_leave_hours Float     @default(96) @db.Float
+  used_leave_hours  Float     @default(0) @db.Float
+  created_at        DateTime? @db.DateTime(0)
+  updated_at        DateTime? @db.DateTime(0)
+}
+
+model user_connection_logs {
+  id          Int                             @id @default(autoincrement())
+  user_id     Int?
+  event_type  user_connection_logs_event_type
+  event_time  DateTime                        @db.DateTime(0)
+  ip_address  String?                         @db.VarChar(45)
+  user_agent  String?                         @db.Text
+  device_info String?                         @db.Text
+  socket_id   String?                         @db.VarChar(100)
+  location    String?                         @db.VarChar(100)
+  users       users?                          @relation(fields: [user_id], references: [id], onDelete: Cascade, map: "user_connection_logs_ibfk_1")
+
+  @@index([user_id], map: "user_id")
+}
+
+model user_managers {
+  user_id    Int
+  manager_id Int
+  level      Int   @default(1)
+  users      users @relation(fields: [manager_id], references: [id], onDelete: Cascade, map: "user_managers_ibfk_1")
+
+  @@id([user_id, level])
+  @@index([manager_id], map: "manager_id")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model user_permissions {
+  id            Int         @id @default(autoincrement())
+  user_id       Int
+  permission_id Int
+  is_granted    Boolean?    @default(true)
+  createdAt     DateTime    @db.DateTime(0)
+  updatedAt     DateTime    @db.DateTime(0)
+  users         users       @relation(fields: [user_id], references: [id], onDelete: Cascade, map: "user_permissions_ibfk_25")
+  permissions   permissions @relation(fields: [permission_id], references: [id], onDelete: Cascade, map: "user_permissions_ibfk_26")
+
+  @@unique([user_id, permission_id], map: "user_permissions_user_id_permission_id")
+  @@index([permission_id], map: "permission_id")
+}
+
+model user_roles {
+  id        Int      @id @default(autoincrement())
+  user_id   Int
+  role_id   Int
+  createdAt DateTime @db.DateTime(0)
+  updatedAt DateTime @db.DateTime(0)
+  users     users    @relation(fields: [user_id], references: [id], onDelete: Cascade, map: "user_roles_ibfk_25")
+  roles     roles    @relation(fields: [role_id], references: [id], onDelete: Cascade, map: "user_roles_ibfk_26")
+
+  @@unique([user_id, role_id], map: "user_roles_role_id_user_id_unique")
+  @@unique([user_id, role_id], map: "user_roles_user_id_role_id")
+  @@index([role_id], map: "role_id")
+}
+
+model users {
+  id                                                   Int                               @id @default(autoincrement())
+  employee_code                                        String?                           @unique(map: "uq_nhanvien_MaNhanVien") @map("MaNhanVien") @db.VarChar(20)
+  MaChamCong                                           Int?                              @unique(map: "uq_nhanvien_MaChamCong")
+  MaPhongBan                                           String?                           @db.Char(7)
+  name                                                 String                            @map("TenNhanVien") @db.VarChar(255)
+  department                                           String                            @db.VarChar(255)
+  position                                             String?                           @map("ChucVu") @db.VarChar(100)
+  email                                                String                            @unique(map: "uq_nhanvien_Email") @map("Email") @db.VarChar(255)
+  avatar                                               String?                           @db.VarChar(255)
+  phoneNumber                                          String?                           @map("DienThoaiLienHe") @db.VarChar(50)
+  password                                             String?                           @map("PassWord") @db.VarChar(255)
+  sex                                                  String?                           @db.VarChar(20)
+  createAt                                             DateTime?                         @db.Timestamp(0)
+  updateAt                                             DateTime?                         @db.Timestamp(0)
+  deleted_at                                           DateTime?                         @db.DateTime(0)
+  advance_money_requests                               advance_money_requests[]
+  business_advance_money_requests                      business_advance_money_requests[]
+  business_payment_request                             business_payment_request[]
+  comment_mentions                                     comment_mentions[]
+  comments                                             comments[]
+  leave_registrations                                  leave_registrations[]
+  notifications_received                               notifications[]                   @relation("notifications_user_idTousers")
+  notifications_sent                                   notifications[]                   @relation("notifications_from_user_idTousers")
+  payment_request                                      payment_request[]
+  request_approvers                                    request_approvers[]
+  request_followers                                    request_followers[]
+  request_statuses_request_statuses_canceled_byTousers request_statuses[]                @relation("request_statuses_canceled_byTousers")
+  request_statuses_request_statuses_blocked_byTousers  request_statuses[]                @relation("request_statuses_blocked_byTousers")
+  requests_requests_requestor_idTousers                requests[]                        @relation("requests_requestor_idTousers")
+  requests_requests_completedByTousers                 requests[]                        @relation("requests_completedByTousers")
+  requests_requests_receivedByTousers                  requests[]                        @relation("requests_receivedByTousers")
+  teams_teams_team_leaderTousers                       teams[]                           @relation("teams_team_leaderTousers")
+  tokens                                               tokens[]
+  union_payment_request                                union_payment_request[]
+  user_connection_logs                                 user_connection_logs[]
+  user_managers                                        user_managers[]
+  user_permissions                                     user_permissions[]
+  user_roles                                           user_roles[]
+  teams_users_departmentToteams                        teams                             @relation("users_departmentToteams", fields: [department], references: [name], onDelete: Restrict, map: "fk_nhanvien_department_pb")
+
+  @@index([department], map: "department")
+  @@map("nhanvien")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model vehicle_passengers {
+  id                 Int              @id @default(autoincrement())
+  vehicle_request_id Int
+  full_name          String           @db.VarChar(100)
+  department         String?          @db.VarChar(100)
+  phone              String?          @db.VarChar(20)
+  notes              String?          @db.Text
+  created_at         DateTime?        @db.DateTime(0)
+  updated_at         DateTime?        @db.DateTime(0)
+  vehicle_requests   vehicle_requests @relation(fields: [vehicle_request_id], references: [id], onDelete: Cascade, map: "vehicle_passengers_ibfk_1")
+
+  @@index([vehicle_request_id], map: "vehicle_request_id")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model vehicle_requests {
+  id                 Int                             @id @default(autoincrement())
+  request_id         Int
+  reason             String?                         @db.Text
+  route              String?                         @db.Text
+  estimated_km       Decimal?                        @db.Decimal(10, 2)
+  pickup_location    String?                         @db.Text
+  dropoff_location   String?                         @db.Text
+  departure_time     DateTime?                       @db.DateTime(0)
+  return_time        DateTime?                       @db.DateTime(0)
+  driver_option      vehicle_requests_driver_option?
+  participant_count  Int?
+  created_at         DateTime?                       @db.DateTime(0)
+  updated_at         DateTime?                       @db.DateTime(0)
+  vehicle_passengers vehicle_passengers[]
+  requests           requests                        @relation(fields: [request_id], references: [id], onDelete: Cascade, map: "vehicle_requests_ibfk_1")
+
+  @@index([request_id], map: "request_id")
+}
+
+enum user_connection_logs_event_type {
+  CONNECT
+  DISCONNECT
+}
+
+enum business_payment_request_payment_type {
+  invoice
+  no_invoice
+}
+
+enum payment_request_payment_type {
+  invoice
+  no_invoice
+}
+
+enum union_payment_request_payment_type {
+  invoice
+  no_invoice
+}
+
+enum approval_workflows_approval_type {
+  sequential
+  parallel
+}
+
+enum request_approvers_status {
+  pending
+  approved
+  rejected
+}
+
+enum requesttypes_approval_type {
+  parallel
+  sequential
+}
+
+enum vehicle_requests_driver_option {
+  T__l_i           @map("Tự lái")
+  Thu__ng__i_l_i   @map("Thuê người lái")
+  Thu__xe___T_i_x_ @map("Thuê xe + Tài xế")
+}
+
+model audit_logs {
+  id          Int      @id @default(autoincrement())
+  user_id     Int?
+  user_name   String?  @db.VarChar(255)
+  user_email  String?  @db.VarChar(255)
+  action      String   @db.VarChar(100)
+  entity_type String   @db.VarChar(100)
+  entity_id   String?  @db.VarChar(100)
+  description String?  @db.Text
+  old_values  Json?
+  new_values  Json?
+  ip_address  String?  @db.VarChar(64)
+  user_agent  String?  @db.VarChar(500)
+  created_at  DateTime @default(now()) @db.DateTime(0)
+
+  @@index([entity_type, entity_id], map: "idx_audit_entity")
+  @@index([user_id], map: "idx_audit_user")
+  @@index([action], map: "idx_audit_action")
+  @@index([created_at], map: "idx_audit_created_at")
+}
+
