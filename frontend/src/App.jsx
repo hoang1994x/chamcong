@@ -19,6 +19,7 @@ const SalaryGradeP2Page = lazy(() => import('./pages/SalaryGradeP2Page'));
 const MealAttendancePage = lazy(() => import('./pages/MealAttendancePage'));
 const SystemSettingsPage = lazy(() => import('./pages/SystemSettingsPage'));
 const PrivacyPolicyPage = lazy(() => import('./pages/PrivacyPolicyPage'));
+const PetGardenPage = lazy(() => import('./pages/PetGardenPage'));
 
 function PageLoader() {
   return (
@@ -71,6 +72,16 @@ function RoleRoutes() {
           element={
             <ProtectedRoute path="/cham-cong-gps">
               <MobilePunchPage />
+            </ProtectedRoute>
+          }
+        />
+
+        {/* Vườn Thú & Thi Đua Chuyên Cần DKPharma */}
+        <Route
+          path="vuon-thu"
+          element={
+            <ProtectedRoute path="/vuon-thu">
+              <PetGardenPage />
             </ProtectedRoute>
           }
         />

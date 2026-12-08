@@ -25,6 +25,7 @@ import {
 import { Link } from 'react-router-dom';
 import PageHeader from '../components/PageHeader';
 import KpiCard from '../components/KpiCard';
+import MiniPetCard from '../components/MiniPetCard';
 import { useAuth } from '../context/AuthContext';
 import { apiGet, formatDateTime, thisMonthStr, todayStr } from '../api';
 import { useMyMonthly } from './MyAttendancePage';
@@ -696,6 +697,7 @@ export default function DashboardPage() {
   return (
     <div className="page">
       <PageHeader title="Tổng quan" subtitle={subtitle} />
+      {user?.machineUserId && <MiniPetCard machineUserId={user.machineUserId} />}
       {role === 'employee' && <EmployeeDashboard />}
       {role === 'manager' && <TeamDashboard scopeDepartments={managerDepts} showDeptBreakdown={managerDepts.length > 1} />}
       {role === 'hr' && <TeamDashboard showDevice showDeptBreakdown />}

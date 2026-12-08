@@ -2182,3 +2182,34 @@ textarea:focus-visible,
   margin-bottom: 8px;
   border-bottom: 1px solid var(--border-color);
 }
+
+
+/* DKPharma Pet Animations */
+@keyframes petFloat {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-6px); }
+}
+
+@keyframes petWobble {
+  0%, 100% { transform: rotate(0deg); }
+  25% { transform: rotate(-5deg); }
+  75% { transform: rotate(5deg); }
+}
+
+@keyframes petZzz {
+  0%, 100% { opacity: 0.3; transform: translateY(0px); }
+  50% { opacity: 1; transform: translateY(-4px); }
+}
+
+.pet-float {
+  animation: petFloat 2.8s ease-in-out infinite;
+}
+
+.pet-wobble {
+  transform-origin: 50% 85%;
+  animation: petWobble 2.2s ease-in-out infinite;
+}
+
+.pet-zzz {
+  animation: petZzz 2s ease-in-out infinite;
+}

@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import PageHeader from '../components/PageHeader';
-import { apiGet, apiPost, todayStr } from '../api';
+import { apiGet, apiPost, thisMonthStr, todayStr } from '../api';
+import { PetArtwork } from '../components/PetArtwork';
 import { getVerifiedGpsPosition, isNativeApp, getNativePlatform } from '../utils/nativeGps';
 import { useAuth } from '../context/AuthContext';
 import useToast from '../hooks/useToast';
@@ -68,6 +69,7 @@ export default function MobilePunchPage() {
   // Punching state
   const [isPunching, setIsPunching] = useState(false);
   const [lastPunchResult, setLastPunchResult] = useState(null);
+  const [petRewardInfo, setPetRewardInfo] = useState(null);
   const [todayPunches, setTodayPunches] = useState([]);
 
   // Preview photo modal
@@ -334,8 +336,14 @@ export default function MobilePunchPage() {
       const res = await apiPost('/api/v1/attendance-records/mobile-punch', payload);
 
       setLastPunchResult(res);
+      setPetRewardInfo(null);
       showToast(res.message || `Đã ghi nhận chấm công ${punchType === 'in' ? 'VÀO' : 'RA'} thành công!`, 'success');
       loadTodayPunches();
+
+      // Đồng bộ thưởng Linh Thú ngay sau khi chấm công thành công
+      apiGet(`/api/v1/gamification/me?machineUserId=${user.machineUserId}&month=${thisMonthStr()}&forceSync=1`)
+        .then((g) => setPetRewardInfo(g))
+        .catch(() => {});
     } catch (err) {
       showToast(`Chấm công thất bại: ${err.message}`, 'error');
     } finally {
@@ -697,6 +705,48 @@ export default function MobilePunchPage() {
                 alt="Selfie vừa chụp"
                 style={{ width: '150px', height: '150px', borderRadius: '50%', objectFit: 'cover', margin: '0 auto 16px', border: '3px solid #10b981', display: 'block' }}
               />
+            )}
+            {petRewardInfo?.activePet && (
+              <div
+                style={{
+                  background: 'linear-gradient(135deg, #ecfdf5 0%, #fffbeb 100%)',
+                  border: '1px solid #a7f3d0',
+                  borderRadius: '14px',
+                  padding: '12px',
+                  marginBottom: '14px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '12px',
+                  textAlign: 'left',
+                }}
+              >
+                <PetArtwork
+                  species={petRewardInfo.activePet.species}
+                  variant={petRewardInfo.activePet.variant}
+                  rarity={petRewardInfo.activePet.rarity}
+                  stage={petRewardInfo.activePet.stage}
+                  status={petRewardInfo.activePet.status}
+                  isHatched={petRewardInfo.activePet.isHatched}
+                  size={74}
+                />
+                <div style={{ flex: 1 }}>
+                  <div style={{ fontWeight: 800, fontSize: '0.9rem', color: '#065f46' }}>
+                    🎉 {petRewardInfo.activePet.customName} đã được ăn!
+                  </div>
+                  <div style={{ fontSize: '0.8rem', color: '#334155', marginTop: '2px' }}>
+                    {petRewardInfo.todayEvent
+                      ? `+${petRewardInfo.todayEvent.expDelta} EXP • +${petRewardInfo.todayEvent.coinsDelta} Xu${petRewardInfo.todayEvent.earlyChestAvailable && !petRewardInfo.todayEvent.earlyChestOpened ? ' • 🎁 Mở khóa Rương Sáng Sớm!' : ''}`
+                      : `Tổng Xu hiện có: ${petRewardInfo.profile?.coins || 0} Xu`}
+                  </div>
+                  <Link
+                    to="/vuon-thu"
+                    style={{ fontSize: '0.78rem', fontWeight: 700, color: '#059669', display: 'inline-block', marginTop: '4px' }}
+                    onClick={() => setLastPunchResult(null)}
+                  >
+                    Vào Vườn Thú xem ngay →
+                  </Link>
+                </div>
+              </div>
             )}
             <button className="btn btn-primary" style={{ width: '100%', padding: '12px', fontWeight: 700 }} onClick={() => setLastPunchResult(null)}>
               Đóng

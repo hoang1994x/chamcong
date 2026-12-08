@@ -14,6 +14,7 @@ import {
   FileSpreadsheet,
   Award,
   Utensils,
+  Sparkles,
 } from 'lucide-react';
 
 /** 5 vai trò đã chốt trong kế hoạch */
@@ -37,6 +38,7 @@ export const MENU_GROUPS = [
     items: [
       { path: '/', label: 'Tổng quan', icon: LayoutDashboard, roles: ['employee', 'manager', 'hr', 'director', 'admin'] },
       { path: '/cham-cong-gps', label: 'Chấm công GPS & Ảnh', icon: Camera, roles: ['employee', 'manager', 'hr', 'director', 'admin'] },
+      { path: '/vuon-thu', label: 'Vườn Thú & Thi Đua', icon: Sparkles, roles: ['employee', 'manager', 'hr', 'director', 'admin'] },
       { path: '/cong-cua-toi', label: 'Công của tôi', icon: CalendarCheck, roles: ['employee', 'manager', 'hr', 'director', 'admin'] },
       { path: '/phieu-luong-cua-toi', label: 'Phiếu lương của tôi', icon: Receipt, roles: ['employee', 'manager', 'hr', 'director', 'admin'] },
       { path: '/don-tu', label: 'Đơn từ', icon: FileText, roles: ['employee', 'manager', 'hr', 'admin'] },
@@ -67,6 +69,7 @@ export const MENU_GROUPS = [
 export const PATH_TO_MODULE = {
   '/': 'dashboard',
   '/cham-cong-gps': 'mobile_punch',
+  '/vuon-thu': null,
   '/cong-cua-toi': 'my_attendance',
   '/phieu-luong-cua-toi': 'my_payslip',
   '/don-tu': 'requests',
