@@ -1,0 +1,56 @@
+export type BuiltinRoleKey = 'employee' | 'manager' | 'hr' | 'director' | 'admin';
+export type RoleKey = BuiltinRoleKey | (string & {});
+
+export type DataScope = 'self' | 'department' | 'all';
+
+export type PermissionAction = 'view' | 'create' | 'edit' | 'delete' | 'approve' | 'export';
+
+export interface ModulePermission {
+  view?: boolean;
+  create?: boolean;
+  edit?: boolean;
+  delete?: boolean;
+  approve?: boolean;
+  export?: boolean;
+  scope?: DataScope;
+}
+
+export interface RoleAccessEntry {
+  key?: string;
+  label?: string;
+  permissions?: Record<string, ModulePermission>;
+}
+
+export interface RoleDefinition extends RoleAccessEntry {
+  key: string;
+  roleKey?: string;
+  label: string;
+  description?: string;
+  dataScope?: DataScope;
+  isSystem?: boolean;
+  color?: string;
+  bgColor?: string;
+}
+
+export interface RbacModule {
+  key: string;
+  label: string;
+  description?: string;
+  parentKey?: string | null;
+  actions: string[];
+}
+
+export interface User {
+  id?: string | number;
+  hrmId?: string | number | null;
+  username?: string;
+  employeeCode?: string;
+  employeeName?: string;
+  machineUserId?: number | string | null;
+  departmentName?: string;
+  allowedDepartments?: string[] | string | null;
+  role: RoleKey;
+  title?: string;
+  avatar?: string | null;
+  [key: string]: any;
+}
