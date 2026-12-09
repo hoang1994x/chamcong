@@ -1,12 +1,14 @@
-import { Box, TextField, Typography, Stack, Button, Snackbar, Alert, IconButton, Divider } from '@mui/material';
-import CloseIcon from '@mui/icons-material/Close';
-import AssignmentOutlinedIcon from '@mui/icons-material/AssignmentOutlined';
-import SendRoundedIcon from '@mui/icons-material/SendRounded';
+import { ClipboardList, Send, X } from 'lucide-react';
+import { toast } from 'sonner';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
 import { useSelector, useDispatch } from 'react-redux';
 import { useQueryClient } from '@tanstack/react-query';
 import { setRequestFormData } from '../../../redux/slice/requestFormDataSlice';
 import RequestFollowers from '../RequestFollowers';
-import { useEffect, useState, useMemo } from 'react';
+import { useEffect, useMemo, useId } from 'react';
 import RequestApprovers from '../RequestApprovers';
 import { setRequestData } from '../../../redux/slice/requestSlice';
 import { setFieldError, clearErrors } from '../../../redux/slice/requestFormDataSlice';
@@ -130,7 +132,7 @@ function AddRequestForm({ onClose }: { onClose: () => void }) {
     const errors = useSelector((state: any) => state.requestFormData?.errors || {});
     const dispatch = useDispatch();
     const queryClient = useQueryClient();
-    const [openErrorAlert, setOpenErrorAlert] = useState(false);
+    const fieldId = useId();
     const isInnovationRequest = requestTypeId === REQUEST_TYPE_CODES.INNOVATION;
 
     // Tìm metadata & schema của loại đề nghị hiện tại
@@ -493,114 +495,53 @@ function AddRequestForm({ onClose }: { onClose: () => void }) {
         }
     };
 
-    // Mở alert khi có lỗi từ API
     useEffect(() => {
         if (error) {
-            setOpenErrorAlert(true);
+            toast.error(`Lỗi: ${error}`, { duration: 3000, closeButton: true });
         }
     }, [error]);
 
-    // Đóng alert
-    const handleCloseAlert = (_event?: any, reason?: string) => {
-        if (reason === 'clickaway') {
-            return;
-        }
-        setOpenErrorAlert(false);
-    };
-
     return (
-        <Box
-            component="form"
-            noValidate
-            autoComplete="off"
-            sx={{
-                display: 'flex',
-                flexDirection: 'column',
-                width: '100%',
-                margin: '0 auto',
-                backgroundColor: 'background.paper',
-            }}
-        >
-            {/* Enterprise Modal Header */}
-            <Box
-                sx={{
-                    background: 'linear-gradient(135deg, #1E3A8A 0%, #2563EB 100%)',
-                    color: '#FFFFFF',
-                    py: 2,
-                    px: 3,
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                }}
-            >
-                <Stack direction="row" spacing={1.5} alignItems="center">
-                    <Box
-                        sx={{
-                            width: 40,
-                            height: 40,
-                            borderRadius: 2,
-                            bgcolor: 'rgba(255,255,255,0.18)',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                        }}
-                    >
-                        <AssignmentOutlinedIcon sx={{ color: '#FFFFFF', fontSize: 22 }} />
-                    </Box>
-                    <Box>
-                        <Typography variant="h6" fontWeight={800} sx={{ color: '#FFFFFF !important', lineHeight: 1.25 }}>
+        <form noValidate autoComplete="off" onSubmit={handleSubmit} className="flex w-full flex-col bg-card">
+            <header className="flex items-center justify-between gap-3 bg-primary px-4 py-3 text-primary-foreground sm:px-6">
+                <div className="flex min-w-0 items-center gap-3">
+                    <span className="grid size-10 shrink-0 place-items-center rounded-md bg-white/15">
+                        <ClipboardList className="size-5" aria-hidden="true" />
+                    </span>
+                    <div className="min-w-0">
+                        <h2 className="text-lg font-bold">
                             {currentRequestTypeObj?.requestTypeName ||
                                 currentRequestTypeObj?.name ||
                                 'Khởi Tạo Đề Xuất Mới'}
-                        </Typography>
-                        <Typography variant="caption" sx={{ color: 'rgba(255,255,255,0.85)', display: 'block' }}>
+                        </h2>
+                        <p className="text-xs text-primary-foreground/85">
                             Người đề nghị: {user?.name || '-'} • Bộ phận: {user?.department || '-'}
-                        </Typography>
-                    </Box>
-                </Stack>
+                        </p>
+                    </div>
+                </div>
+                <Button type="button" variant="ghost" size="icon-sm" onClick={onClose} aria-label="Đóng biểu mẫu" className="hover:bg-white/15 hover:text-white">
+                    <X aria-hidden="true" />
+                </Button>
+            </header>
 
-                <IconButton
-                    onClick={onClose}
-                    size="small"
-                    aria-label="Đóng biểu mẫu"
-                    sx={{ color: 'rgba(255,255,255,0.85)', '&:hover': { bgcolor: 'rgba(255,255,255,0.15)' } }}
-                >
-                    <CloseIcon />
-                </IconButton>
-            </Box>
-
-            {/* Alert hiển thị lỗi API ở góc phải trên, tự biến mất sau 3s */}
-            <Snackbar
-                open={openErrorAlert}
-                autoHideDuration={3000}
-                onClose={handleCloseAlert as any}
-                anchorOrigin={{ vertical: 'top', horizontal: 'right' }}
-                sx={{ mt: 2, minWidth: '300px' }}
-            >
-                <Alert onClose={() => setOpenErrorAlert(false)} severity="error" sx={{ width: '100%', fontSize: '14px' }}>
-                    Lỗi: {error}
-                </Alert>
-            </Snackbar>
-
-            {/* Form Body */}
-            <Stack spacing={2.2} sx={{ p: 3, overflowY: 'auto', maxHeight: 'calc(90vh - 140px)' }}>
-                <Stack direction={{ xs: 'column', sm: 'row' }} alignItems={{ xs: 'stretch', sm: 'center' }} spacing={2}>
-                    <Typography sx={{ minWidth: 130, fontSize: '1.4rem', fontWeight: 600, color: '#1E293B' }}>
-                        Tên đề xuất (*):
-                    </Typography>
-                    <TextField
-                        fullWidth
-                        name="requestName"
-                        value={requestFormData.requestName || ''}
-                        onChange={handleChange}
-                        size="small"
-                        required
-                        multiline
-                        inputProps={{ style: { fontSize: '1.4rem' } }}
-                        error={!!errors.requestName}
-                        helperText={errors.requestName || ''}
-                    />
-                </Stack>
+            <div className="grid max-h-[calc(90dvh-140px)] gap-4 overflow-y-auto p-4 sm:p-6">
+                <div className="grid items-start gap-2 sm:grid-cols-[130px_minmax(0,1fr)]">
+                    <Label htmlFor={fieldId + '-name'} className="text-sm sm:min-h-9">Tên đề xuất (*):</Label>
+                    <div className="grid gap-1">
+                        <Textarea
+                            id={fieldId + '-name'}
+                            name="requestName"
+                            value={requestFormData.requestName || ''}
+                            onChange={handleChange}
+                            rows={1}
+                            required
+                            aria-invalid={!!errors.requestName}
+                            aria-describedby={errors.requestName ? fieldId + '-name-error' : undefined}
+                            className="min-h-9"
+                        />
+                        {errors.requestName && <p id={fieldId + '-name-error'} className="text-xs text-destructive">{errors.requestName}</p>}
+                    </div>
+                </div>
 
                 {(() => {
                     const FormComponent = getRequestFormComponent(requestTypeId);
@@ -615,118 +556,55 @@ function AddRequestForm({ onClose }: { onClose: () => void }) {
                         <>
                             <FormComponent />
                             {customExtraFields.length > 0 && (
-                                <Box
-                                    sx={{
-                                        pt: 1,
-                                        borderTop: '1px dashed #CBD5E1',
-                                    }}
-                                >
-                                    <Typography
-                                        sx={{
-                                            fontSize: '1.25rem',
-                                            fontWeight: 700,
-                                            color: '#2563EB',
-                                            mb: 1,
-                                            textTransform: 'uppercase',
-                                            letterSpacing: '0.04em',
-                                        }}
-                                    >
-                                        Thông tin bổ sung
-                                    </Typography>
+                                <div className="grid gap-2 border-t border-dashed border-border pt-2">
+                                    <h3 className="text-xs font-bold tracking-wide text-primary uppercase">Thông tin bổ sung</h3>
                                     <DynamicFormRenderer schema={{ fields: customExtraFields }} />
-                                </Box>
+                                </div>
                             )}
                         </>
                     );
                 })()}
-                {/* Giữ lại các lỗi validation khác (editing items) */}
-                {errors?.supply_stationery_editing && (
-                    <Alert severity="error" sx={{ borderRadius: 2 }}>
-                        {errors.supply_stationery_editing}
+                {[
+                    ['supply-stationery', errors?.supply_stationery_editing],
+                    ['office-equipment', errors?.office_equipment_request_editing],
+                    ['invoice', errors?.invoice_request_editing],
+                ].map(([key, message]) => message && (
+                    <Alert key={key} variant="destructive">
+                        <AlertDescription>{message}</AlertDescription>
                     </Alert>
-                )}
-                {errors?.office_equipment_request_editing && (
-                    <Alert severity="error" sx={{ borderRadius: 2 }}>
-                        {errors.office_equipment_request_editing}
-                    </Alert>
-                )}
-                {errors?.invoice_request_editing && (
-                    <Alert severity="error" sx={{ borderRadius: 2 }}>
-                        {errors.invoice_request_editing}
-                    </Alert>
-                )}
+                ))}
                 {!isInnovationRequest && (
-                    <Stack direction={{ xs: 'column', sm: 'row' }} alignItems={{ xs: 'stretch', sm: 'flex-start' }} spacing={2}>
-                        <Typography sx={{ minWidth: 130, fontSize: '1.4rem', fontWeight: 600, color: '#1E293B', mt: { sm: 1 } }}>
-                            Mô tả (nếu có):
-                        </Typography>
-                        <TextField
-                            fullWidth
-                            name="description"
-                            value={requestFormData.description || ''}
-                            onChange={handleChange}
-                            size="small"
-                            multiline
-                            minRows={2}
-                            placeholder="Nhập ghi chú hoặc diễn giải thêm..."
-                            inputProps={{ style: { fontSize: '1.35rem' } }}
-                            error={!!errors.description}
-                            helperText={errors.description || ''}
-                        />
-                    </Stack>
+                    <div className="grid items-start gap-2 sm:grid-cols-[130px_minmax(0,1fr)]">
+                        <Label htmlFor={fieldId + '-description'} className="text-sm sm:min-h-9">Mô tả (nếu có):</Label>
+                        <div className="grid gap-1">
+                            <Textarea
+                                id={fieldId + '-description'}
+                                name="description"
+                                value={requestFormData.description || ''}
+                                onChange={handleChange}
+                                rows={2}
+                                placeholder="Nhập ghi chú hoặc diễn giải thêm..."
+                                aria-invalid={!!errors.description}
+                                aria-describedby={errors.description ? fieldId + '-description-error' : undefined}
+                            />
+                            {errors.description && <p id={fieldId + '-description-error'} className="text-xs text-destructive">{errors.description}</p>}
+                        </div>
+                    </div>
                 )}
 
                 <RequestFollowers />
                 <OtherAttachFile />
                 <RequestApprovers />
-            </Stack>
+            </div>
 
-            {/* Enterprise Modal Footer */}
-            <Divider sx={{ borderColor: '#E2E8F0' }} />
-            <Stack
-                direction="row"
-                spacing={1.5}
-                sx={{
-                    px: 3,
-                    py: 2,
-                    bgcolor: '#F8FAFC',
-                    justifyContent: 'flex-end',
-                }}
-            >
-                <Button
-                    variant="outlined"
-                    onClick={onClose}
-                    sx={{
-                        px: 3,
-                        py: 0.9,
-                        color: '#475569',
-                        borderColor: '#CBD5E1',
-                        fontSize: '1.35rem',
-                        '&:hover': {
-                            borderColor: '#94A3B8',
-                            bgcolor: '#F1F5F9',
-                        },
-                    }}
-                >
-                    Hủy bỏ
-                </Button>
-                <Button
-                    type="submit"
-                    variant="contained"
-                    onClick={handleSubmit}
-                    disabled={loading}
-                    startIcon={<SendRoundedIcon />}
-                    sx={{
-                        px: 3.5,
-                        py: 0.9,
-                        fontSize: '1.35rem',
-                    }}
-                    color="primary"
-                >
+            <footer className="flex flex-wrap justify-end gap-2 border-t border-border bg-muted px-4 py-3 sm:px-6">
+                <Button type="button" variant="outline" onClick={onClose}>Hủy bỏ</Button>
+                <Button type="submit" disabled={loading}>
+                    <Send aria-hidden="true" />
                     {loading ? 'Đang gửi...' : 'Gửi đề xuất'}
                 </Button>
-            </Stack>
-        </Box>
+            </footer>
+        </form>
     );
 }
 

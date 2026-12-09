@@ -1,8 +1,7 @@
+import { ChevronLeft } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { cn } from '@/lib/utils';
 import Requests from '../../component/SharedComponent/Requests';
-import Box from '@mui/material/Box';
-import Stack from '@mui/material/Stack';
-import Button from '@mui/material/Button';
-import ArrowBackIosNewRoundedIcon from '@mui/icons-material/ArrowBackIosNewRounded';
 import { useLocation, useSearchParams } from 'react-router-dom';
 import { setRequestTypeId, setRequestId, setDepartment } from '../../redux/slice/requestId';
 import { useEffect, useRef } from 'react';
@@ -11,7 +10,6 @@ import { fetchRequestDetail } from '../../redux/slice/requestDetailSlice';
 import { useRequestTypesQuery } from '../../hooks/queries';
 import RequestDetail from '../../component/SharedComponent/RequestDetail';
 import Comment from '../../component/SharedComponent/Comment';
-import Grid2 from '@mui/material/Unstable_Grid2';
 import Approver from '../../component/SharedComponent/Approver';
 import Follower from '../../component/SharedComponent/Follower';
 import Progress from '../../component/SharedComponent/Progress';
@@ -74,113 +72,56 @@ export default function Request() {
 
     const view = searchParams.get('view');
 
+    const narrow = width < 720;
+    const splitDetail = width >= 1200;
+
     return (
-        <Grid2
-            container
-            spacing={1.5}
-            sx={{
-                width: '100%',
-                height: '100%',
-                overflow: 'hidden',
-            }}
+        <div
             ref={elementRef}
+            className={cn(
+                'grid h-full w-full min-w-0 gap-3 overflow-hidden',
+                view === 'detail' && !narrow && 'grid-cols-[minmax(0,5fr)_minmax(0,7fr)]',
+            )}
         >
-            <Grid2
-                xs={view === 'detail' ? 5 : 12}
-                sx={{
-                    borderRadius: 3,
-                    height: '100%',
-                    display: view === 'detail' && width < 720 ? 'none' : 'block',
-                }}
+            <section
+                className={cn(
+                    'h-full min-w-0 overflow-y-auto rounded-xl border border-border bg-card shadow-xs',
+                    view === 'detail' && narrow && 'hidden',
+                )}
             >
-                <Box
-                    sx={{
-                        height: '100%',
-                        overflowY: 'auto',
-                        backgroundColor: '#FFFFFF',
-                        borderRadius: 3,
-                        border: '1px solid #E2E8F0',
-                        boxShadow: '0 1px 3px rgba(15, 23, 42, 0.04)',
-                    }}
-                >
-                    <Requests />
-                </Box>
-            </Grid2>
+                <Requests />
+            </section>
 
             {view === 'detail' && (
-                <Grid2
-                    xs={width < 720 ? 12 : 7}
-                    container
-                    spacing={1.5}
-                    sx={{
-                        height: '100%',
-                        overflow: 'auto',
-                    }}
-                >
-                    {width < 720 && (
-                        <Grid2 xs={12}>
-                            <Button
-                                variant="outlined"
-                                size="small"
-                                startIcon={<ArrowBackIosNewRoundedIcon sx={{ fontSize: 14 }} />}
-                                onClick={() => {
-                                    setSearchParams({});
-                                    dispatch(setRequestId(null));
-                                }}
-                                sx={{
-                                    bgcolor: '#FFFFFF',
-                                    borderColor: '#CBD5E1',
-                                    color: '#0F172A',
-                                    fontWeight: 700,
-                                    borderRadius: 2,
-                                    px: 2,
-                                    py: 0.7,
-                                }}
-                            >
-                                Quay lại danh sách đề nghị
-                            </Button>
-                        </Grid2>
-                    )}
-                    <Grid2
-                        xs={width < 1200 ? 12 : 7}
-                        sx={{
-                            height: width > 1200 ? '100%' : 'auto',
-                        }}
-                    >
-                        <Stack
-                            sx={{
-                                overflow: 'auto',
-                                height: '100%',
-                                pr: 0.5,
+                <div className="h-full min-w-0 overflow-y-auto">
+                    {narrow && (
+                        <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            className="mb-3 bg-card font-semibold"
+                            onClick={() => {
+                                setSearchParams({});
+                                dispatch(setRequestId(null));
                             }}
-                            spacing={1.5}
                         >
+                            <ChevronLeft aria-hidden="true" />
+                            Quay lại danh sách đề nghị
+                        </Button>
+                    )}
+                    <div className={cn('grid min-w-0 gap-3', splitDetail && 'h-full grid-cols-[minmax(0,7fr)_minmax(0,5fr)]')}>
+                        <div className={cn('grid min-w-0 content-start gap-3', splitDetail && 'overflow-y-auto pr-0.5')}>
                             <RequestDetail />
                             <Comment />
-                        </Stack>
-                    </Grid2>
-
-                    <Grid2
-                        xs={width < 1200 ? 12 : 5}
-                        sx={{
-                            height: width > 1200 ? '100%' : 'auto',
-                        }}
-                    >
-                        <Stack
-                            sx={{
-                                overflow: 'auto',
-                                height: '100%',
-                                pr: 0.5,
-                            }}
-                            spacing={1.5}
-                        >
+                        </div>
+                        <div className={cn('grid min-w-0 content-start gap-3', splitDetail && 'overflow-y-auto pr-0.5')}>
                             <Approver />
                             <Follower />
                             <Progress />
-                        </Stack>
-                    </Grid2>
-                </Grid2>
+                        </div>
+                    </div>
+                </div>
             )}
-        </Grid2>
+        </div>
     );
 }

@@ -1,4 +1,8 @@
-import { Stack, Typography, TextField, Select, MenuItem } from '@mui/material';
+import { useId } from 'react';
+import { Label } from '@/components/ui/label';
+import { NativeSelect } from '@/components/ui/native-select';
+import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
 import { useSelector, useDispatch } from 'react-redux';
 import { setRequestFormData } from '../../../redux/slice/requestFormDataSlice';
 import { clearErrors } from '../../../redux/slice/requestFormDataSlice';
@@ -18,6 +22,7 @@ const getTodayDateTimeMin = () => {
 
 function OvertimeRequestForm() {
     const dispatch = useDispatch();
+    const fieldId = useId();
     const requestFormData = useSelector((state) => state.requestFormData.value);
     const errors = useSelector((state) => state.requestFormData.errors);
     const user = useSelector((state) => state.user.userInfo);
@@ -78,9 +83,10 @@ function OvertimeRequestForm() {
 
     return (
         <>
-            <Stack direction="row" alignItems="center" spacing={2}>
-                <Typography sx={{ minWidth: 120, fontSize: '1.4rem' }}>Thời gian bắt đầu: (*)</Typography>
+            <div className="grid min-w-0 items-start gap-2 sm:grid-cols-[120px_minmax(0,1fr)]">
+                <Label className="text-sm sm:min-h-9" htmlFor={fieldId + '-start_time'}>Thời gian bắt đầu: (*)</Label>
                 <DateTimeInput
+                    id={fieldId + '-start_time'}
                     name="start_time"
                     value={requestFormData?.overtime_registration?.start_time || ''}
                     onChange={handleChange}
@@ -88,10 +94,11 @@ function OvertimeRequestForm() {
                     error={!!errors?.start_time}
                     helperText={errors?.start_time || ''}
                 />
-            </Stack>
-            <Stack direction="row" alignItems="center" spacing={2}>
-                <Typography sx={{ minWidth: 120, fontSize: '1.4rem' }}>Thời gian kết thúc: (*)</Typography>
+            </div>
+            <div className="grid min-w-0 items-start gap-2 sm:grid-cols-[120px_minmax(0,1fr)]">
+                <Label className="text-sm sm:min-h-9" htmlFor={fieldId + '-end_time'}>Thời gian kết thúc: (*)</Label>
                 <DateTimeInput
+                    id={fieldId + '-end_time'}
                     name="end_time"
                     value={requestFormData?.overtime_registration?.end_time || ''}
                     onChange={handleChange}
@@ -99,69 +106,59 @@ function OvertimeRequestForm() {
                     error={!!errors?.end_time}
                     helperText={errors?.end_time || ''}
                 />
-            </Stack>
-            <Stack direction="row" alignItems="center" spacing={2}>
-                <Typography sx={{ minWidth: 120, fontSize: '1.4rem' }}>Thời gian làm thêm: (*)</Typography>
-                <Select
-                    fullWidth
+            </div>
+            <div className="grid min-w-0 items-start gap-2 sm:grid-cols-[120px_minmax(0,1fr)]">
+                <Label className="text-sm sm:min-h-9" htmlFor={fieldId + '-hoursText'}>Thời gian làm thêm: (*)</Label>
+                <NativeSelect
+                    id={fieldId + '-hoursText'}
                     name="hoursText"
                     value={requestFormData?.overtime_registration?.hoursText || ''}
                     onChange={handleChange}
-                    size="medium"
-                    sx={{ fontSize: '1.4rem' }}
-                    error={!!errors?.hoursText}
+                    aria-invalid={!!errors?.hoursText}
                     disabled={
                         !requestFormData?.overtime_registration?.start_time ||
                         !requestFormData?.overtime_registration?.end_time
                     }
                 >
+                    <option value="" disabled />
                     {hourOptions.map((option) => (
-                        <MenuItem key={option} value={option} sx={{ fontSize: '1.4rem' }}>
+                        <option key={option} value={option}>
                             {option}
-                        </MenuItem>
+                        </option>
                     ))}
-                </Select>
-            </Stack>
-            <Stack direction="row" alignItems="center" spacing={2}>
-                <Typography sx={{ minWidth: 120, fontSize: '1.4rem' }}>Nội dung công việc: (*)</Typography>
-                <TextField
-                    fullWidth
+                </NativeSelect>
+            </div>
+            <div className="grid min-w-0 items-start gap-2 sm:grid-cols-[120px_minmax(0,1fr)]">
+                <Label className="text-sm sm:min-h-9" htmlFor={fieldId + '-reason'}>Nội dung công việc: (*)</Label>
+                <div className="grid min-w-0 gap-1">
+                    <Textarea
+                    id={fieldId + '-reason'}
                     name="reason"
                     value={requestFormData?.overtime_registration?.reason || ''}
                     onChange={handleChange}
-                    size="medium"
-                    multiline
-                    inputProps={{ style: { fontSize: '1.4rem' } }}
-                    error={!!errors?.reason}
-                    helperText={errors?.reason || ''}
+                    aria-invalid={!!errors?.reason}
                 />
-            </Stack>
-            <Stack direction="row" alignItems="center" spacing={2}>
-                <Typography sx={{ minWidth: 120, fontSize: '1.4rem' }}>Đã làm thêm/tháng:</Typography>
-                <TextField
-                    fullWidth
+                    {errors?.reason && <p className="text-xs text-destructive">{errors.reason}</p>}
+                </div>
+            </div>
+            <div className="grid min-w-0 items-start gap-2 sm:grid-cols-[120px_minmax(0,1fr)]">
+                <Label className="text-sm sm:min-h-9" htmlFor={fieldId + '-monthlyOverTime'}>Đã làm thêm/tháng:</Label>
+                <Input
+                    id={fieldId + '-monthlyOverTime'}
                     name="monthlyOverTime"
                     value={(totalOverTimeHours?.monthlyOverTime || 0) + ' giờ'}
                     disabled
-                    size="medium"
-                    multiline
-                    rows={1}
-                    inputProps={{ style: { fontSize: '1.4rem' } }}
                 />
-            </Stack>
-            <Stack direction="row" alignItems="center" spacing={2}>
-                <Typography sx={{ minWidth: 120, fontSize: '1.4rem' }}>Đã làm thêm/năm:</Typography>
-                <TextField
-                    fullWidth
+            </div>
+            <div className="grid min-w-0 items-start gap-2 sm:grid-cols-[120px_minmax(0,1fr)]">
+                <Label className="text-sm sm:min-h-9" htmlFor={fieldId + '-totalOverTimeHours'}>Đã làm thêm/năm:</Label>
+                <Input
+                    id={fieldId + '-totalOverTimeHours'}
                     name="totalOverTimeHours"
                     value={(totalOverTimeHours?.totalOverTimeHours || 0) + ' giờ'}
                     disabled
-                    size="medium"
-                    multiline
-                    rows={1}
-                    inputProps={{ style: { fontSize: '1.4rem' } }}
                 />
-            </Stack>
+            </div>
         </>
     );
 }

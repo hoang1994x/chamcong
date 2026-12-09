@@ -1,7 +1,10 @@
-import { Box, Typography, Stack, Divider, Chip, IconButton, Popover } from '@mui/material';
+import { Popover } from '@mui/material';
+import { ChevronDown } from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Separator } from '@/components/ui/separator';
 import { useSelector } from 'react-redux';
 import { format } from 'date-fns';
-import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import { useState } from 'react';
 import Action from '../Action/MainAction';
 import LoadingPage from '../LoadingPage';
@@ -10,31 +13,11 @@ import DynamicDetailViewer from '../DetailComponents/DynamicDetailViewer';
 import OtherAction from '../Action/OtherAction';
 import { getRequestDetailComponent, REQUEST_DETAIL_REGISTRY } from '../../../config/requestFormRegistry';
 
-const DetailItem = ({ label, value }: { label: string; value: any }) => (
-    <Stack
-        direction={{ xs: 'column', sm: 'row' }}
-        spacing={{ xs: 0.5, sm: 2 }}
-        sx={{
-            py: 1.2,
-            px: 1.5,
-            borderRadius: 1.5,
-            '&:hover': { bgcolor: '#F8FAFC' },
-        }}
-    >
-        <Typography
-            sx={{
-                minWidth: 150,
-                color: '#64748B',
-                fontWeight: 600,
-                fontSize: '1.35rem',
-            }}
-        >
-            {label}
-        </Typography>
-        <Typography sx={{ fontSize: '1.4rem', fontWeight: 500, color: '#0F172A', flex: 1 }}>
-            {value}
-        </Typography>
-    </Stack>
+const DetailItem = ({ label, value }: { label: string; value: React.ReactNode }) => (
+    <div className="grid min-w-0 gap-1 rounded-md px-3 py-2.5 text-sm hover:bg-muted sm:grid-cols-[150px_minmax(0,1fr)] sm:gap-4">
+        <span className="font-semibold text-muted-foreground">{label}</span>
+        <span className="wrap-break-word font-medium text-foreground">{value}</span>
+    </div>
 );
 
 function RequestDetail() {
@@ -50,24 +33,13 @@ function RequestDetail() {
         return <LoadingPage />;
     }
 
-    // Error state
     if (error) {
-        return (
-            <Box sx={{ p: 3 }}>
-                <Typography color="error">Error: {error}</Typography>
-            </Box>
-        );
+        return <p className="p-6 text-sm text-destructive" role="alert">Error: {error}</p>;
     }
 
-    // No data state
     if (!requestDetail) {
-        return (
-            <Box sx={{ p: 3 }}>
-                <Typography>No data available</Typography>
-            </Box>
-        );
+        return <p className="p-6 text-sm text-muted-foreground">No data available</p>;
     }
-
     const formatDate = (dateString) => {
         return dateString ? format(new Date(dateString), 'dd/MM/yyyy HH:mm') : '-';
     };
@@ -89,113 +61,35 @@ function RequestDetail() {
 
     const open = Boolean(anchorEl);
     const id = open ? 'other-action-popover' : undefined;
+    const status = {
+        blocked: { label: 'Đã chặn', className: 'bg-slate-600 text-white' },
+        canceled: { label: 'Đã huỷ', className: 'bg-slate-500 text-white' },
+        approved: { label: 'Đã duyệt', className: 'bg-success-soft text-success' },
+        rejected: { label: 'Từ chối', className: 'bg-danger-soft text-destructive' },
+    }[requestDetail.status] || { label: 'Đang chờ duyệt', className: 'bg-warning-soft text-warning' };
 
     return (
-        <Box
-            sx={{
-                bgcolor: 'background.paper',
-                p: 3,
-                borderRadius: 3,
-                border: '1px solid #E2E8F0',
-                boxShadow: '0 1px 3px rgba(15, 23, 42, 0.04)',
-            }}
-        >
-            {/* Title Section with ExpandMore Button */}
-            <Box sx={{ mb: 2.5 }}>
-                <Stack direction="row" alignItems="flex-start" justifyContent="space-between" spacing={1}>
-                    <Typography
-                        sx={{
-                            fontSize: '1.85rem',
-                            fontWeight: 800,
-                            color: '#0F172A',
-                            letterSpacing: '-0.015em',
-                            mb: 1,
-                            flex: 1,
-                        }}
-                    >
-                        {requestDetail?.requestName || '-'}
-                    </Typography>
-
-                    <IconButton
+        <section className="rounded-xl border border-border bg-card p-4 shadow-xs sm:p-6">
+            <header className="grid gap-2">
+                <div className="flex items-start justify-between gap-2">
+                    <h2 className="min-w-0 wrap-break-word text-lg font-extrabold text-foreground">{requestDetail?.requestName || '-'}</h2>
+                    <Button
+                        type="button"
+                        variant="outline"
+                        size="icon-sm"
                         onClick={handleMoreClick}
                         aria-label="Mở menu thao tác mở rộng"
-                        sx={{
-                            color: '#334155',
-                            bgcolor: '#F8FAFC',
-                            border: '1px solid #E2E8F0',
-                            transform: open ? 'rotate(180deg)' : 'rotate(0deg)',
-                            transition: 'all 0.25s ease-in-out',
-                            '&:hover': { bgcolor: '#EFF6FF', color: '#2563EB', borderColor: '#BFDBFE' },
-                        }}
-                        size="small"
+                        aria-expanded={open}
                         aria-describedby={id}
                     >
-                        <ExpandMoreIcon sx={{ fontSize: '2rem' }} />
-                    </IconButton>
-                </Stack>
-
-                <Stack direction="row" spacing={3} alignItems="center" sx={{ mb: 1 }}>
-                    <Typography
-                        sx={{
-                            fontSize: '1.4rem',
-                            color: 'text.secondary',
-                        }}
-                    >
-                        {`Người đề nghị: ${requestorName} (${requestorDept})`}
-                    </Typography>
-
-                    <Stack direction="row" spacing={1} alignItems="center">
-                        <Typography
-                            sx={{
-                                fontSize: '1.4rem',
-                                color: 'text.secondary',
-                            }}
-                        >
-                            Trạng thái:
-                        </Typography>
-                        <Chip
-                            label={
-                                requestDetail.status === 'blocked'
-                                    ? 'Đã chặn'
-                                    : requestDetail.status === 'canceled'
-                                      ? 'Đã huỷ'
-                                      : requestDetail.status === 'approved'
-                                        ? 'Đã duyệt'
-                                        : requestDetail.status === 'rejected'
-                                          ? 'Từ chối'
-                                          : 'Đang chờ duyệt'
-                            }
-                            color={
-                                requestDetail.status === 'blocked'
-                                    ? 'default'
-                                    : requestDetail.status === 'canceled'
-                                      ? 'default'
-                                      : requestDetail.status === 'approved'
-                                        ? 'success'
-                                        : requestDetail.status === 'rejected'
-                                          ? 'error'
-                                          : 'warning'
-                            }
-                            size="small"
-                            sx={{
-                                fontSize: '1.2rem',
-                                bgcolor:
-                                    requestDetail.status === 'blocked'
-                                        ? '#616161'
-                                        : requestDetail.status === 'canceled'
-                                          ? '#9e9e9e'
-                                          : undefined,
-                                color:
-                                    requestDetail.status === 'blocked' || requestDetail.status === 'canceled'
-                                        ? '#fff'
-                                        : undefined,
-                                '& .MuiChip-icon': { fontSize: '1.6rem' },
-                            }}
-                        />
-                    </Stack>
-                </Stack>
-            </Box>
-
+                        <ChevronDown className={open ? 'rotate-180 transition-transform' : 'transition-transform'} aria-hidden="true" />
+                    </Button>
+                </div>
+                <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm text-muted-foreground">
+                    <p>{`Người đề nghị: ${requestorName} (${requestorDept})`}</p>
+                    <p className="flex items-center gap-2">Trạng thái: <Badge className={status.className}>{status.label}</Badge></p>
+                </div>
+            </header>
             {/* Popover for OtherAction */}
             <Popover
                 id={id}
@@ -223,18 +117,16 @@ function RequestDetail() {
             </Popover>
 
             {/* Content - Always visible */}
-            <Divider sx={{ my: 2 }} />
+            <Separator className="my-4" />
 
             {/* Action Buttons - LUÔN HIỆN Action, logic ẩn/hiện chuyển sang Action/MainAction */}
-            <Box sx={{ mb: 3 }}>
+            <div className="mb-6">
                 <Action />
-            </Box>
+            </div>
 
             {/* Details Section */}
-            <Typography variant="h6" sx={{ mb: 2, fontSize: '1.6rem', fontWeight: 'bold' }}>
-                THÔNG TIN CHI TIẾT
-            </Typography>
-            <Stack divider={<Divider />}>
+            <h3 className="mb-4 text-base font-bold">THÔNG TIN CHI TIẾT</h3>
+            <div className="divide-y divide-border">
                 <DetailItem label="Tên đề nghị" value={requestDetail?.requestName || '-'} />
                 <DetailItem label="Ngày đề nghị" value={formatDate(requestDetail?.createAt)} />
                 <DetailItem label="Người đề nghị" value={`${requestorName} - ${requestorDept}`} />
@@ -255,8 +147,8 @@ function RequestDetail() {
                 })()}
                 <DetailItem label="Mô tả" value={description} />
                 <AttachmentsDetail />
-            </Stack>
-        </Box>
+            </div>
+        </section>
     );
 }
 

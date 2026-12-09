@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, Suspense } from 'react';
 import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
-import { Box, CircularProgress } from '@mui/material';
+import LoadingPage from '@/component/SharedComponent/LoadingPage';
 import { publicRoutes } from './routes';
 import { DefaultLayout } from './Layouts';
 import { useDispatch, useSelector } from 'react-redux';
@@ -124,20 +124,7 @@ function App() {
                                 path={route.path}
                                 element={
                                     <Layout>
-                                        <Suspense
-                                            fallback={
-                                                <Box
-                                                    sx={{
-                                                        display: 'flex',
-                                                        alignItems: 'center',
-                                                        justifyContent: 'center',
-                                                        minHeight: '60vh',
-                                                    }}
-                                                >
-                                                    <CircularProgress size={36} />
-                                                </Box>
-                                            }
-                                        >
+                                        <Suspense fallback={<LoadingPage />}>
                                             <Page />
                                         </Suspense>
                                     </Layout>

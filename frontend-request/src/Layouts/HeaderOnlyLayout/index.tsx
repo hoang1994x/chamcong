@@ -1,5 +1,3 @@
-import Stack from '@mui/material/Stack';
-import Box from '@mui/material/Box';
 import Header from '../../component/LayoutComponent/Header';
 import LoadingPage from '../../component/SharedComponent/LoadingPage';
 import { useSelector } from 'react-redux';
@@ -11,10 +9,10 @@ function HeaderOnlyLayout({ children }: { children: React.ReactNode }) {
         return <LoadingPage />;
     }
     return (
-        <Stack sx={{ height: '100vh', bgcolor: '#F1F5F9', overflow: 'hidden' }}>
+        <div className="flex h-dvh flex-col overflow-hidden bg-background">
             <Header />
-            <Box sx={{ flex: 1, height: 'calc(100vh - 64px)', overflowY: 'auto' }}>{children}</Box>
-        </Stack>
+            <main className="min-h-0 flex-1 overflow-y-auto">{children}</main>
+        </div>
     );
 }
 

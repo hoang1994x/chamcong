@@ -1,7 +1,5 @@
-import Container from '@mui/material/Container';
-
 function ErrorLayout({ children }) {
-    return <Container>{children}</Container>;
+    return <main className="mx-auto w-full max-w-[1200px] px-4 sm:px-6">{children}</main>;
 }
 
 export default ErrorLayout;

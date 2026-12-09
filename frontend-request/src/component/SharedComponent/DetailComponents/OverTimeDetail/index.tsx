@@ -1,20 +1,11 @@
-import { Stack, Typography } from '@mui/material';
 import { useSelector } from 'react-redux';
 import { format } from 'date-fns';
 
-const DetailItem = ({ label, value }) => (
-    <Stack direction="row" spacing={2} sx={{ py: 1 }}>
-        <Typography
-            sx={{
-                minWidth: 120,
-                color: 'text.secondary',
-                fontSize: '1.4rem',
-            }}
-        >
-            {label}
-        </Typography>
-        <Typography sx={{ fontSize: '1.4rem' }}>{value}</Typography>
-    </Stack>
+const DetailItem = ({ label, value }: { label: string; value: React.ReactNode }) => (
+    <div className="grid min-w-0 items-start gap-1 py-2 text-sm sm:grid-cols-[120px_minmax(0,1fr)] sm:gap-4">
+        <span className="text-muted-foreground">{label}</span>
+        <span className="wrap-break-word text-foreground">{value}</span>
+    </div>
 );
 
 export default function OverTimeRequestDetail() {

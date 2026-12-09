@@ -1,7 +1,10 @@
 import React, { useState, useEffect } from 'react';
-import Visibility from '@mui/icons-material/Visibility';
-import VisibilityOff from '@mui/icons-material/VisibilityOff';
-import { CircularProgress } from '@mui/material';
+import { Eye, EyeOff, Loader2 } from 'lucide-react';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import { useDispatch } from 'react-redux';
 import Cookies from 'js-cookie';
 import { setUserInfo } from '../../redux/slice/userSlice';
@@ -76,32 +79,28 @@ export default function LoginPage() {
     };
 
     return (
-        <div className="dk-login-wrapper">
-            <div className="dk-login-card">
-                <div className="dk-login-logo-container">
-                    <img src="/logo-2024.png" alt="DKPharma Logo" className="dk-login-logo" />
-                </div>
-
-                <h2 className="dk-login-title">ĐĂNG NHẬP HỆ THỐNG</h2>
-                <p className="dk-login-subtitle">Hệ thống Đề xuất &amp; Phê duyệt Nội bộ DKPharma</p>
+        <div className="fixed inset-0 z-[9999] grid place-items-center overflow-y-auto bg-background p-4">
+            <Card className="w-full max-w-[420px] gap-4 rounded-xl p-5 shadow-md sm:p-8">
+                <header className="grid justify-items-center gap-1 text-center">
+                    <img src="/logo-2024.png" alt="DKPharma Logo" className="mb-3 h-12 w-auto object-contain" />
+                    <h2 className="text-lg font-bold text-foreground">ĐĂNG NHẬP HỆ THỐNG</h2>
+                    <p className="text-sm text-muted-foreground">Hệ thống Đề xuất &amp; Phê duyệt Nội bộ DKPharma</p>
+                </header>
 
                 {errorMessage && (
-                    <div className="dk-login-alert-error" role="alert">
-                        <span>{errorMessage}</span>
-                    </div>
+                    <Alert variant="destructive">
+                        <AlertDescription>{errorMessage}</AlertDescription>
+                    </Alert>
                 )}
 
-                <form onSubmit={onSubmit} className="dk-login-form">
-                    <div className="dk-form-item">
-                        <label className="dk-form-label" htmlFor="req-username">
-                            Username
-                        </label>
-                        <input
+                <form onSubmit={onSubmit} className="grid gap-4">
+                    <div className="grid gap-1.5">
+                        <Label htmlFor="req-username">Username</Label>
+                        <Input
                             id="req-username"
                             name="username"
                             type="text"
                             placeholder="Username / Mã NV / Email"
-                            className="dk-form-control"
                             value={username}
                             onChange={(e) => setUsername(e.target.value)}
                             autoComplete="username"
@@ -111,273 +110,57 @@ export default function LoginPage() {
                         />
                     </div>
 
-                    <div className="dk-form-item">
-                        <label className="dk-form-label" htmlFor="req-password">
-                            Password
-                        </label>
-                        <div className="dk-relative-input-wrap">
-                            <input
+                    <div className="grid gap-1.5">
+                        <Label htmlFor="req-password">Password</Label>
+                        <div className="relative">
+                            <Input
                                 id="req-password"
                                 name="password"
                                 type={showPassword ? 'text' : 'password'}
                                 placeholder="Password"
-                                className="dk-form-control"
+                                className="pr-11"
                                 value={password}
                                 onChange={(e) => setPassword(e.target.value)}
                                 autoComplete="current-password"
                                 disabled={isLoading}
                                 required
                             />
-                            <button
+                            <Button
                                 type="button"
-                                onClick={() => setShowPassword((v) => !v)}
-                                className="dk-password-toggle-btn"
-                                tabIndex={-1}
+                                variant="ghost"
+                                size="icon-sm"
+                                onClick={() => setShowPassword((visible) => !visible)}
+                                className="absolute top-1/2 right-1 -translate-y-1/2 text-muted-foreground"
                                 aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+                                aria-pressed={showPassword}
                             >
-                                {showPassword ? <VisibilityOff fontSize="small" /> : <Visibility fontSize="small" />}
-                            </button>
+                                {showPassword ? <EyeOff /> : <Eye />}
+                            </Button>
                         </div>
                     </div>
 
-                    <button
-                        type="submit"
-                        className="dk-login-submit-btn"
-                        disabled={isLoading || !username.trim() || !password}
-                    >
-                        {isLoading && <CircularProgress size={16} color="inherit" />}
+                    <Button type="submit" disabled={isLoading || !username.trim() || !password}>
+                        {isLoading && <Loader2 className="animate-spin" aria-hidden="true" />}
                         <span>Đăng Nhập</span>
-                    </button>
+                    </Button>
                 </form>
 
-                <div className="dk-login-footer-links">
-                    <p className="dk-login-footer-text">
+                <div className="grid gap-1 text-center text-sm text-muted-foreground">
+                    <p>
                         Bạn chưa có tài khoản?{' '}
-                        <a href={`${HRM_BASE_URL}/register`} className="dk-login-link">
+                        <a href={`${HRM_BASE_URL}/register`} className="font-medium text-primary hover:underline">
                             Đăng ký
                         </a>
                     </p>
-                    <a href={`${HRM_BASE_URL}/forgot-password`} className="dk-login-link">
+                    <a href={`${HRM_BASE_URL}/forgot-password`} className="font-medium text-primary hover:underline">
                         Lấy lại mật khẩu...
                     </a>
                 </div>
 
-                <p className="dk-login-policy">
+                <p className="text-center text-xs text-muted-foreground">
                     Đăng nhập đồng nghĩa với việc bạn đồng ý với điều khoản và chính sách nội bộ của DK Pharma.
                 </p>
-            </div>
-
-            <style>{`
-                .dk-login-wrapper {
-                    position: fixed;
-                    inset: 0;
-                    display: flex;
-                    align-items: center;
-                    justify-content: center;
-                    background: #f1f5f9;
-                    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-                    z-index: 9999;
-                    padding: 16px;
-                }
-
-                .dk-login-card {
-                    width: 100%;
-                    max-width: 420px;
-                    padding: 36px 32px 28px;
-                    background: #ffffff;
-                    border-radius: 12px;
-                    box-shadow: 0 4px 20px -2px rgba(0, 0, 0, 0.08), 0 2px 6px -1px rgba(0, 0, 0, 0.04);
-                    border: 1px solid #e2e8f0;
-                    animation: dkLoginFadeIn 0.3s ease-out;
-                }
-
-                @keyframes dkLoginFadeIn {
-                    from { opacity: 0; transform: translateY(8px); }
-                    to { opacity: 1; transform: translateY(0); }
-                }
-
-                .dk-login-logo-container {
-                    display: flex;
-                    align-items: center;
-                    justify-content: center;
-                    margin-bottom: 16px;
-                }
-
-                .dk-login-logo {
-                    height: 48px;
-                    width: auto;
-                    object-fit: contain;
-                }
-
-                .dk-login-title {
-                    text-align: center;
-                    font-size: 17px;
-                    font-weight: 700;
-                    color: #0f172a;
-                    letter-spacing: 0.3px;
-                    margin: 0 0 4px 0;
-                }
-
-                .dk-login-subtitle {
-                    text-align: center;
-                    font-size: 12.5px;
-                    color: #64748b;
-                    margin: 0 0 22px 0;
-                }
-
-                .dk-login-alert-error {
-                    display: flex;
-                    align-items: center;
-                    padding: 10px 14px;
-                    margin-bottom: 16px;
-                    background-color: #fef2f2;
-                    border: 1px solid #fecaca;
-                    border-radius: 8px;
-                    color: #dc2626;
-                    font-size: 13px;
-                    line-height: 1.4;
-                }
-
-                .dk-login-form {
-                    display: flex;
-                    flex-direction: column;
-                    gap: 16px;
-                }
-
-                .dk-form-item {
-                    display: flex;
-                    flex-direction: column;
-                    gap: 6px;
-                }
-
-                .dk-form-label {
-                    font-size: 13px;
-                    font-weight: 600;
-                    color: #1e293b;
-                }
-
-                .dk-form-control {
-                    width: 100%;
-                    padding: 9px 12px;
-                    font-size: 13.5px;
-                    background-color: #ffffff;
-                    border: 1px solid #cbd5e1;
-                    border-radius: 6px;
-                    color: #0f172a;
-                    outline: none;
-                    transition: border-color 0.15s ease, box-shadow 0.15s ease;
-                    box-sizing: border-box;
-                }
-
-                .dk-form-control:focus {
-                    border-color: #2563eb;
-                    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
-                }
-
-                .dk-form-control:disabled {
-                    background-color: #f8fafc;
-                    opacity: 0.7;
-                    cursor: not-allowed;
-                }
-
-                .dk-relative-input-wrap {
-                    position: relative;
-                    display: flex;
-                    align-items: center;
-                    width: 100%;
-                }
-
-                .dk-relative-input-wrap .dk-form-control {
-                    padding-right: 40px;
-                }
-
-                .dk-password-toggle-btn {
-                    position: absolute;
-                    right: 10px;
-                    top: 50%;
-                    transform: translateY(-50%);
-                    display: flex;
-                    align-items: center;
-                    justify-content: center;
-                    background: none;
-                    border: none;
-                    color: #94a3b8;
-                    cursor: pointer;
-                    padding: 4px;
-                    border-radius: 4px;
-                    transition: color 0.15s ease;
-                }
-
-                .dk-password-toggle-btn:hover {
-                    color: #475569;
-                }
-
-                .dk-login-submit-btn {
-                    display: flex;
-                    align-items: center;
-                    justify-content: center;
-                    gap: 8px;
-                    width: 100%;
-                    padding: 11px 16px;
-                    margin-top: 6px;
-                    background-color: #0f172a;
-                    border: 1px solid #0f172a;
-                    border-radius: 6px;
-                    color: #ffffff;
-                    font-size: 14px;
-                    font-weight: 600;
-                    cursor: pointer;
-                    transition: background-color 0.15s ease, opacity 0.15s ease;
-                }
-
-                .dk-login-submit-btn:hover:not(:disabled) {
-                    background-color: #1e293b;
-                }
-
-                .dk-login-submit-btn:disabled {
-                    opacity: 0.6;
-                    cursor: not-allowed;
-                }
-
-                .dk-login-footer-links {
-                    text-align: center;
-                    margin-top: 18px;
-                    display: flex;
-                    flex-direction: column;
-                    gap: 4px;
-                }
-
-                .dk-login-footer-text {
-                    font-size: 13px;
-                    color: #64748b;
-                    margin: 0;
-                }
-
-                .dk-login-link {
-                    color: #2563eb;
-                    text-decoration: none;
-                    font-size: 13px;
-                    font-weight: 500;
-                }
-
-                .dk-login-link:hover {
-                    text-decoration: underline;
-                }
-
-                .dk-login-policy {
-                    text-align: center;
-                    font-size: 11.5px;
-                    color: #94a3b8;
-                    margin-top: 16px;
-                    line-height: 1.4;
-                }
-
-                @media (max-width: 480px) {
-                    .dk-login-card {
-                        padding: 28px 20px 20px;
-                    }
-                }
-            `}</style>
+            </Card>
         </div>
     );
 }

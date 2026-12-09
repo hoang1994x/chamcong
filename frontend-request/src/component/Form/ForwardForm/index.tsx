@@ -1,8 +1,11 @@
-import { Box, Typography, Button, Stack, TextField, Autocomplete } from '@mui/material';
-import { useState, useEffect } from 'react';
+import { Button } from '@/components/ui/button';
+import { Label } from '@/components/ui/label';
+import SearchableSelect from '@/component/SharedComponent/SearchableSelect';
+import { useState, useEffect, useId } from 'react';
 import { getAllUsersService } from '../../../services/usersService';
 
 function ForwardForm({ onCancel, onSubmit }) {
+    const approverId = useId();
     const [users, setUsers] = useState([]);
     const [selectedUser, setSelectedUser] = useState(null);
 
@@ -24,82 +27,34 @@ function ForwardForm({ onCancel, onSubmit }) {
     };
 
     return (
-        <Box sx={{ p: 3 }}>
-            <Typography
-                variant="h6"
-                sx={{
-                    mb: 3,
-                    fontWeight: 'bold',
-                    color: 'primary.main',
-                    textAlign: 'center',
-                    fontSize: '1.8rem',
-                }}
-            >
-                Chuyển yêu cầu phê duyệt
-            </Typography>
-
-            <Stack spacing={3}>
-                <Stack direction="row" alignItems="center" spacing={2}>
-                    <Typography sx={{ minWidth: 160, fontSize: '1.4rem' }}>Người phê duyệt (*)</Typography>
-                    <Autocomplete
-                        options={users}
-                        getOptionLabel={(option) => `${option.name} - ${option.department}`}
-                        value={selectedUser}
-                        onChange={(_, newValue) => setSelectedUser(newValue)}
-                        renderOption={(props, option) => (
-                            <li {...props} style={{ fontSize: '1.6rem' }}>
-                                {option.name} - {option.department}
-                            </li>
-                        )}
-                        renderInput={(params) => (
-                            <TextField
-                                {...params}
-                                fullWidth
-                                required
-                                error={!selectedUser}
-                                helperText={!selectedUser ? 'Vui lòng chọn người phê duyệt' : ''}
-                                size="medium"
-                                inputProps={{
-                                    ...params.inputProps,
-                                    style: { fontSize: '1.4rem' },
-                                }}
-                            />
-                        )}
-                        sx={{ flex: 1 }}
-                    />
-                </Stack>
-
-                <Stack direction="row" spacing={3} justifyContent="flex-end">
-                    <Button
-                        variant="outlined"
-                        color="error"
-                        onClick={onCancel}
-                        sx={{
-                            minWidth: 110,
-                            fontWeight: 500,
-                            borderRadius: 2,
-                            fontSize: '1.4rem',
-                        }}
-                    >
-                        Huỷ
-                    </Button>
-                    <Button
-                        variant="contained"
-                        onClick={handleSubmit}
-                        disabled={!selectedUser}
-                        sx={{
-                            minWidth: 110,
-                            fontWeight: 500,
-                            borderRadius: 2,
-                            fontSize: '1.4rem',
-                            boxShadow: 2,
-                        }}
-                    >
-                        Chuyển
-                    </Button>
-                </Stack>
-            </Stack>
-        </Box>
+        <div className="grid gap-5 p-2">
+            <h2 className="text-center text-lg font-bold text-primary">Chuyển yêu cầu phê duyệt</h2>
+            <div className="grid gap-2">
+                <Label htmlFor={approverId}>Người phê duyệt (*)</Label>
+                <SearchableSelect
+                    id={approverId}
+                    options={users.map((user) => ({
+                        value: String(user.id),
+                        label: user.name,
+                        description: user.department,
+                        raw: user,
+                    }))}
+                    value={selectedUser ? String(selectedUser.id) : ''}
+                    onChange={(_value, option) => setSelectedUser(option?.raw ?? null)}
+                    error={!selectedUser}
+                    clearable
+                />
+                {!selectedUser && <p className="text-xs text-destructive">Vui lòng chọn người phê duyệt</p>}
+            </div>
+            <div className="flex flex-wrap justify-end gap-3">
+                <Button type="button" variant="outline" className="min-w-[110px]" onClick={onCancel}>
+                    Huỷ
+                </Button>
+                <Button type="button" className="min-w-[110px]" onClick={handleSubmit} disabled={!selectedUser}>
+                    Chuyển
+                </Button>
+            </div>
+        </div>
     );
 }
 

@@ -1,21 +1,25 @@
-import { useEffect } from 'react';
+import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
+import { cn } from '@/lib/utils';
+import { useEffect, useState } from 'react';
 import { useLocation } from 'react-router-dom';
-import Stack from '@mui/material/Stack';
-import Box from '@mui/material/Box';
-import Drawer from '@mui/material/Drawer';
 import Header from '../../component/LayoutComponent/Header';
 import Sidebar from '../../component/LayoutComponent/Sidebar';
 import LoadingPage from '../../component/SharedComponent/LoadingPage';
 import { useSelector, useDispatch } from 'react-redux';
 import { setActiveSideBar, setIsOpen } from '../../redux/slice/sidebarSlice';
-import { useTheme } from '@mui/material/styles';
-import useMediaQuery from '@mui/material/useMediaQuery';
 
 function DefaultLayout({ children }: { children: React.ReactNode }) {
     const dispatch = useDispatch();
     const location = useLocation();
-    const theme = useTheme();
-    const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
+    const [isMobile, setIsMobile] = useState(() => window.matchMedia('(max-width: 599.95px)').matches);
+
+    useEffect(() => {
+        const media = window.matchMedia('(max-width: 599.95px)');
+        const onChange = () => setIsMobile(media.matches);
+        media.addEventListener('change', onChange);
+        onChange();
+        return () => media.removeEventListener('change', onChange);
+    }, []);
 
     const segments = location.pathname.split('/');
     const targetSegment = segments[1] || '';
@@ -47,83 +51,34 @@ function DefaultLayout({ children }: { children: React.ReactNode }) {
         return <LoadingPage />;
     }
 
-    const headerHeight = '64px';
-    const desktopSidebarWidthOpen = '268px';
-    const desktopSidebarWidthClosed = '76px';
-    const mobileDrawerWidth = '280px';
-
-    const sidebarContent = <Sidebar />;
-
     return (
-        <Stack sx={{ height: '100vh', overflow: 'hidden', bgcolor: '#F1F5F9' }}>
+        <div className="flex h-dvh flex-col overflow-hidden bg-background">
             <Header onMenuButtonClick={handleSidebarToggle} />
 
-            <Box
-                sx={{
-                    display: 'flex',
-                    height: `calc(100vh - ${headerHeight})`,
-                    overflow: 'hidden',
-                }}
-            >
-                {/* === Sidebar Section === */}
+            <div className="flex min-h-0 flex-1 overflow-hidden">
                 {isMobile ? (
-                    <Drawer
-                        variant="temporary"
-                        open={isOpen}
-                        onClose={handleSidebarClose}
-                        ModalProps={{
-                            keepMounted: true,
-                        }}
-                        sx={{
-                            '& .MuiDrawer-paper': {
-                                boxSizing: 'border-box',
-                                width: isOpen ? '85vw' : mobileDrawerWidth,
-                                maxWidth: 300,
-                                borderRight: '1px solid #E2E8F0',
-                            },
-                        }}
-                    >
-                        {sidebarContent}
-                    </Drawer>
+                    <Sheet open={isOpen} onOpenChange={(open) => { if (!open) handleSidebarClose(); }}>
+                        <SheetContent side="left" showCloseButton={false} aria-describedby={undefined} className="w-[85vw] max-w-[300px] overflow-y-auto bg-card">
+                            <SheetTitle className="sr-only">Menu điều hướng</SheetTitle>
+                            <Sidebar />
+                        </SheetContent>
+                    </Sheet>
                 ) : (
-                    <Box
-                        component="aside"
-                        sx={{
-                            width: isOpen ? desktopSidebarWidthOpen : desktopSidebarWidthClosed,
-                            flexShrink: 0,
-                            height: '100%',
-                            borderRight: '1px solid #E2E8F0',
-                            bgcolor: '#FFFFFF',
-                            transition: theme.transitions.create('width', {
-                                easing: theme.transitions.easing.easeInOut,
-                                duration: 220,
-                            }),
-                            overflowY: 'auto',
-                            overflowX: 'hidden',
-                            boxShadow: '1px 0 3px rgba(15, 23, 42, 0.02)',
-                            zIndex: 2,
-                        }}
+                    <aside
+                        className={cn(
+                            'z-[2] h-full shrink-0 overflow-x-hidden overflow-y-auto border-r border-border bg-card transition-[width] duration-[220ms] ease-in-out',
+                            isOpen ? 'w-[268px]' : 'w-[76px]',
+                        )}
                     >
-                        {sidebarContent}
-                    </Box>
+                        <Sidebar />
+                    </aside>
                 )}
 
-                {/* === Main Content Section === */}
-                <Box
-                    component="main"
-                    sx={{
-                        display: isMobile && isOpen ? 'none' : 'block',
-                        flexGrow: 1,
-                        height: '100%',
-                        overflowY: 'auto',
-                        p: { xs: 1, sm: 1.5 },
-                        backgroundColor: '#F1F5F9',
-                    }}
-                >
+                <main className={cn('h-full min-w-0 flex-1 overflow-y-auto bg-background p-2 sm:p-3', isMobile && isOpen && 'hidden')}>
                     {children}
-                </Box>
-            </Box>
-        </Stack>
+                </main>
+            </div>
+        </div>
     );
 }
 

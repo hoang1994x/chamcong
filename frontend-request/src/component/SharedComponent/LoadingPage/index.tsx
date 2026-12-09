@@ -1,27 +1,10 @@
-import Stack from '@mui/material/Stack';
-import Typography from '@mui/material/Typography';
-import CircularProgress from '@mui/material/CircularProgress';
+import { Loader2 } from 'lucide-react';
 
-const LoadingPage = () => {
+export default function LoadingPage() {
     return (
-        <Stack
-            spacing={1.5}
-            sx={{
-                width: '100%',
-                minHeight: '320px',
-                height: '100%',
-                display: 'flex',
-                justifyContent: 'center',
-                alignItems: 'center',
-                backgroundColor: 'transparent',
-            }}
-        >
-            <CircularProgress size={42} thickness={4} sx={{ color: '#2563EB' }} />
-            <Typography sx={{ fontSize: '1.3rem', fontWeight: 600, color: '#64748B' }}>
-                Đang tải dữ liệu...
-            </Typography>
-        </Stack>
+        <div role="status" className="flex h-full min-h-[320px] w-full flex-col items-center justify-center gap-3">
+            <Loader2 aria-hidden="true" className="size-[42px] animate-spin text-primary" />
+            <span className="text-sm font-semibold text-muted-foreground">Đang tải dữ liệu...</span>
+        </div>
     );
-};
-
-export default LoadingPage;
+}

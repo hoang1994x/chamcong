@@ -1,8 +1,7 @@
 import { useState } from 'react';
-import { Box, Button, Stack, Dialog, DialogContent } from '@mui/material';
-import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutline';
-import ForwardIcon from '@mui/icons-material/Forward';
-import CancelOutlinedIcon from '@mui/icons-material/CancelOutlined';
+import { CircleCheck, CircleX, Forward } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import ConfirmForm from '../../../Form/ConfirmForm';
 import RejectForm from '../../../Form/RejectForm';
 import ForwardForm from '../../../Form/ForwardForm';
@@ -153,56 +152,32 @@ function Action() {
         }
     };
 
+    const dialogTitle = actionType === 'approved' ? 'Chấp thuận' : actionType === 'rejected' ? 'Từ chối' : 'Chuyển tiếp';
+
     return (
-        <Box sx={{ bgcolor: 'background.paper', p: 2, borderRadius: 1 }}>
-            <Stack direction="row" spacing={2} justifyContent="center" flexWrap="wrap" rowGap={2}>
-                <Button
-                    variant="contained"
-                    color="success"
-                    startIcon={<CheckCircleOutlineIcon />}
-                    onClick={handleApprove}
-                    sx={{
-                        fontSize: '1.4rem',
-                        textTransform: 'none',
-                        minWidth: 120,
-                    }}
-                >
+        <div className="rounded-md bg-card p-4">
+            <div className="flex flex-wrap justify-center gap-4">
+                <Button type="button" className="min-w-[120px] bg-success text-white hover:bg-success/90" onClick={handleApprove}>
+                    <CircleCheck aria-hidden="true" />
                     Chấp thuận
                 </Button>
-
-                <Button
-                    variant="contained"
-                    color="primary"
-                    startIcon={<ForwardIcon />}
-                    onClick={handleForward}
-                    sx={{
-                        fontSize: '1.4rem',
-                        textTransform: 'none',
-                        minWidth: 120,
-                    }}
-                >
+                <Button type="button" className="min-w-[120px]" onClick={handleForward}>
+                    <Forward aria-hidden="true" />
                     Chuyển tiếp
                 </Button>
-
-                <Button
-                    variant="contained"
-                    color="error"
-                    startIcon={<CancelOutlinedIcon />}
-                    onClick={handleReject}
-                    sx={{
-                        fontSize: '1.4rem',
-                        textTransform: 'none',
-                        minWidth: 120,
-                    }}
-                >
+                <Button type="button" variant="destructive" className="min-w-[120px]" onClick={handleReject}>
+                    <CircleX aria-hidden="true" />
                     Từ chối
                 </Button>
-            </Stack>
+            </div>
 
-            <Dialog open={open} onClose={handleClose} maxWidth="sm" fullWidth>
-                <DialogContent>{renderForm()}</DialogContent>
+            <Dialog open={open} onOpenChange={setOpen}>
+                <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-[600px]" aria-describedby={undefined} showCloseButton={false}>
+                    <DialogTitle className="sr-only">{dialogTitle}</DialogTitle>
+                    {renderForm()}
+                </DialogContent>
             </Dialog>
-        </Box>
+        </div>
     );
 }
 

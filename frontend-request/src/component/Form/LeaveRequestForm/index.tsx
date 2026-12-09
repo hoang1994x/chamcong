@@ -1,5 +1,8 @@
-import { useState, useEffect, useMemo } from 'react';
-import { Stack, Typography, TextField, Select, MenuItem, Autocomplete } from '@mui/material';
+import { useState, useEffect, useMemo, useId } from 'react';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { NativeSelect } from '@/components/ui/native-select';
+import SearchableSelect from '@/component/SharedComponent/SearchableSelect';
 import { useSelector, useDispatch } from 'react-redux';
 import dayjs from 'dayjs';
 import { setRequestFormData, clearErrors, setFormErrors } from '../../../redux/slice/requestFormDataSlice';
@@ -10,6 +13,7 @@ import { useFormFieldConfig } from '../../../hooks/useFormFieldConfig';
 
 function LeaveRequestForm() {
     const dispatch = useDispatch();
+    const fieldId = useId();
     const { getFieldOptions } = useFormFieldConfig();
     const requestFormData = useSelector((state) => state.requestFormData.value);
     const errors = useSelector((state) => state.requestFormData.errors);
@@ -27,7 +31,7 @@ function LeaveRequestForm() {
         );
     }, [users, userInfo?.department, userInfo?.id]);
 
-    const handleHandoverUserChange = (event, newValue) => {
+    const handleHandoverUserChange = (newValue) => {
         setHandoverUser(newValue);
         dispatch(
             setRequestFormData({
@@ -180,133 +184,88 @@ function LeaveRequestForm() {
         }
     }, [requestFormData?.leave_registration?.handover_user_id, filteredUsers]);
 
+    const leave = requestFormData?.leave_registration;
+    const rowClassName = 'grid min-w-0 items-start gap-2 sm:grid-cols-[120px_minmax(0,1fr)]';
+    const labelClassName = 'text-sm sm:min-h-9';
+
     return (
-        <Stack spacing={2}>
-            <Stack direction="row" alignItems="center" spacing={2}>
-                <Typography sx={{ minWidth: 120, fontSize: '1.4rem' }}>Lý do xin nghỉ:(*)</Typography>
-                <Select
-                    fullWidth
+        <div className="grid min-w-0 gap-4">
+            <div className={rowClassName}>
+                <Label className={labelClassName} htmlFor={fieldId + '-reason'}>Lý do xin nghỉ:(*)</Label>
+                <NativeSelect
+                    id={fieldId + '-reason'}
                     name="reason"
-                    value={requestFormData?.leave_registration?.reason || ''}
+                    value={leave?.reason || ''}
                     onChange={handleChange}
-                    size="medium"
-                    sx={{ fontSize: '1.4rem' }}
-                    error={!!errors?.reason}
+                    aria-invalid={!!errors?.reason}
                 >
-                    {leaveReasons.map((reason) => (
-                        <MenuItem key={reason} value={reason} sx={{ fontSize: '1.4rem' }}>
-                            {reason}
-                        </MenuItem>
-                    ))}
-                </Select>
-            </Stack>
-            <Stack direction="row" alignItems="center" spacing={2}>
-                <Typography sx={{ minWidth: 120, fontSize: '1.4rem' }}>Thời gian bắt đầu: (*)</Typography>
+                    <option value="" disabled />
+                    {leaveReasons.map((reason) => <option key={reason} value={reason}>{reason}</option>)}
+                </NativeSelect>
+            </div>
+            <div className={rowClassName}>
+                <Label className={labelClassName} htmlFor={fieldId + '-start'}>Thời gian bắt đầu: (*)</Label>
                 <DateTimeInput
+                    id={fieldId + '-start'}
                     name="start_time"
-                    value={requestFormData?.leave_registration?.start_time || ''}
+                    value={leave?.start_time || ''}
                     onChange={handleTimeChange}
                     minDateTime={dayjs().startOf('day')}
                     error={!!errors?.start_time}
                     helperText={errors?.start_time || ''}
                 />
-            </Stack>
-
-            <Stack direction="row" alignItems="center" spacing={2}>
-                <Typography sx={{ minWidth: 120, fontSize: '1.4rem' }}>Thời gian kết thúc: (*)</Typography>
+            </div>
+            <div className={rowClassName}>
+                <Label className={labelClassName} htmlFor={fieldId + '-end'}>Thời gian kết thúc: (*)</Label>
                 <DateTimeInput
+                    id={fieldId + '-end'}
                     name="end_time"
-                    value={requestFormData?.leave_registration?.end_time || ''}
+                    value={leave?.end_time || ''}
                     onChange={handleTimeChange}
-                    minDateTime={requestFormData?.leave_registration?.start_time || dayjs().startOf('day')}
+                    minDateTime={leave?.start_time || dayjs().startOf('day')}
                     error={!!errors?.end_time}
                     helperText={errors?.end_time || ''}
                 />
-            </Stack>
-            <Stack direction="row" alignItems="center" spacing={2}>
-                <Typography sx={{ minWidth: 120, fontSize: '1.4rem' }}>Thời gian nghỉ: (*)</Typography>
-                <Select
-                    fullWidth
+            </div>
+            <div className={rowClassName}>
+                <Label className={labelClassName} htmlFor={fieldId + '-hours'}>Thời gian nghỉ: (*)</Label>
+                <NativeSelect
+                    id={fieldId + '-hours'}
                     name="hoursText"
-                    value={requestFormData?.leave_registration?.hoursText || ''}
+                    value={leave?.hoursText || ''}
                     onChange={handleChange}
-                    size="medium"
-                    sx={{ fontSize: '1.4rem' }}
-                    error={!!errors?.hoursText}
-                    disabled={
-                        !requestFormData?.leave_registration?.start_time ||
-                        !requestFormData?.leave_registration?.end_time
-                    }
+                    aria-invalid={!!errors?.hoursText}
+                    disabled={!leave?.start_time || !leave?.end_time}
                 >
-                    {hourOptions.map((option) => (
-                        <MenuItem key={option} value={option} sx={{ fontSize: '1.4rem' }}>
-                            {option}
-                        </MenuItem>
-                    ))}
-                </Select>
-            </Stack>
-            <Stack direction="row" alignItems="center" spacing={2}>
-                <Typography sx={{ minWidth: 120, fontSize: '1.4rem' }}>Người bàn giao:</Typography>
-                <Autocomplete
-                    fullWidth
-                    options={filteredUsers}
-                    getOptionLabel={(option) => `${option.name} - ${option.position}`}
-                    value={handoverUser}
-                    onChange={handleHandoverUserChange}
-                    renderOption={(props, option) => (
-                        <li {...props} key={option.id}>
-                            <Stack direction="column" spacing={0.5}>
-                                <Typography sx={{ fontSize: '1.2rem' }}>
-                                    {option.name} ({option.position})
-                                </Typography>
-                            </Stack>
-                        </li>
-                    )}
-                    renderInput={(params) => (
-                        <TextField
-                            {...params}
-                            size="medium"
-                            inputProps={{
-                                ...params.inputProps,
-                                style: { fontSize: '1.4rem' },
-                            }}
-                        />
-                    )}
-                    sx={{
-                        '& .MuiAutocomplete-option': {
-                            fontSize: '1.4rem',
-                            padding: '12px 16px',
-                            '&:hover': {
-                                backgroundColor: '#f5f5f5',
-                            },
-                        },
-                    }}
-                    noOptionsText={`Không có đồng nghiệp nào trong phòng ban ${userInfo?.department}`}
+                    <option value="" disabled />
+                    {hourOptions.map((option) => <option key={option} value={option}>{option}</option>)}
+                </NativeSelect>
+            </div>
+            <div className={rowClassName}>
+                <Label className={labelClassName} htmlFor={fieldId + '-handover'}>Người bàn giao:</Label>
+                <SearchableSelect
+                    id={fieldId + '-handover'}
+                    options={filteredUsers.map((user) => ({
+                        value: String(user.id),
+                        label: user.name,
+                        description: user.position,
+                        raw: user,
+                    }))}
+                    value={handoverUser ? String(handoverUser.id) : ''}
+                    onChange={(_value, option) => handleHandoverUserChange(option?.raw || null)}
+                    emptyText={`Không có đồng nghiệp nào trong phòng ban ${userInfo?.department}`}
+                    clearable
                 />
-            </Stack>
-            <Stack direction="row" alignItems="center" spacing={2}>
-                <Typography sx={{ minWidth: 120, fontSize: '1.4rem' }}>Số ngày phép đã dùng</Typography>
-                <TextField
-                    fullWidth
-                    name="usedLeaveHours"
-                    value={leaveDay?.usedLeaveDay || 0}
-                    size="medium"
-                    disabled
-                    inputProps={{ style: { fontSize: '1.4rem' } }}
-                />
-            </Stack>
-            <Stack direction="row" alignItems="center" spacing={2}>
-                <Typography sx={{ minWidth: 120, fontSize: '1.4rem' }}>Số ngày phép còn lại</Typography>
-                <TextField
-                    fullWidth
-                    name="hasLeaveHours"
-                    value={leaveDay?.hasAnnualLeaveDay || 0}
-                    disabled
-                    size="medium"
-                    inputProps={{ style: { fontSize: '1.4rem' } }}
-                />
-            </Stack>
-        </Stack>
+            </div>
+            <div className={rowClassName}>
+                <Label className={labelClassName} htmlFor={fieldId + '-used'}>Số ngày phép đã dùng</Label>
+                <Input id={fieldId + '-used'} name="usedLeaveHours" value={leaveDay?.usedLeaveDay || 0} disabled />
+            </div>
+            <div className={rowClassName}>
+                <Label className={labelClassName} htmlFor={fieldId + '-remaining'}>Số ngày phép còn lại</Label>
+                <Input id={fieldId + '-remaining'} name="hasLeaveHours" value={leaveDay?.hasAnnualLeaveDay || 0} disabled />
+            </div>
+        </div>
     );
 }
 
