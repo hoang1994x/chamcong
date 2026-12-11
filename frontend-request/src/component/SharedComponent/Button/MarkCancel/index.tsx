@@ -1,27 +1,31 @@
 import { useState } from 'react';
-import { MenuItem, ListItemIcon, ListItemText, Dialog, DialogContent } from '@mui/material';
-import CancelIcon from '@mui/icons-material/Cancel';
-import ConfirmForm from '../../../Form/ConfirmForm';
+import { CircleX } from 'lucide-react';
 import { useSelector, useDispatch } from 'react-redux';
+import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
+import ConfirmForm from '../../../Form/ConfirmForm';
 import { fetchRequestDetail } from '../../../../redux/slice/requestDetailSlice';
 import { fetchRequests } from '../../../../redux/slice/requestSlice';
 import { markCanceled } from '../../../../services/requestService';
 import { hasPermission } from '../../../../utils/rbac';
 
-function MarkCancel({ onClose }) {
-    const dispatch = useDispatch();
+interface MarkCancelProps {
+    onClose?: () => void;
+}
+
+function MarkCancel({ onClose }: MarkCancelProps) {
+    const dispatch = useDispatch<any>();
     const [open, setOpen] = useState(false);
-    const user = useSelector((state) => state.user.userInfo);
-    const requestId = useSelector((state) => state.requestId.requestId);
-    const requestDetail = useSelector((state) => state.requestDetail.requestDetailvalue);
-    const page = useSelector((state) => state.request.page);
-    const pageSize = useSelector((state) => state.request.pageSize);
+    const user = useSelector((state: any) => state.user.userInfo);
+    const requestId = useSelector((state: any) => state.requestId.requestId);
+    const requestDetail = useSelector((state: any) => state.requestDetail.requestDetailvalue);
+    const page = useSelector((state: any) => state.request.page);
+    const pageSize = useSelector((state: any) => state.request.pageSize);
 
     // Kiểm tra đã bị huỷ chưa
     const isCanceled = requestDetail?.requestStatus?.isCanceled;
 
     // Kiểm tra đã có ai duyệt chưa (tức là có approver nào approved_at khác null)
-    const isAnyApproved = Array.isArray(requestDetail?.approvers) && requestDetail.approvers.some((a) => a.approved_at);
+    const isAnyApproved = Array.isArray(requestDetail?.approvers) && requestDetail.approvers.some((a: any) => a.approved_at);
 
     const isOwner = user?.id === requestDetail?.requestor?.id;
     const isSuperUser = Array.isArray(user?.roles) && (user.roles.includes('ADMIN') || user.roles.includes('BGD'));
@@ -70,33 +74,18 @@ function MarkCancel({ onClose }) {
 
     return (
         <>
-            <MenuItem
+            <button
+                type="button"
                 onClick={handleComplete}
-                sx={{
-                    py: 1.5,
-                    px: 2,
-                    '&:hover': {
-                        backgroundColor: 'error.light', // Đỏ nhạt khi hover
-                        color: 'error.contrastText',
-                    },
-                }}
+                className="flex w-full cursor-pointer items-center gap-3 rounded-md px-3 py-2 text-left text-sm font-medium text-destructive transition-colors hover:bg-destructive hover:text-destructive-foreground"
             >
-                <ListItemIcon sx={{ color: 'error.main' }}>
-                    {/* Icon màu đỏ */}
-                    <CancelIcon />
-                </ListItemIcon>
-                <ListItemText
-                    primary="Đánh dấu huỷ"
-                    primaryTypographyProps={{
-                        fontSize: '14px',
-                        fontWeight: 500,
-                        color: 'error.main', // Màu text đỏ
-                    }}
-                />
-            </MenuItem>
+                <CircleX className="size-4 shrink-0" aria-hidden="true" />
+                <span>Đánh dấu huỷ</span>
+            </button>
 
-            <Dialog open={open} onClose={handleClose} maxWidth="sm" fullWidth>
-                <DialogContent>
+            <Dialog open={open} onOpenChange={setOpen}>
+                <DialogContent showCloseButton={false} aria-describedby={undefined} className="sm:max-w-[540px]">
+                    <DialogTitle className="sr-only">Xác nhận huỷ yêu cầu</DialogTitle>
                     <ConfirmForm question={question} onCancel={handleClose} onSubmit={handleSubmitConfirm} />
                 </DialogContent>
             </Dialog>

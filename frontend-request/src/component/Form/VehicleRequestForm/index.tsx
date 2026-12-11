@@ -1,511 +1,468 @@
-import { Stack, Typography, TextField, Select, MenuItem } from '@mui/material';
+import { useEffect, useId, useMemo, useState } from 'react';
 import { useSelector, useDispatch } from 'react-redux';
+import { Plus, Trash2 } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import SearchableSelect, { type SearchableSelectOption } from '@/component/SharedComponent/SearchableSelect';
 import { setRequestFormData, clearErrors } from '../../../redux/slice/requestFormDataSlice';
 import DateTimeInput from '../../SharedComponent/DateTimeInput';
 import { useFormFieldConfig } from '../../../hooks/useFormFieldConfig';
-import { useEffect, useState } from 'react';
-import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
-import Tooltip from '@mui/material/Tooltip';
-import AddIcon from '@mui/icons-material/Add';
-import EditIcon from '@mui/icons-material/Edit';
-import DeleteIcon from '@mui/icons-material/DeleteOutlined';
-import SaveIcon from '@mui/icons-material/Save';
-import CancelIcon from '@mui/icons-material/Close';
-import {
-    GridRowModes,
-    DataGrid,
-    GridActionsCellItem,
-    GridRowEditStopReasons,
-    GridToolbarContainer,
-} from '@mui/x-data-grid';
-import Autocomplete from '@mui/material/Autocomplete';
-
-// Hàm bỏ dấu tiếng Việt
-function removeVietnameseTones(str) {
-    return str
-        .normalize('NFD')
-        .replace(/[\u0300-\u036f]/g, '')
-        .replace(/đ/g, 'd')
-        .replace(/Đ/g, 'D');
-}
-
-function UserAutoCompleteEditCell({ id, value, field, api, users }) {
-    // Tạo options duy nhất cho từng trường
-    let options = [];
-    if (field === 'full_name') options = Array.from(new Set(users.map((u) => u.name))).filter(Boolean);
-    if (field === 'department') options = Array.from(new Set(users.map((u) => u.department))).filter(Boolean);
-    if (field === 'phone') options = Array.from(new Set(users.map((u) => u.phoneNumber))).filter(Boolean);
-
-    const handleChange = (event, newValue) => {
-        let matchedUser = null;
-        if (field === 'full_name') matchedUser = users.find((u) => u.name === newValue);
-        if (field === 'phone') matchedUser = users.find((u) => u.phoneNumber === newValue);
-        if (field === 'department') {
-            // Khi chọn bộ phận, chỉ cập nhật bộ phận, không fill thông tin khác
-            api.setEditCellValue({ id, field, value: newValue }, event);
-            return;
-        }
-
-        if (matchedUser) {
-            // Tự động fill thông tin nhân viên khi chọn họ tên hoặc số điện thoại
-            api.setEditCellValue({ id, field: 'full_name', value: matchedUser.name }, event);
-            api.setEditCellValue({ id, field: 'department', value: matchedUser.department }, event);
-            api.setEditCellValue({ id, field: 'phone', value: matchedUser.phoneNumber || '' }, event);
-        } else {
-            api.setEditCellValue({ id, field, value: newValue }, event);
-        }
-    };
-
-    return (
-        <Autocomplete
-            freeSolo
-            options={options}
-            value={value || ''}
-            getOptionLabel={(option) => (typeof option === 'string' ? option : '')}
-            renderOption={(props, option, { index }) => (
-                <li {...props} key={option + '-' + index}>
-                    {option}
-                </li>
-            )}
-            filterOptions={(options, state) => {
-                // Tìm kiếm không phân biệt dấu và hoa thường
-                const keywords = removeVietnameseTones(state.inputValue.toLowerCase()).split(' ').filter(Boolean);
-                return options.filter((option) => {
-                    const optionNoTone = removeVietnameseTones(option.toLowerCase());
-                    return keywords.every((kw) => optionNoTone.includes(kw));
-                });
-            }}
-            onInputChange={(event, newInputValue) => handleChange(event, newInputValue)}
-            onChange={(event, newValue) => handleChange(event, newValue)}
-            renderInput={(params) => <TextField {...params} autoFocus fullWidth sx={{ width: '100%' }} />}
-            size="small"
-            fullWidth
-            sx={{ width: '100%' }}
-        />
-    );
-}
 
 const createRandomId = () => Math.floor(Math.random() * 100000);
 
-function PassengerToolbar(props) {
-    const { setPassengers, setRowModesModel } = props;
-
-    const handleClick = () => {
-        const id = createRandomId();
-        setPassengers((oldRows) => [
-            ...oldRows,
-            {
-                id,
-                full_name: '',
-                department: '',
-                phone: '',
-                notes: '',
-                isNew: true,
-            },
-        ]);
-        setRowModesModel((oldModel) => ({
-            ...oldModel,
-            [id]: { mode: GridRowModes.Edit, fieldToFocus: 'full_name' },
-        }));
-    };
-
-    return (
-        <GridToolbarContainer>
-            <Tooltip title="Thêm người tham gia">
-                <Button
-                    color="primary"
-                    startIcon={<AddIcon sx={{ fontSize: 20 }} />}
-                    onClick={handleClick}
-                    size="medium"
-                    sx={{
-                        textTransform: 'none',
-                        fontSize: '14px',
-                        padding: '8px 16px',
-                        minHeight: '40px',
-                    }}
-                >
-                    Thêm người tham gia
-                </Button>
-            </Tooltip>
-        </GridToolbarContainer>
-    );
+interface PassengerRow {
+    id: number;
+    full_name: string;
+    department: string;
+    phone: string;
+    notes: string;
+    isNew: boolean;
 }
 
 function VehicleRequestForm() {
     const dispatch = useDispatch();
+    const fieldId = useId();
     const { getFieldOptions } = useFormFieldConfig();
-    const requestFormData = useSelector((state) => state.requestFormData.value);
-    const errors = useSelector((state) => state.requestFormData.errors);
-    const users = useSelector((state) => state.users.users);
-    const user = useSelector((state) => state.user.userInfo);
+    const requestFormData = useSelector((state: any) => state.requestFormData.value);
+    const errors = useSelector((state: any) => state.requestFormData.errors);
+    const rawUsers = useSelector((state: any) => state.users.users);
+    const users = useMemo(
+        () => (Array.isArray(rawUsers) ? rawUsers : rawUsers?.result || rawUsers?.data || []),
+        [rawUsers],
+    );
+    const user = useSelector((state: any) => state.user.userInfo);
 
     // State cho danh sách người tham gia
-    const [passengers, setPassengers] = useState([]);
-    const [rowModesModel, setRowModesModel] = useState({});
+    const [passengers, setPassengers] = useState<PassengerRow[]>([]);
 
     // Khởi tạo passengers từ Redux data (cho copy mode)
     useEffect(() => {
         if (requestFormData?.vehicle_request?.passengers && requestFormData.vehicle_request.passengers.length > 0) {
-            const passengersWithIds = requestFormData.vehicle_request.passengers.map((passenger) => ({
-                ...passenger,
-                id: passenger.id || createRandomId(),
-                isNew: false,
-            }));
+            const passengersWithIds: PassengerRow[] = requestFormData.vehicle_request.passengers.map(
+                (passenger: any) => ({
+                    ...passenger,
+                    id: passenger.id || createRandomId(),
+                    isNew: false,
+                }),
+            );
             setPassengers(passengersWithIds);
         }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []); // CHỈ CHẠY 1 LẦN KHI MOUNT
 
     // Cập nhật passengers vào Redux - SỬA ĐỂ TRÁNH LOOP
     useEffect(() => {
-        // Chỉ cập nhật khi passengers có dữ liệu và khác với Redux
-        if (passengers.length > 0) {
-            const currentPassengers = requestFormData?.vehicle_request?.passengers || [];
+        const currentPassengers = requestFormData?.vehicle_request?.passengers || [];
 
-            // So sánh để tránh cập nhật không cần thiết
-            if (JSON.stringify(passengers) !== JSON.stringify(currentPassengers)) {
-                dispatch(
-                    setRequestFormData({
-                        ...requestFormData,
-                        vehicle_request: {
-                            ...requestFormData.vehicle_request,
-                            passengers: passengers,
-                        },
-                    }),
-                );
-            }
+        // So sánh để tránh cập nhật không cần thiết
+        if (JSON.stringify(passengers) !== JSON.stringify(currentPassengers)) {
+            dispatch(
+                setRequestFormData({
+                    ...requestFormData,
+                    vehicle_request: {
+                        ...requestFormData.vehicle_request,
+                        passengers: passengers,
+                    },
+                }),
+            );
         }
         dispatch(clearErrors());
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [passengers, dispatch]); // BỎ requestFormData khỏi dependencies
-    // Cập nhật requestName theo cấu trúc mới
-    const requestName = `${user?.name || ''} ( ${user?.department || ''} ) đề nghị đặt xe tuyến đường: ${
-        requestFormData?.vehicle_request?.route || ''
-    } || ngày ${formatDateVN(requestFormData?.vehicle_request?.departure_time) || ''}`;
 
-    // Handler cho Autocomplete
-    const handleAutoChange = (field) => (event, newValue) => {
+    // Handler cập nhật trường và requestName theo cấu trúc mới
+    const handleFieldChange = (field: string, newValue: string) => {
         dispatch(clearErrors());
+        const nextVehicleRequest = {
+            ...requestFormData.vehicle_request,
+            [field]: newValue || '',
+        };
+        const requestName = `${user?.name || ''} ( ${user?.department || ''} ) đề nghị đặt xe tuyến đường: ${
+            nextVehicleRequest.route || ''
+        } || ngày ${formatDateVN(nextVehicleRequest.departure_time) || ''}`;
+
         dispatch(
             setRequestFormData({
                 ...requestFormData,
-                vehicle_request: {
-                    ...requestFormData.vehicle_request,
-                    [field]: newValue || '',
-                },
+                vehicle_request: nextVehicleRequest,
                 requestName,
             }),
         );
     };
 
-    // Handlers cho DataGrid
-    const handleRowEditStop = (params, event) => {
-        if (params.reason === GridRowEditStopReasons.rowFocusOut) {
-            event.defaultMuiPrevented = true;
+    const driverOptions = getFieldOptions('driver_option', ['Tự lái', 'Thuê người lái', 'Thuê xe + Tài xế']);
+
+    const baseUserOptions: SearchableSelectOption<any>[] = useMemo(() => {
+        const seen = new Set<string>();
+        const opts: SearchableSelectOption<any>[] = [];
+        for (const u of users) {
+            if (!u?.name) continue;
+            const key = String(u.id ?? u.employee_code ?? u.name);
+            if (seen.has(key)) continue;
+            seen.add(key);
+            opts.push({
+                value: key,
+                label: u.name,
+                description: [u.department, u.phoneNumber].filter(Boolean).join(' • ') || undefined,
+                raw: u,
+            });
         }
-    };
+        return opts;
+    }, [users]);
 
-    const handleEditClick = (id) => () => {
-        setRowModesModel({ ...rowModesModel, [id]: { mode: GridRowModes.Edit } });
-    };
-
-    const handleSaveClick = (id) => () => {
-        setRowModesModel({ ...rowModesModel, [id]: { mode: GridRowModes.View } });
-    };
-
-    const handleDeleteClick = (id) => () => {
-        setPassengers(passengers.filter((row) => row.id !== id));
-    };
-
-    const handleCancelClick = (id) => () => {
-        setRowModesModel({
-            ...rowModesModel,
-            [id]: { mode: GridRowModes.View, ignoreModifications: true },
-        });
-
-        const editedRow = passengers.find((row) => row.id === id);
-        if (editedRow.isNew) {
-            setPassengers(passengers.filter((row) => row.id !== id));
-        }
-    };
-
-    const processRowUpdate = (newRow) => {
-        const updatedRow = { ...newRow, isNew: false };
-        setPassengers(passengers.map((row) => (row.id === newRow.id ? updatedRow : row)));
-        return updatedRow;
-    };
-
-    const handleRowModesModelChange = (newRowModesModel) => {
-        setRowModesModel(newRowModesModel);
-    };
-
-    // Columns cho DataGrid người tham gia
-    const passengerColumns = [
-        {
-            field: 'full_name',
-            headerName: 'Họ tên (*)',
-            width: 200,
-            editable: true,
-            renderEditCell: (params) => <UserAutoCompleteEditCell {...params} users={users} field="full_name" />,
-        },
-        {
-            field: 'department',
-            headerName: 'Bộ phận',
-            width: 150,
-            editable: true,
-            renderEditCell: (params) => <UserAutoCompleteEditCell {...params} users={users} field="department" />,
-        },
-        {
-            field: 'phone',
-            headerName: 'Số điện thoại',
-            width: 130,
-            editable: true,
-            renderEditCell: (params) => <UserAutoCompleteEditCell {...params} users={users} field="phone" />,
-        },
-        {
-            field: 'notes',
-            headerName: 'Ghi chú',
-            width: 200,
-            editable: true,
-        },
-        {
-            field: 'actions',
-            type: 'actions',
-            headerName: 'Hành động',
-            width: 100,
-            cellClassName: 'actions',
-            getActions: ({ id }) => {
-                const isInEditMode = rowModesModel[id]?.mode === GridRowModes.Edit;
-
-                if (isInEditMode) {
-                    return [
-                        <GridActionsCellItem
-                            key="save"
-                            icon={<SaveIcon sx={{ fontSize: 20 }} />}
-                            label="Lưu"
-                            sx={{ color: 'primary.main' }}
-                            onClick={handleSaveClick(id)}
-                        />,
-                        <GridActionsCellItem
-                            key="cancel"
-                            icon={<CancelIcon sx={{ fontSize: 20 }} />}
-                            label="Hủy"
-                            className="textPrimary"
-                            onClick={handleCancelClick(id)}
-                            color="inherit"
-                        />,
-                    ];
-                }
-
-                return [
-                    <GridActionsCellItem
-                        key="edit"
-                        icon={<EditIcon sx={{ fontSize: 20 }} />}
-                        label="Sửa"
-                        className="textPrimary"
-                        onClick={handleEditClick(id)}
-                        color="inherit"
-                    />,
-                    <GridActionsCellItem
-                        key="delete"
-                        icon={<DeleteIcon sx={{ fontSize: 20 }} />}
-                        label="Xóa"
-                        onClick={handleDeleteClick(id)}
-                        color="inherit"
-                    />,
-                ];
+    const handleAddPassenger = () => {
+        setPassengers((oldRows) => [
+            ...oldRows,
+            {
+                id: createRandomId(),
+                full_name: '',
+                department: '',
+                phone: '',
+                notes: '',
+                isNew: false,
             },
-        },
-    ];
+        ]);
+    };
+
+    const handleDeletePassenger = (id: number) => {
+        setPassengers((oldRows) => oldRows.filter((row) => row.id !== id));
+    };
+
+    const handlePassengerFieldChange = (id: number, field: keyof PassengerRow, value: string) => {
+        setPassengers((oldRows) =>
+            oldRows.map((row) => (row.id === id ? { ...row, [field]: value } : row)),
+        );
+    };
+
+    const handlePassengerSelectUser = (
+        id: number,
+        selectedValue: string,
+        option?: SearchableSelectOption<any>,
+    ) => {
+        setPassengers((oldRows) =>
+            oldRows.map((row) => {
+                if (row.id !== id) return row;
+                if (!selectedValue) {
+                    return {
+                        ...row,
+                        full_name: '',
+                        department: '',
+                        phone: '',
+                    };
+                }
+                const matchedUser =
+                    option?.raw ||
+                    users.find(
+                        (u: any) =>
+                            String(u.id ?? u.employee_code ?? u.name) === selectedValue ||
+                            u.name === selectedValue,
+                    );
+                if (matchedUser) {
+                    return {
+                        ...row,
+                        full_name: matchedUser.name || '',
+                        department: matchedUser.department || '',
+                        phone: matchedUser.phoneNumber || '',
+                    };
+                }
+                return {
+                    ...row,
+                    full_name: selectedValue,
+                };
+            }),
+        );
+    };
+
+    const vehicle = requestFormData?.vehicle_request;
+    const rowClassName = 'grid min-w-0 items-start gap-2 sm:grid-cols-[150px_minmax(0,1fr)]';
+    const labelClassName = 'text-sm sm:min-h-9';
 
     return (
-        <Stack spacing={2}>
+        <div className="grid min-w-0 gap-4">
             {/* Lý do đặt xe */}
-            <Stack direction="row" alignItems="center" spacing={2}>
-                <Typography sx={{ width: 150, fontSize: '1.4rem' }}>Lý do(*):</Typography>
-                <TextField
-                    fullWidth
-                    name="reason"
-                    value={requestFormData?.vehicle_request?.reason || ''}
-                    onChange={(e) => handleAutoChange('reason')(null, e.target.value)}
-                    size="medium"
-                    inputProps={{ style: { fontSize: '1.4rem' } }}
-                    error={!!errors?.reason}
-                    helperText={errors?.reason || ''}
-                    placeholder="VD: Làm việc tại Bắc Ninh"
-                />
-            </Stack>
+            <div className={rowClassName}>
+                <Label className={labelClassName} htmlFor={fieldId + '-reason'}>
+                    Lý do(*):
+                </Label>
+                <div className="grid min-w-0 gap-1">
+                    <Input
+                        id={fieldId + '-reason'}
+                        name="reason"
+                        value={vehicle?.reason || ''}
+                        onChange={(e) => handleFieldChange('reason', e.target.value)}
+                        placeholder="VD: Làm việc tại Bắc Ninh"
+                        aria-invalid={!!errors?.reason}
+                    />
+                    {errors?.reason && <p className="text-xs text-destructive">{errors.reason}</p>}
+                </div>
+            </div>
 
-            <Stack direction="row" alignItems="center" spacing={2}>
-                <Typography sx={{ width: 150, fontSize: '1.4rem' }}>Tuyến đường(*):</Typography>
-                <TextField
-                    fullWidth
-                    name="route"
-                    value={requestFormData?.vehicle_request?.route || ''}
-                    onChange={(e) => handleAutoChange('route')(null, e.target.value)}
-                    size="medium"
-                    inputProps={{ style: { fontSize: '1.4rem' } }}
-                    error={!!errors?.route}
-                    helperText={errors?.route || ''}
-                    placeholder="VD: HN - Bắc Ninh - HN"
-                />
-            </Stack>
+            <div className={rowClassName}>
+                <Label className={labelClassName} htmlFor={fieldId + '-route'}>
+                    Tuyến đường(*):
+                </Label>
+                <div className="grid min-w-0 gap-1">
+                    <Input
+                        id={fieldId + '-route'}
+                        name="route"
+                        value={vehicle?.route || ''}
+                        onChange={(e) => handleFieldChange('route', e.target.value)}
+                        placeholder="VD: HN - Bắc Ninh - HN"
+                        aria-invalid={!!errors?.route}
+                    />
+                    {errors?.route && <p className="text-xs text-destructive">{errors.route}</p>}
+                </div>
+            </div>
 
-            <Stack direction="row" alignItems="center" spacing={2}>
-                <Typography sx={{ width: 150, fontSize: '1.4rem' }}>Số km(*):</Typography>
-                <TextField
-                    fullWidth
-                    type="number"
-                    name="estimated_km"
-                    value={requestFormData?.vehicle_request?.estimated_km || ''}
-                    onChange={(e) => handleAutoChange('estimated_km')(null, e.target.value)}
-                    size="medium"
-                    inputProps={{ style: { fontSize: '1.4rem' } }}
-                    error={!!errors?.estimated_km}
-                    helperText={errors?.estimated_km || ''}
-                />
-            </Stack>
+            <div className={rowClassName}>
+                <Label className={labelClassName} htmlFor={fieldId + '-estimated_km'}>
+                    Số km(*):
+                </Label>
+                <div className="grid min-w-0 gap-1">
+                    <Input
+                        id={fieldId + '-estimated_km'}
+                        type="number"
+                        name="estimated_km"
+                        value={vehicle?.estimated_km || ''}
+                        onChange={(e) => handleFieldChange('estimated_km', e.target.value)}
+                        aria-invalid={!!errors?.estimated_km}
+                    />
+                    {errors?.estimated_km && <p className="text-xs text-destructive">{errors.estimated_km}</p>}
+                </div>
+            </div>
 
-            <Stack direction="row" alignItems="center" spacing={2}>
-                <Typography sx={{ width: 150, fontSize: '1.4rem' }}>Điểm đón(*):</Typography>
-                <TextField
-                    fullWidth
-                    name="pickup_location"
-                    value={requestFormData?.vehicle_request?.pickup_location || ''}
-                    onChange={(e) => handleAutoChange('pickup_location')(null, e.target.value)}
-                    size="medium"
-                    inputProps={{ style: { fontSize: '1.4rem' } }}
-                    error={!!errors?.pickup_location}
-                    helperText={errors?.pickup_location || ''}
-                    placeholder="VD: ĐH Dược , AEON, Cầu Lim , ..."
-                />
-            </Stack>
+            <div className={rowClassName}>
+                <Label className={labelClassName} htmlFor={fieldId + '-pickup_location'}>
+                    Điểm đón(*):
+                </Label>
+                <div className="grid min-w-0 gap-1">
+                    <Input
+                        id={fieldId + '-pickup_location'}
+                        name="pickup_location"
+                        value={vehicle?.pickup_location || ''}
+                        onChange={(e) => handleFieldChange('pickup_location', e.target.value)}
+                        placeholder="VD: ĐH Dược , AEON, Cầu Lim , ..."
+                        aria-invalid={!!errors?.pickup_location}
+                    />
+                    {errors?.pickup_location && <p className="text-xs text-destructive">{errors.pickup_location}</p>}
+                </div>
+            </div>
 
-            <Stack direction="row" alignItems="center" spacing={2}>
-                <Typography sx={{ width: 150, fontSize: '1.4rem' }}>Điểm trả(*):</Typography>
-                <TextField
-                    fullWidth
-                    name="dropoff_location"
-                    value={requestFormData?.vehicle_request?.dropoff_location || ''}
-                    onChange={(e) => handleAutoChange('dropoff_location')(null, e.target.value)}
-                    size="medium"
-                    inputProps={{ style: { fontSize: '1.4rem' } }}
-                    error={!!errors?.dropoff_location}
-                    helperText={errors?.dropoff_location || ''}
-                    placeholder="VD: Cầu Lim, AEON, ĐH Dược , ..."
-                />
-            </Stack>
+            <div className={rowClassName}>
+                <Label className={labelClassName} htmlFor={fieldId + '-dropoff_location'}>
+                    Điểm trả(*):
+                </Label>
+                <div className="grid min-w-0 gap-1">
+                    <Input
+                        id={fieldId + '-dropoff_location'}
+                        name="dropoff_location"
+                        value={vehicle?.dropoff_location || ''}
+                        onChange={(e) => handleFieldChange('dropoff_location', e.target.value)}
+                        placeholder="VD: Cầu Lim, AEON, ĐH Dược , ..."
+                        aria-invalid={!!errors?.dropoff_location}
+                    />
+                    {errors?.dropoff_location && <p className="text-xs text-destructive">{errors.dropoff_location}</p>}
+                </div>
+            </div>
 
-            <Stack direction="row" alignItems="center" spacing={2}>
-                <Typography sx={{ width: 150, fontSize: '1.4rem' }}>Thời điểm đi(*):</Typography>
+            <div className={rowClassName}>
+                <Label className={labelClassName}>Thời điểm đi(*):</Label>
                 <DateTimeInput
                     name="departure_time"
-                    value={requestFormData?.vehicle_request?.departure_time || ''}
-                    onChange={(e) => handleAutoChange('departure_time')(null, e.target.value)}
+                    value={vehicle?.departure_time || ''}
+                    onChange={(e) => handleFieldChange('departure_time', e.target.value)}
                     error={!!errors?.departure_time}
                     helperText={errors?.departure_time || ''}
                 />
-            </Stack>
+            </div>
 
-            <Stack direction="row" alignItems="center" spacing={2}>
-                <Typography sx={{ width: 150, fontSize: '1.4rem' }}>Dự kiến về(*):</Typography>
+            <div className={rowClassName}>
+                <Label className={labelClassName}>Dự kiến về(*):</Label>
                 <DateTimeInput
                     name="return_time"
-                    value={requestFormData?.vehicle_request?.return_time || ''}
-                    onChange={(e) => handleAutoChange('return_time')(null, e.target.value)}
-                    minDateTime={requestFormData?.vehicle_request?.departure_time}
+                    value={vehicle?.return_time || ''}
+                    onChange={(e) => handleFieldChange('return_time', e.target.value)}
+                    minDateTime={vehicle?.departure_time}
                     error={!!errors?.return_time}
                     helperText={errors?.return_time || ''}
                 />
-            </Stack>
+            </div>
 
-            <Stack direction="row" alignItems="center" spacing={2}>
-                <Typography sx={{ minWidth: 120, fontSize: '1.4rem' }}>Lái xe (*):</Typography>
-                <Select
-                    fullWidth
-                    name="driver_option"
-                    value={requestFormData?.vehicle_request?.driver_option || ''}
-                    onChange={(e) => handleAutoChange('driver_option')(null, e.target.value)}
-                    size="medium"
-                    sx={{ fontSize: '1.4rem' }}
-                    error={!!errors?.driver_option}
-                >
-                    {getFieldOptions('driver_option', ['Tự lái', 'Thuê người lái', 'Thuê xe + Tài xế']).map((opt) => (
-                        <MenuItem key={opt} value={opt} sx={{ fontSize: '1.4rem' }}>
-                            {opt}
-                        </MenuItem>
-                    ))}
-                </Select>
-            </Stack>
+            <div className={rowClassName}>
+                <Label className={labelClassName} htmlFor={fieldId + '-driver_option'}>
+                    Lái xe (*):
+                </Label>
+                <div className="grid min-w-0 gap-1">
+                    <Select
+                        value={vehicle?.driver_option || ''}
+                        onValueChange={(value) => handleFieldChange('driver_option', value)}
+                    >
+                        <SelectTrigger
+                            id={fieldId + '-driver_option'}
+                            className="w-full bg-card"
+                            aria-invalid={!!errors?.driver_option}
+                        >
+                            <SelectValue placeholder="Chọn hình thức lái xe" />
+                        </SelectTrigger>
+                        <SelectContent>
+                            {driverOptions.map((opt) => (
+                                <SelectItem key={opt} value={opt}>
+                                    {opt}
+                                </SelectItem>
+                            ))}
+                        </SelectContent>
+                    </Select>
+                    {errors?.driver_option && <p className="text-xs text-destructive">{errors.driver_option}</p>}
+                </div>
+            </div>
 
-            <Stack direction="row" alignItems="center" spacing={2}>
-                <Typography sx={{ width: 150, fontSize: '1.4rem' }}>Số người đi xe:</Typography>
-                <TextField
-                    fullWidth
-                    type="number"
-                    name="participant_count"
-                    value={requestFormData?.vehicle_request?.participant_count || ''}
-                    onChange={(e) => handleAutoChange('participant_count')(null, e.target.value)}
-                    size="medium"
-                    inputProps={{ style: { fontSize: '1.4rem' } }}
-                    error={!!errors?.participant_count}
-                    helperText={errors?.participant_count || ''}
-                />
-            </Stack>
+            <div className={rowClassName}>
+                <Label className={labelClassName} htmlFor={fieldId + '-participant_count'}>
+                    Số người đi xe:
+                </Label>
+                <div className="grid min-w-0 gap-1">
+                    <Input
+                        id={fieldId + '-participant_count'}
+                        type="number"
+                        name="participant_count"
+                        value={vehicle?.participant_count || ''}
+                        onChange={(e) => handleFieldChange('participant_count', e.target.value)}
+                        aria-invalid={!!errors?.participant_count}
+                    />
+                    {errors?.participant_count && (
+                        <p className="text-xs text-destructive">{errors.participant_count}</p>
+                    )}
+                </div>
+            </div>
 
             {/* Danh sách người tham gia */}
-            <Stack spacing={1}>
-                <Typography sx={{ fontSize: '1.4rem', fontWeight: 600 }}>Danh sách người tham gia đi xe</Typography>
-                <Box
-                    sx={{
-                        height: 400,
-                        width: '100%',
-                        '& .actions': { color: 'text.secondary' },
-                        '& .textPrimary': { color: 'text.primary' },
-                        '& .MuiDataGrid-cell': {
-                            fontSize: '14px',
-                            borderRight: '1px solid rgba(224, 224, 224, 1)',
-                            borderBottom: '1px solid rgba(224, 224, 224, 1)',
-                        },
-                        '& .MuiDataGrid-columnHeader': {
-                            fontSize: '14px',
-                            fontWeight: 600,
-                            borderRight: '1px solid rgba(224, 224, 224, 1)',
-                            borderBottom: '1px solid rgba(224, 224, 224, 1)',
-                            borderTop: '1px solid rgba(224, 224, 224, 1)',
-                        },
-                        '& .MuiDataGrid-columnHeaders': {
-                            borderTop: '1px solid rgba(224, 224, 224, 1)',
-                        },
-                        '& .MuiDataGrid-root': {
-                            border: '1px solid rgba(224, 224, 224, 1)',
-                        },
-                        '& .MuiDataGrid-cell:last-child': { borderRight: 'none' },
-                        '& .MuiDataGrid-columnHeader:last-child': { borderRight: 'none' },
-                    }}
-                >
-                    <DataGrid
-                        rows={passengers}
-                        columns={passengerColumns}
-                        editMode="row"
-                        rowModesModel={rowModesModel}
-                        onRowModesModelChange={handleRowModesModelChange}
-                        onRowEditStop={handleRowEditStop}
-                        processRowUpdate={processRowUpdate}
-                        slots={{ toolbar: PassengerToolbar }}
-                        slotProps={{
-                            toolbar: { setPassengers, setRowModesModel },
-                        }}
-                        hideFooter
-                    />
-                </Box>
-            </Stack>
-        </Stack>
+            <div className="grid min-w-0 gap-2 pt-1">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-sm font-semibold text-foreground">Danh sách người tham gia đi xe</p>
+                    <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={handleAddPassenger}
+                        title="Thêm người tham gia"
+                    >
+                        <Plus className="size-4" aria-hidden="true" />
+                        Thêm người tham gia
+                    </Button>
+                </div>
+
+                <div className="max-h-[400px] overflow-y-auto rounded-lg border bg-card">
+                    <Table className="border-collapse [&_td]:border [&_th]:border">
+                        <TableHeader>
+                            <TableRow className="bg-muted/50">
+                                <TableHead className="min-w-[220px] font-semibold">Họ tên (*)</TableHead>
+                                <TableHead className="min-w-[160px] font-semibold">Bộ phận</TableHead>
+                                <TableHead className="min-w-[140px] font-semibold">Số điện thoại</TableHead>
+                                <TableHead className="min-w-[200px] font-semibold">Ghi chú</TableHead>
+                                <TableHead className="w-[80px] text-center font-semibold">Hành động</TableHead>
+                            </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                            {passengers.length === 0 ? (
+                                <TableRow>
+                                    <TableCell colSpan={5} className="py-6 text-center text-sm text-muted-foreground">
+                                        Chưa có người tham gia. Nhấn &quot;Thêm người tham gia&quot; để thêm dòng mới.
+                                    </TableCell>
+                                </TableRow>
+                            ) : (
+                                passengers.map((row) => {
+                                    const matchedOption = baseUserOptions.find(
+                                        (opt) =>
+                                            (row.full_name &&
+                                                opt.raw?.name === row.full_name &&
+                                                (!row.phone || opt.raw?.phoneNumber === row.phone)) ||
+                                            (row.full_name && opt.raw?.name === row.full_name),
+                                    );
+                                    const selectValue = matchedOption ? matchedOption.value : row.full_name || '';
+                                    const rowOptions =
+                                        row.full_name && !matchedOption
+                                            ? [{ value: row.full_name, label: row.full_name }, ...baseUserOptions]
+                                            : baseUserOptions;
+
+                                    return (
+                                        <TableRow key={row.id}>
+                                            <TableCell>
+                                                <SearchableSelect
+                                                    options={rowOptions}
+                                                    value={selectValue}
+                                                    onChange={(val, opt) =>
+                                                        handlePassengerSelectUser(row.id, val, opt)
+                                                    }
+                                                    placeholder="Chọn nhân sự..."
+                                                    searchPlaceholder="Tìm họ tên, bộ phận, SĐT..."
+                                                    clearable
+                                                    className="min-w-[200px]"
+                                                />
+                                            </TableCell>
+                                            <TableCell>
+                                                <Input
+                                                    value={row.department}
+                                                    onChange={(e) =>
+                                                        handlePassengerFieldChange(
+                                                            row.id,
+                                                            'department',
+                                                            e.target.value,
+                                                        )
+                                                    }
+                                                    className="h-9 min-w-[140px]"
+                                                    aria-label="Bộ phận"
+                                                />
+                                            </TableCell>
+                                            <TableCell>
+                                                <Input
+                                                    value={row.phone}
+                                                    onChange={(e) =>
+                                                        handlePassengerFieldChange(row.id, 'phone', e.target.value)
+                                                    }
+                                                    className="h-9 min-w-[120px]"
+                                                    aria-label="Số điện thoại"
+                                                />
+                                            </TableCell>
+                                            <TableCell>
+                                                <Input
+                                                    value={row.notes}
+                                                    onChange={(e) =>
+                                                        handlePassengerFieldChange(row.id, 'notes', e.target.value)
+                                                    }
+                                                    className="h-9 min-w-[170px]"
+                                                    aria-label="Ghi chú"
+                                                />
+                                            </TableCell>
+                                            <TableCell className="text-center">
+                                                <Button
+                                                    type="button"
+                                                    variant="ghost"
+                                                    size="icon-sm"
+                                                    onClick={() => handleDeletePassenger(row.id)}
+                                                    aria-label="Xóa người tham gia"
+                                                    className="text-destructive hover:text-destructive"
+                                                >
+                                                    <Trash2 className="size-4" aria-hidden="true" />
+                                                </Button>
+                                            </TableCell>
+                                        </TableRow>
+                                    );
+                                })
+                            )}
+                        </TableBody>
+                    </Table>
+                </div>
+            </div>
+        </div>
     );
 }
 
 export default VehicleRequestForm;
 
-function formatDateVN(dateStr) {
+function formatDateVN(dateStr: string) {
     if (!dateStr) return '';
     const date = new Date(dateStr);
     if (isNaN(date.getTime())) return '';

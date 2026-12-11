@@ -1,55 +1,26 @@
-import {
-    Stack,
-    Typography,
-    Table,
-    TableBody,
-    TableCell,
-    TableContainer,
-    TableHead,
-    TableRow,
-    Paper,
-    IconButton,
-    Dialog,
-} from '@mui/material';
-import OpenInFullIcon from '@mui/icons-material/OpenInFull';
-import { useSelector } from 'react-redux';
 import { useState } from 'react';
+import { useSelector } from 'react-redux';
+import { Maximize2 } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import InvoiceRequestDetailExpand from '../InvoiceRequestDetailExpand';
-const DetailItem = ({ label, value }) => (
-    <Stack direction="row" spacing={2} sx={{ py: 1 }}>
-        <Typography
-            sx={{
-                minWidth: 120,
-                maxWidth: 120,
-                color: 'text.secondary',
-                fontSize: '1.4rem',
-                wordWrap: 'break-word',
-                whiteSpace: 'normal',
-                flexShrink: 1,
-            }}
-        >
-            {label}:
-        </Typography>
-        <Typography
-            sx={{
-                fontSize: '1.4rem',
-                flex: 1,
-                wordWrap: 'break-word',
-            }}
-        >
-            {value}
-        </Typography>
-    </Stack>
+
+const DetailItem = ({ label, value }: { label: string; value: React.ReactNode }) => (
+    <div className="grid min-w-0 items-start gap-1 py-2 text-sm sm:grid-cols-[120px_minmax(0,1fr)] sm:gap-4">
+        <span className="wrap-break-word text-muted-foreground">{label}:</span>
+        <span className="wrap-break-word text-foreground">{value}</span>
+    </div>
 );
 
 export default function InvoiceRequestDetail() {
-    const requestDetail = useSelector((state) => state.requestDetail.requestDetailvalue);
+    const requestDetail = useSelector((state: any) => state.requestDetail.requestDetailvalue);
     const [openExpand, setOpenExpand] = useState(false);
 
     const invoiceRequest = requestDetail?.invoiceRequest;
 
     if (!invoiceRequest || invoiceRequest.length === 0) {
-        return <Typography sx={{ fontSize: '1.4rem', color: 'text.secondary' }}>Thông tin xuất hóa đơn</Typography>;
+        return <p className="text-sm text-muted-foreground">Thông tin xuất hóa đơn</p>;
     }
 
     const handleExpand = () => {
@@ -61,76 +32,62 @@ export default function InvoiceRequestDetail() {
     };
 
     return (
-        <Stack sx={{ position: 'relative', mt: 2 }}>
+        <div className="relative mt-2 flex flex-col">
             <DetailItem label="Tên khách hàng" value={invoiceRequest.customer_name || '-'} />
             <DetailItem label="Địa chỉ" value={invoiceRequest.customer_address || '-'} />
             <DetailItem label="Mã số thuế" value={invoiceRequest.customer_tax_code || '-'} />
-            <Typography variant="h6" sx={{ fontWeight: 'bold', mb: 1, fontSize: '1.4rem' }}>
+            <h3 className="mb-2 mt-2 text-sm font-bold text-foreground">
                 DANH SÁCH HÀNG HÓA XUẤT HÓA ĐƠN
-            </Typography>
-            <TableContainer
-                component={Paper}
-                sx={{
-                    boxShadow: 2,
-                    position: 'relative',
-                }}
-            >
-                <Table
-                    size="small"
-                    sx={{
-                        border: '1px solid #bdbdbd',
-                        '& th, & td': {
-                            border: '1px solid #bdbdbd',
-                        },
-                        borderCollapse: 'collapse',
-                    }}
-                >
-                    <TableHead>
-                        <TableRow>
-                            <TableCell sx={{ fontWeight: 'bold', fontSize: '14px' }}>Mặt hàng</TableCell>
-                            <TableCell sx={{ fontWeight: 'bold', fontSize: '14px' }}>Số lượng</TableCell>
-                            <TableCell sx={{ fontWeight: 'bold', fontSize: '14px' }}>Đơn giá(Chưa VAT)</TableCell>
-                            <TableCell sx={{ fontWeight: 'bold', fontSize: '14px' }}>Ghi chú</TableCell>
+            </h3>
+            <div className="relative overflow-hidden rounded-lg border bg-card shadow-sm">
+                <Table className="border-collapse [&_td]:border [&_th]:border">
+                    <TableHeader>
+                        <TableRow className="bg-muted/50">
+                            <TableHead className="font-bold">Mặt hàng</TableHead>
+                            <TableHead className="font-bold">Số lượng</TableHead>
+                            <TableHead className="font-bold">Đơn giá(Chưa VAT)</TableHead>
+                            <TableHead className="font-bold">Ghi chú</TableHead>
                         </TableRow>
-                    </TableHead>
+                    </TableHeader>
                     <TableBody>
-                        {invoiceRequest.items.map((item) => (
+                        {invoiceRequest.items?.map((item: any) => (
                             <TableRow key={item.id}>
-                                <TableCell sx={{ fontSize: '14px' }}>{item.product_name}</TableCell>
-                                <TableCell sx={{ fontSize: '14px' }}>
-                                    {Number(item.quantity).toLocaleString('vi-VN', { minimumFractionDigits: 0, maximumFractionDigits: 3 })}
+                                <TableCell className="whitespace-normal">{item.product_name}</TableCell>
+                                <TableCell>
+                                    {Number(item.quantity).toLocaleString('vi-VN', {
+                                        minimumFractionDigits: 0,
+                                        maximumFractionDigits: 3,
+                                    })}
                                 </TableCell>
-                                <TableCell sx={{ fontSize: '14px' }}>
-                                    {Number(item.unit_price).toLocaleString('vi-VN', { minimumFractionDigits: 0, maximumFractionDigits: 3 })}
+                                <TableCell>
+                                    {Number(item.unit_price).toLocaleString('vi-VN', {
+                                        minimumFractionDigits: 0,
+                                        maximumFractionDigits: 3,
+                                    })}
                                 </TableCell>
-                                <TableCell sx={{ fontSize: '14px' }}>{item.note}</TableCell>
+                                <TableCell className="whitespace-normal">{item.note}</TableCell>
                             </TableRow>
                         ))}
                     </TableBody>
                 </Table>
                 {/* Nút mở rộng ở góc dưới phải */}
-                <IconButton
-                    size="small"
+                <Button
+                    type="button"
+                    variant="outline"
+                    size="icon"
                     onClick={handleExpand}
-                    sx={{
-                        position: 'absolute',
-                        bottom: 8,
-                        right: 8,
-                        background: '#fff',
-                        border: '1px solid #1976d2',
-                        boxShadow: 1,
-                        zIndex: 2,
-                        '&:hover': {
-                            background: '#e3f2fd',
-                        },
-                    }}
+                    aria-label="Mở rộng danh sách hàng hóa xuất hóa đơn"
+                    className="absolute right-2 bottom-2 z-10 size-8 border-primary bg-background text-primary shadow-sm hover:bg-accent"
                 >
-                    <OpenInFullIcon fontSize="small" color="primary" />
-                </IconButton>
-            </TableContainer>
-            <Dialog open={openExpand} onClose={handleCloseExpand} maxWidth="lg" fullWidth>
-                <InvoiceRequestDetailExpand />
+                    <Maximize2 className="size-4" />
+                </Button>
+            </div>
+            <Dialog open={openExpand} onOpenChange={(open) => !open && handleCloseExpand()}>
+                <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-5xl">
+                    <DialogTitle className="sr-only">DANH SÁCH HÀNG HÓA XUẤT HÓA ĐƠN</DialogTitle>
+                    <InvoiceRequestDetailExpand />
+                </DialogContent>
             </Dialog>
-        </Stack>
+        </div>
     );
 }

@@ -1,19 +1,20 @@
 import React from 'react';
+import { Pencil, Trash2 } from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import {
-    Box,
-    Paper,
     Table,
     TableBody,
     TableCell,
-    TableContainer,
     TableHead,
+    TableHeader,
     TableRow,
-    Chip,
-    IconButton,
+} from '@/components/ui/table';
+import {
     Tooltip,
-} from '@mui/material';
-import EditIcon from '@mui/icons-material/Edit';
-import DeleteIcon from '@mui/icons-material/Delete';
+    TooltipContent,
+    TooltipTrigger,
+} from '@/components/ui/tooltip';
 
 interface RolesTabProps {
     roles: any[];
@@ -23,84 +24,91 @@ interface RolesTabProps {
 
 const RolesTab: React.FC<RolesTabProps> = ({ roles, onEditRole, onDeleteRole }) => {
     return (
-        <Box sx={{ p: 3 }}>
-            <TableContainer
-                component={Paper}
-                elevation={0}
-                sx={{ border: '1px solid #e2e8f0', borderRadius: 2 }}
-            >
+        <div className="p-6">
+            <div className="overflow-x-auto rounded-xl border border-border bg-card shadow-xs">
                 <Table>
-                    <TableHead sx={{ backgroundColor: '#f8fafc' }}>
-                        <TableRow>
-                            <TableCell sx={{ fontWeight: 'bold' }}>Tên vai trò</TableCell>
-                            <TableCell sx={{ fontWeight: 'bold' }}>Mã vai trò</TableCell>
-                            <TableCell sx={{ fontWeight: 'bold' }}>Mô tả nhiệm vụ</TableCell>
-                            <TableCell sx={{ fontWeight: 'bold' }}>Loại vai trò</TableCell>
-                            <TableCell sx={{ fontWeight: 'bold' }}>Số quyền gán</TableCell>
-                            <TableCell sx={{ fontWeight: 'bold', textAlign: 'right' }}>Thao tác</TableCell>
+                    <TableHeader className="bg-muted">
+                        <TableRow className="hover:bg-transparent">
+                            <TableHead className="font-bold text-foreground">Tên vai trò</TableHead>
+                            <TableHead className="font-bold text-foreground">Mã vai trò</TableHead>
+                            <TableHead className="font-bold text-foreground">Mô tả nhiệm vụ</TableHead>
+                            <TableHead className="font-bold text-foreground">Loại vai trò</TableHead>
+                            <TableHead className="font-bold text-foreground">Số quyền gán</TableHead>
+                            <TableHead className="text-right font-bold text-foreground">Thao tác</TableHead>
                         </TableRow>
-                    </TableHead>
+                    </TableHeader>
                     <TableBody>
                         {roles.map((role) => (
-                            <TableRow key={role.id} hover>
-                                <TableCell sx={{ fontWeight: '600', color: '#1e293b' }}>
+                            <TableRow key={role.id}>
+                                <TableCell className="font-semibold text-foreground">
                                     {role.name}
                                 </TableCell>
                                 <TableCell>
-                                    <Chip
-                                        label={role.code}
-                                        size="small"
-                                        sx={{
-                                            fontFamily: 'monospace',
-                                            fontWeight: 'bold',
-                                            backgroundColor: '#f1f5f9',
-                                        }}
-                                    />
+                                    <Badge
+                                        variant="secondary"
+                                        className="bg-slate-100 font-mono font-bold text-slate-800"
+                                    >
+                                        {role.code}
+                                    </Badge>
                                 </TableCell>
-                                <TableCell sx={{ color: '#475569' }}>{role.description || '-'}</TableCell>
-                                <TableCell>
-                                    <Chip
-                                        label={role.is_system ? 'Mặc định hệ thống' : 'Tùy chỉnh'}
-                                        color={role.is_system ? 'primary' : 'default'}
-                                        size="small"
-                                        variant={role.is_system ? 'filled' : 'outlined'}
-                                    />
+                                <TableCell className="whitespace-normal text-muted-foreground">
+                                    {role.description || '-'}
                                 </TableCell>
                                 <TableCell>
-                                    <Chip
-                                        label={`${role.permissions?.length || 0} quyền`}
-                                        size="small"
-                                        sx={{ bgcolor: '#ecfdf5', color: '#047857', fontWeight: 'bold' }}
-                                    />
+                                    <Badge variant={role.is_system ? 'default' : 'outline'}>
+                                        {role.is_system ? 'Mặc định hệ thống' : 'Tùy chỉnh'}
+                                    </Badge>
                                 </TableCell>
-                                <TableCell sx={{ textAlign: 'right' }}>
-                                    <Tooltip title="Chỉnh sửa vai trò">
-                                        <IconButton
-                                            color="primary"
-                                            aria-label={`Chỉnh sửa vai trò ${role.name}`}
-                                            onClick={() => onEditRole(role)}
-                                        >
-                                            <EditIcon fontSize="small" />
-                                        </IconButton>
-                                    </Tooltip>
-                                    {!role.is_system && (
-                                        <Tooltip title="Xóa vai trò">
-                                            <IconButton
-                                                color="error"
-                                                aria-label={`Xóa vai trò ${role.name}`}
-                                                onClick={() => onDeleteRole(role)}
-                                            >
-                                                <DeleteIcon fontSize="small" />
-                                            </IconButton>
+                                <TableCell>
+                                    <Badge
+                                        variant="secondary"
+                                        className="bg-success-soft font-bold text-success"
+                                    >
+                                        {role.permissions?.length || 0} quyền
+                                    </Badge>
+                                </TableCell>
+                                <TableCell className="text-right">
+                                    <div className="inline-flex items-center justify-end gap-1">
+                                        <Tooltip>
+                                            <TooltipTrigger asChild>
+                                                <Button
+                                                    type="button"
+                                                    variant="ghost"
+                                                    size="icon-sm"
+                                                    className="text-primary hover:bg-primary/10 hover:text-primary"
+                                                    aria-label={`Chỉnh sửa vai trò ${role.name}`}
+                                                    onClick={() => onEditRole(role)}
+                                                >
+                                                    <Pencil className="size-4" />
+                                                </Button>
+                                            </TooltipTrigger>
+                                            <TooltipContent>Chỉnh sửa vai trò</TooltipContent>
                                         </Tooltip>
-                                    )}
+                                        {!role.is_system && (
+                                            <Tooltip>
+                                                <TooltipTrigger asChild>
+                                                    <Button
+                                                        type="button"
+                                                        variant="ghost"
+                                                        size="icon-sm"
+                                                        className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                                                        aria-label={`Xóa vai trò ${role.name}`}
+                                                        onClick={() => onDeleteRole(role)}
+                                                    >
+                                                        <Trash2 className="size-4" />
+                                                    </Button>
+                                                </TooltipTrigger>
+                                                <TooltipContent>Xóa vai trò</TooltipContent>
+                                            </Tooltip>
+                                        )}
+                                    </div>
                                 </TableCell>
                             </TableRow>
                         ))}
                     </TableBody>
                 </Table>
-            </TableContainer>
-        </Box>
+            </div>
+        </div>
     );
 };
 

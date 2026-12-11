@@ -1,30 +1,24 @@
 import React, { useState, useMemo, useDeferredValue } from 'react';
+import { Plus, Pencil, Trash2, Search, GitBranch } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Badge } from '@/components/ui/badge';
 import {
-    Box,
-    Typography,
-    Paper,
-    Button,
     Table,
     TableBody,
     TableCell,
-    TableContainer,
     TableHead,
+    TableHeader,
     TableRow,
-    Chip,
-    IconButton,
-    TextField,
-    InputAdornment,
-    Tooltip,
-    MenuItem,
+} from '@/components/ui/table';
+import {
     Select,
-    FormControl,
-    InputLabel,
-} from '@mui/material';
-import AddIcon from '@mui/icons-material/Add';
-import EditIcon from '@mui/icons-material/Edit';
-import DeleteIcon from '@mui/icons-material/Delete';
-import SearchIcon from '@mui/icons-material/Search';
-import AccountTreeIcon from '@mui/icons-material/AccountTree';
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from '@/components/ui/select';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { getApproverTypeShortLabel } from '../../constants/workflow.constants';
 import { getEffectiveFormFields, getCustomExtraFields } from '../../constants/defaultFormSchemas.constants';
 
@@ -68,79 +62,58 @@ const RequestTypesTab: React.FC<RequestTypesTabProps> = ({
     }, [requestTypes, deferredSearch, selectedDeptFilter]);
 
     return (
-        <Box sx={{ p: { xs: 1.5, sm: 2.5, md: 3 } }}>
-            <Box
-                sx={{
-                    display: 'flex',
-                    gap: 2,
-                    mb: 2.5,
-                    flexWrap: 'wrap',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                }}
-            >
-                <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap', flex: 1 }}>
-                    <TextField
-                        size="small"
-                        placeholder="Tìm loại đề nghị theo tên hoặc đường dẫn..."
-                        value={searchTerm}
-                        onChange={(e) => setSearchTerm(e.target.value)}
-                        InputProps={{
-                            startAdornment: (
-                                <InputAdornment position="start">
-                                    <SearchIcon fontSize="small" aria-hidden="true" />
-                                </InputAdornment>
-                            ),
-                        }}
-                        sx={{ minWidth: { xs: '100%', sm: 280, md: 320 }, flex: { xs: '1 1 100%', sm: '0 1 auto' }, bgcolor: '#fff' }}
-                    />
+        <div className="p-3 sm:p-5 md:p-6">
+            <div className="mb-5 flex flex-wrap items-center justify-between gap-4">
+                <div className="flex flex-1 flex-wrap gap-3">
+                    <div className="relative min-w-0 flex-[1_1_100%] sm:min-w-[280px] sm:flex-[0_1_auto] md:min-w-[320px]">
+                        <Search
+                            className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+                            aria-hidden="true"
+                        />
+                        <Input
+                            placeholder="Tìm loại đề nghị theo tên hoặc đường dẫn..."
+                            value={searchTerm}
+                            onChange={(e) => setSearchTerm(e.target.value)}
+                            className="bg-card pl-9"
+                        />
+                    </div>
 
-                    <FormControl size="small" sx={{ minWidth: { xs: '100%', sm: 190 }, flex: { xs: '1 1 100%', sm: '0 1 auto' }, bgcolor: '#fff' }}>
-                        <InputLabel>Lọc theo phòng ban</InputLabel>
-                        <Select
-                            value={selectedDeptFilter}
-                            label="Lọc theo phòng ban"
-                            onChange={(e) => setSelectedDeptFilter(e.target.value)}
-                        >
-                            <MenuItem value="ALL">Tất cả phòng ban</MenuItem>
-                            {departmentsList.map((dept) => (
-                                <MenuItem key={dept} value={dept}>
-                                    {dept}
-                                </MenuItem>
-                            ))}
+                    <div className="min-w-0 flex-[1_1_100%] sm:min-w-[190px] sm:flex-[0_1_auto]">
+                        <Select value={selectedDeptFilter} onValueChange={setSelectedDeptFilter}>
+                            <SelectTrigger className="w-full bg-card sm:w-[210px]" aria-label="Lọc theo phòng ban">
+                                <SelectValue placeholder="Lọc theo phòng ban" />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="ALL">Tất cả phòng ban</SelectItem>
+                                {departmentsList.filter(Boolean).map((dept) => (
+                                    <SelectItem key={dept} value={dept}>
+                                        {dept}
+                                    </SelectItem>
+                                ))}
+                            </SelectContent>
                         </Select>
-                    </FormControl>
-                </Box>
+                    </div>
+                </div>
 
-                <Button
-                    variant="contained"
-                    startIcon={<AddIcon aria-hidden="true" />}
-                    onClick={onCreateRequestType}
-                    sx={{ textTransform: 'none', fontWeight: 600 }}
-                >
+                <Button onClick={onCreateRequestType} className="font-semibold">
+                    <Plus className="size-4" aria-hidden="true" />
                     Thêm Loại Đề Nghị
                 </Button>
-            </Box>
+            </div>
 
-            <TableContainer
-                component={Paper}
-                elevation={0}
-                sx={{ border: '1px solid #e2e8f0', borderRadius: 2 }}
-            >
+            <div className="overflow-hidden rounded-xl border border-border bg-card shadow-xs">
                 <Table>
-                    <TableHead sx={{ backgroundColor: '#f8fafc' }}>
-                        <TableRow>
-                            <TableCell sx={{ fontWeight: 'bold', width: 70 }}>ID</TableCell>
-                            <TableCell sx={{ fontWeight: 'bold', width: 240 }}>Loại Đề Nghị</TableCell>
-                            <TableCell sx={{ fontWeight: 'bold', width: 150 }}>Phòng Ban Tiếp Nhận</TableCell>
-                            <TableCell sx={{ fontWeight: 'bold', width: 140 }}>Biểu Mẫu Form</TableCell>
-                            <TableCell sx={{ fontWeight: 'bold' }}>Quy Trình & Các Cấp Duyệt</TableCell>
-                            <TableCell sx={{ fontWeight: 'bold', width: 130 }}>Thời Hạn</TableCell>
-                            <TableCell sx={{ fontWeight: 'bold', width: 180, textAlign: 'center' }}>
-                                Thao Tác
-                            </TableCell>
+                    <TableHeader className="bg-muted">
+                        <TableRow className="hover:bg-muted">
+                            <TableHead className="w-[70px] font-bold">ID</TableHead>
+                            <TableHead className="w-[240px] font-bold">Loại Đề Nghị</TableHead>
+                            <TableHead className="w-[150px] font-bold">Phòng Ban Tiếp Nhận</TableHead>
+                            <TableHead className="w-[140px] font-bold">Biểu Mẫu Form</TableHead>
+                            <TableHead className="font-bold">Quy Trình &amp; Các Cấp Duyệt</TableHead>
+                            <TableHead className="w-[130px] font-bold">Thời Hạn</TableHead>
+                            <TableHead className="w-[180px] text-center font-bold">Thao Tác</TableHead>
                         </TableRow>
-                    </TableHead>
+                    </TableHeader>
                     <TableBody>
                         {filteredRequestTypes.map((rt) => {
                             const wf = workflows.find((w) => w.request_type_id === Number(rt.id));
@@ -148,222 +121,190 @@ const RequestTypesTab: React.FC<RequestTypesTabProps> = ({
                             const effectiveFields = getEffectiveFormFields(rt);
                             const customExtraFields = getCustomExtraFields(rt);
                             const totalFieldsCount = effectiveFields.length;
+                            const currentDept = rt.despartmentName || rt.departmentName || 'Chung';
 
                             return (
-                                <TableRow key={rt.id} hover>
-                                    <TableCell sx={{ fontWeight: 'bold', color: '#64748b' }}>
-                                        #{rt.id}
-                                    </TableCell>
-                                    <TableCell>
-                                        <Typography fontWeight="600" sx={{ color: '#0f172a' }}>
-                                            {rt.name}
-                                        </Typography>
-                                        <Typography
-                                            variant="caption"
-                                            sx={{ color: '#2563eb', fontFamily: 'monospace' }}
-                                        >
-                                            {rt.path || '-'}
-                                        </Typography>
+                                <TableRow key={rt.id}>
+                                    <TableCell className="font-bold text-muted-foreground">#{rt.id}</TableCell>
+                                    <TableCell className="whitespace-normal">
+                                        <p className="text-sm font-semibold text-foreground">{rt.name}</p>
+                                        <span className="font-mono text-xs text-blue-600">{rt.path || '-'}</span>
                                     </TableCell>
                                     <TableCell>
                                         {onQuickChangeDepartment ? (
-                                            <Tooltip title="Bấm để chuyển nhanh đề nghị này sang phòng ban khác" arrow>
-                                                <Select
-                                                    size="small"
-                                                    value={rt.despartmentName || rt.departmentName || 'Chung'}
-                                                    onChange={(e) => {
-                                                        const newDept = e.target.value;
-                                                        const currentDept =
-                                                            rt.despartmentName || rt.departmentName || 'Chung';
-                                                        if (newDept && newDept !== currentDept) {
-                                                            onQuickChangeDepartment(Number(rt.id), newDept);
-                                                        }
-                                                    }}
-                                                    sx={{
-                                                        fontSize: '0.8rem',
-                                                        fontWeight: 700,
-                                                        height: 30,
-                                                        minWidth: 135,
-                                                        bgcolor: '#F8FAFC',
-                                                        borderRadius: 1.5,
-                                                        '& .MuiSelect-select': {
-                                                            py: 0.4,
-                                                            px: 1.2,
-                                                        },
-                                                    }}
-                                                >
-                                                    {Array.from(
-                                                        new Set([
-                                                            ...departmentsList,
-                                                            rt.despartmentName || rt.departmentName || 'Chung',
-                                                        ]),
-                                                    ).map((deptName) => (
-                                                        <MenuItem
-                                                            key={deptName}
-                                                            value={deptName}
-                                                            sx={{ fontSize: '0.85rem', fontWeight: 600 }}
+                                            <Tooltip>
+                                                <TooltipTrigger asChild>
+                                                    <div className="inline-block">
+                                                        <Select
+                                                            value={currentDept}
+                                                            onValueChange={(newDept) => {
+                                                                if (newDept && newDept !== currentDept) {
+                                                                    onQuickChangeDepartment(Number(rt.id), newDept);
+                                                                }
+                                                            }}
                                                         >
-                                                            {deptName}
-                                                        </MenuItem>
-                                                    ))}
-                                                </Select>
+                                                            <SelectTrigger
+                                                                size="sm"
+                                                                className="min-w-[135px] bg-muted text-xs font-bold"
+                                                            >
+                                                                <SelectValue />
+                                                            </SelectTrigger>
+                                                            <SelectContent>
+                                                                {Array.from(
+                                                                    new Set([...departmentsList.filter(Boolean), currentDept]),
+                                                                ).map((deptName) => (
+                                                                    <SelectItem
+                                                                        key={deptName}
+                                                                        value={deptName}
+                                                                        className="text-xs font-semibold"
+                                                                    >
+                                                                        {deptName}
+                                                                    </SelectItem>
+                                                                ))}
+                                                            </SelectContent>
+                                                        </Select>
+                                                    </div>
+                                                </TooltipTrigger>
+                                                <TooltipContent>
+                                                    Bấm để chuyển nhanh đề nghị này sang phòng ban khác
+                                                </TooltipContent>
                                             </Tooltip>
                                         ) : (
-                                            <Chip
-                                                label={rt.despartmentName || rt.departmentName || 'Chung'}
-                                                size="small"
-                                                variant="outlined"
-                                                sx={{ fontWeight: 600, fontSize: '0.75rem' }}
-                                            />
+                                            <Badge variant="outline" className="text-xs font-semibold">
+                                                {currentDept}
+                                            </Badge>
                                         )}
                                     </TableCell>
                                     <TableCell>
                                         {totalFieldsCount > 0 ? (
-                                            <Tooltip
-                                                title={effectiveFields
-                                                    .map((f) => `• ${f.label} (${f.name})`)
-                                                    .join('\n')}
-                                                arrow
-                                            >
-                                                <Chip
-                                                    label={
-                                                        customExtraFields.length > 0 &&
+                                            <Tooltip>
+                                                <TooltipTrigger asChild>
+                                                    <Badge
+                                                        variant={rt.form_schema ? 'default' : 'outline'}
+                                                        className={
+                                                            rt.form_schema
+                                                                ? 'text-xs font-semibold'
+                                                                : 'border-primary/40 text-xs font-semibold text-primary'
+                                                        }
+                                                    >
+                                                        {customExtraFields.length > 0 &&
                                                         customExtraFields.length < totalFieldsCount
                                                             ? `${totalFieldsCount} trường (+${customExtraFields.length} mới)`
-                                                            : `${totalFieldsCount} trường dữ liệu`
-                                                    }
-                                                    size="small"
-                                                    color="primary"
-                                                    variant={rt.form_schema ? 'filled' : 'outlined'}
-                                                    sx={{ fontWeight: 600, fontSize: '0.75rem' }}
-                                                />
+                                                            : `${totalFieldsCount} trường dữ liệu`}
+                                                    </Badge>
+                                                </TooltipTrigger>
+                                                <TooltipContent className="max-w-xs whitespace-pre-line">
+                                                    {effectiveFields
+                                                        .map((f) => `• ${f.label} (${f.name})`)
+                                                        .join('\n')}
+                                                </TooltipContent>
                                             </Tooltip>
                                         ) : (
-                                            <Chip
-                                                label="Biểu mẫu chuẩn"
-                                                size="small"
-                                                variant="outlined"
-                                                sx={{ color: '#64748b', fontSize: '0.75rem' }}
-                                            />
+                                            <Badge variant="outline" className="text-xs text-muted-foreground">
+                                                Biểu mẫu chuẩn
+                                            </Badge>
                                         )}
                                     </TableCell>
-                                    <TableCell>
+                                    <TableCell className="whitespace-normal">
                                         {stepsList.length === 0 ? (
-                                            <Chip label="Chưa thiết lập cấp duyệt" size="small" color="default" />
+                                            <Badge variant="secondary">Chưa thiết lập cấp duyệt</Badge>
                                         ) : (
-                                            <Box
-                                                sx={{
-                                                    display: 'flex',
-                                                    alignItems: 'center',
-                                                    flexWrap: 'wrap',
-                                                    gap: 0.8,
-                                                }}
-                                            >
+                                            <div className="flex flex-wrap items-center gap-1.5">
                                                 {stepsList.map((step: any, sIdx: number) => (
                                                     <React.Fragment key={sIdx}>
-                                                        <Chip
-                                                            size="small"
-                                                            label={`Cấp ${step.step}: ${
+                                                        <Badge
+                                                            variant="outline"
+                                                            className={
+                                                                sIdx === 0
+                                                                    ? 'border-sky-200 bg-info-soft text-xs font-semibold text-sky-700'
+                                                                    : sIdx === stepsList.length - 1
+                                                                    ? 'border-amber-200 bg-warning-soft text-xs font-semibold text-amber-800'
+                                                                    : 'border-border bg-secondary text-xs font-semibold text-slate-700'
+                                                            }
+                                                        >
+                                                            {`Cấp ${step.step}: ${
                                                                 step.title ||
                                                                 getApproverTypeShortLabel(step.approver_type)
                                                             }`}
-                                                            sx={{
-                                                                backgroundColor:
-                                                                    sIdx === 0
-                                                                        ? '#e0f2fe'
-                                                                        : sIdx === stepsList.length - 1
-                                                                        ? '#fef3c7'
-                                                                        : '#f1f5f9',
-                                                                color:
-                                                                    sIdx === 0
-                                                                        ? '#0369a1'
-                                                                        : sIdx === stepsList.length - 1
-                                                                        ? '#92400e'
-                                                                        : '#334155',
-                                                                fontWeight: 600,
-                                                                fontSize: '0.75rem',
-                                                                border: '1px solid rgba(0,0,0,0.06)',
-                                                            }}
-                                                        />
+                                                        </Badge>
                                                         {sIdx < stepsList.length - 1 && (
-                                                            <Typography
-                                                                variant="caption"
+                                                            <span
                                                                 aria-hidden="true"
-                                                                sx={{ color: '#94a3b8', fontWeight: 'bold' }}
+                                                                className="text-xs font-bold text-muted-foreground"
                                                             >
                                                                 ➔
-                                                            </Typography>
+                                                            </span>
                                                         )}
                                                     </React.Fragment>
                                                 ))}
-                                            </Box>
+                                            </div>
                                         )}
                                     </TableCell>
                                     <TableCell>
-                                        <Typography variant="body2" fontWeight="600">
+                                        <p className="text-sm font-semibold text-foreground">
                                             {rt.approval_deadline_hours || 24}h
-                                        </Typography>
-                                        <Typography variant="caption" color="text.secondary">
+                                        </p>
+                                        <span className="text-xs text-muted-foreground">
                                             {rt.approval_type === 'parallel' ? 'Đồng thời' : 'Tuần tự'}
-                                        </Typography>
+                                        </span>
                                     </TableCell>
-                                    <TableCell sx={{ textAlign: 'center' }}>
-                                        <Box sx={{ display: 'flex', gap: 0.5, justifyContent: 'center' }}>
+                                    <TableCell className="text-center">
+                                        <div className="flex items-center justify-center gap-1">
                                             <Button
-                                                variant="contained"
-                                                size="small"
-                                                startIcon={<EditIcon aria-hidden="true" />}
+                                                size="sm"
                                                 onClick={() => onEditRequestType(rt)}
-                                                sx={{
-                                                    textTransform: 'none',
-                                                    fontSize: '0.75rem',
-                                                    fontWeight: 600,
-                                                    borderRadius: 1.5,
-                                                    backgroundColor: '#0284c7',
-                                                    '&:hover': { backgroundColor: '#0369a1' },
-                                                }}
+                                                className="bg-sky-600 text-xs font-semibold text-white hover:bg-sky-700"
                                             >
+                                                <Pencil className="size-3.5" aria-hidden="true" />
                                                 Sửa Form
                                             </Button>
-                                            <Tooltip title="Cấu hình luồng duyệt chi tiết">
-                                                <IconButton
-                                                    size="small"
-                                                    color="primary"
-                                                    aria-label={`Cấu hình luồng duyệt cho ${rt.name}`}
-                                                    onClick={() =>
-                                                        onConfigureWorkflow(
-                                                            wf || {
-                                                                request_type_id: rt.id,
-                                                                request_type_name: rt.name,
-                                                                department_name:
-                                                                    rt.despartmentName || rt.departmentName,
-                                                                steps: [],
-                                                            },
-                                                        )
-                                                    }
-                                                >
-                                                    <AccountTreeIcon fontSize="small" />
-                                                </IconButton>
+                                            <Tooltip>
+                                                <TooltipTrigger asChild>
+                                                    <Button
+                                                        variant="ghost"
+                                                        size="icon-sm"
+                                                        className="text-primary hover:text-primary"
+                                                        aria-label={`Cấu hình luồng duyệt cho ${rt.name}`}
+                                                        onClick={() =>
+                                                            onConfigureWorkflow(
+                                                                wf || {
+                                                                    request_type_id: rt.id,
+                                                                    request_type_name: rt.name,
+                                                                    department_name:
+                                                                        rt.despartmentName || rt.departmentName,
+                                                                    steps: [],
+                                                                },
+                                                            )
+                                                        }
+                                                    >
+                                                        <GitBranch className="size-4" aria-hidden="true" />
+                                                    </Button>
+                                                </TooltipTrigger>
+                                                <TooltipContent>Cấu hình luồng duyệt chi tiết</TooltipContent>
                                             </Tooltip>
-                                            <Tooltip title="Xóa loại đề nghị">
-                                                <IconButton
-                                                    size="small"
-                                                    color="error"
-                                                    aria-label={`Xóa loại đề nghị ${rt.name}`}
-                                                    onClick={() => onDeleteRequestType(rt)}
-                                                >
-                                                    <DeleteIcon fontSize="small" />
-                                                </IconButton>
+                                            <Tooltip>
+                                                <TooltipTrigger asChild>
+                                                    <Button
+                                                        variant="ghost"
+                                                        size="icon-sm"
+                                                        className="text-destructive hover:bg-danger-soft hover:text-destructive"
+                                                        aria-label={`Xóa loại đề nghị ${rt.name}`}
+                                                        onClick={() => onDeleteRequestType(rt)}
+                                                    >
+                                                        <Trash2 className="size-4" aria-hidden="true" />
+                                                    </Button>
+                                                </TooltipTrigger>
+                                                <TooltipContent>Xóa loại đề nghị</TooltipContent>
                                             </Tooltip>
-                                        </Box>
+                                        </div>
                                     </TableCell>
                                 </TableRow>
                             );
                         })}
                     </TableBody>
                 </Table>
-            </TableContainer>
-        </Box>
+            </div>
+        </div>
     );
 };
 

@@ -1,26 +1,38 @@
-import { useState } from 'react';
-import { Box, Button, Stack, TextField, Typography, Select, MenuItem, FormControl, InputLabel } from '@mui/material';
+import { useState, useId } from 'react';
 import { useSelector } from 'react-redux';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from '@/components/ui/select';
 import { exportsReportService } from '../../../services/exportsFileService';
+
 const statusOptions = ['Tất cả', 'Đang chờ duyệt', 'Đã chấp nhận', 'Đã từ chối'];
 
-const statusMap = {
+const statusMap: Record<string, string> = {
     'Tất cả': 'all',
     'Đang chờ duyệt': 'pending',
     'Đã chấp nhận': 'approved',
     'Đã từ chối': 'rejected',
 };
 
-function ExportReportForm({ onClose }) {
-    const userInfo = useSelector((state) => state.user.userInfo);
-    const requestTypeId = useSelector((state) => state.requestId.requestTypeId);
+function ExportReportForm({ onClose }: { onClose: () => void }) {
+    const baseId = useId();
+    const userInfo = useSelector((state: any) => state.user.userInfo);
+    const requestTypeId = useSelector((state: any) => state.requestId.requestTypeId);
 
     const [formData, setFormData] = useState({
         startDate: '',
         endDate: '',
         status: 'all', // Thêm trường trạng thái mặc định
     });
-    const handleSubmit = async (event) => {
+
+    const handleSubmit = async (event: React.FormEvent) => {
         event.preventDefault();
         await exportsReportService({
             ...formData,
@@ -28,9 +40,9 @@ function ExportReportForm({ onClose }) {
             requestTypeId: requestTypeId,
         });
         onClose(); // Close the form after submission
-        // Handle form submission logic here
     };
-    const handleChange = (event) => {
+
+    const handleChange = (event: React.ChangeEvent<HTMLInputElement>) => {
         const { name, value } = event.target;
         setFormData((prevData) => ({
             ...prevData,
@@ -38,131 +50,107 @@ function ExportReportForm({ onClose }) {
         }));
     };
 
+    const startDateError = !formData.startDate ? 'Ngày bắt đầu không được để trống' : '';
+    const endDateError =
+        !formData.endDate || formData.endDate < formData.startDate
+            ? 'Ngày kết thúc phải lớn hơn hoặc bằng ngày bắt đầu'
+            : '';
+
     return (
-        <Box
-            component="form"
+        <form
             onSubmit={handleSubmit}
             noValidate
             autoComplete="off"
-            sx={{
-                display: 'flex',
-                flexDirection: 'column',
-                gap: 1.5,
-                width: '100%',
-                margin: '0 auto',
-                backgroundColor: 'background.paper',
-                padding: 2,
-                borderRadius: 2,
-                boxShadow: 1,
-            }}
+            className="flex w-full flex-col gap-4 rounded-lg bg-card p-6"
         >
-            <Typography variant="h4" textAlign={'center'} sx={{ fontSize: '2.5rem' }} color="primary.main">
-                XUẤT BÁO CÁO
-            </Typography>
-            {/* Thêm trường chọn trạng thái ở đây */}
-            <Stack direction="row" alignItems="center" spacing={2}>
-                <Typography sx={{ minWidth: 120, fontSize: '1.4rem' }}>Từ ngày: (*)</Typography>
-                <TextField
-                    fullWidth
-                    name="startDate"
-                    required
-                    type="date"
-                    value={formData.startDate || ''}
-                    onChange={handleChange}
-                    size="medium"
-                    inputProps={{
-                        style: { fontSize: '1.4rem' },
-                    }}
-                    error={!formData.startDate}
-                    helperText={!formData.startDate ? 'Ngày bắt đầu không được để trống' : ''}
-                />
-            </Stack>
-            <Stack direction="row" alignItems="center" spacing={2}>
-                <Typography sx={{ minWidth: 120, fontSize: '1.4rem' }}>Đến ngày: (*)</Typography>
-                <TextField
-                    fullWidth
-                    name="endDate"
-                    type="date"
-                    required
-                    value={formData.endDate || ''}
-                    onChange={handleChange}
-                    size="medium"
-                    inputProps={{
-                        style: { fontSize: '1.4rem' },
-                    }}
-                    error={!formData.endDate || formData.endDate < formData.startDate}
-                    helperText={
-                        !formData.endDate || formData.endDate < formData.startDate
-                            ? 'Ngày kết thúc phải lớn hơn hoặc bằng ngày bắt đầu'
-                            : ''
-                    }
-                />
-            </Stack>
-            <Stack direction="row" alignItems="center" spacing={2}>
-                <Typography sx={{ minWidth: 120, fontSize: '1.4rem' }}>Trạng thái:</Typography>
-                <FormControl fullWidth size="medium">
-                    <InputLabel id="status-label" sx={{ fontSize: '1.4rem' }}>
-                        Trạng thái
-                    </InputLabel>
-                    <Select
-                        labelId="status-label"
-                        name="status"
-                        value={formData.status}
-                        label="Trạng thái"
+            <h2 className="text-center text-xl font-bold text-primary">XUẤT BÁO CÁO</h2>
+
+            <div className="grid items-start gap-2 sm:grid-cols-[120px_minmax(0,1fr)]">
+                <Label htmlFor={`${baseId}-startDate`} className="text-sm sm:min-h-9">
+                    Từ ngày: (*)
+                </Label>
+                <div className="grid gap-1">
+                    <Input
+                        id={`${baseId}-startDate`}
+                        name="startDate"
+                        required
+                        type="date"
+                        value={formData.startDate || ''}
                         onChange={handleChange}
-                        sx={{ fontSize: '1.4rem' }}
-                    >
+                        aria-invalid={!!startDateError}
+                        aria-describedby={startDateError ? `${baseId}-startDate-error` : undefined}
+                    />
+                    {startDateError && (
+                        <p id={`${baseId}-startDate-error`} className="text-xs text-destructive">
+                            {startDateError}
+                        </p>
+                    )}
+                </div>
+            </div>
+
+            <div className="grid items-start gap-2 sm:grid-cols-[120px_minmax(0,1fr)]">
+                <Label htmlFor={`${baseId}-endDate`} className="text-sm sm:min-h-9">
+                    Đến ngày: (*)
+                </Label>
+                <div className="grid gap-1">
+                    <Input
+                        id={`${baseId}-endDate`}
+                        name="endDate"
+                        type="date"
+                        required
+                        value={formData.endDate || ''}
+                        onChange={handleChange}
+                        aria-invalid={!!endDateError}
+                        aria-describedby={endDateError ? `${baseId}-endDate-error` : undefined}
+                    />
+                    {endDateError && (
+                        <p id={`${baseId}-endDate-error`} className="text-xs text-destructive">
+                            {endDateError}
+                        </p>
+                    )}
+                </div>
+            </div>
+
+            <div className="grid items-center gap-2 sm:grid-cols-[120px_minmax(0,1fr)]">
+                <Label htmlFor={`${baseId}-status`} className="text-sm">
+                    Trạng thái:
+                </Label>
+                <Select
+                    value={formData.status}
+                    onValueChange={(value) =>
+                        setFormData((prevData) => ({
+                            ...prevData,
+                            status: value,
+                        }))
+                    }
+                >
+                    <SelectTrigger id={`${baseId}-status`} className="w-full bg-card">
+                        <SelectValue placeholder="Trạng thái" />
+                    </SelectTrigger>
+                    <SelectContent>
                         {statusOptions.map((option) => (
-                            <MenuItem key={option} value={statusMap[option]} sx={{ fontSize: '1.4rem' }}>
+                            <SelectItem key={option} value={statusMap[option]}>
                                 {option}
-                            </MenuItem>
+                            </SelectItem>
                         ))}
-                    </Select>
-                </FormControl>
-            </Stack>
-            <Stack
-                direction="row"
-                spacing={2}
-                sx={{
-                    mt: 2,
-                    justifyContent: 'center',
-                }}
-            >
+                    </SelectContent>
+                </Select>
+            </div>
+
+            <div className="mt-2 flex justify-center gap-3">
                 <Button
-                    fullWidth
-                    variant="outlined"
+                    type="button"
+                    variant="outline"
                     onClick={onClose}
-                    sx={{
-                        py: 0.8,
-                        maxWidth: 150,
-                        textTransform: 'none',
-                        color: 'error.main',
-                        borderColor: 'error.main',
-                        fontSize: '1.4rem',
-                        '&:hover': {
-                            borderColor: 'error.dark',
-                            bgcolor: 'error.lighter',
-                        },
-                    }}
+                    className="min-w-[140px] border-destructive text-destructive hover:bg-danger-soft hover:text-destructive"
                 >
                     Hủy
                 </Button>
-                <Button
-                    fullWidth
-                    type="submit"
-                    variant="contained"
-                    sx={{
-                        py: 0.8,
-                        maxWidth: 150,
-                        textTransform: 'none',
-                        fontSize: '1.4rem',
-                    }}
-                    color="primary"
-                >
+                <Button type="submit" className="min-w-[140px]">
                     Xuất Báo Cáo
                 </Button>
-            </Stack>
-        </Box>
+            </div>
+        </form>
     );
 }
 

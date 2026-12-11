@@ -1,26 +1,24 @@
 import React, { useState, useMemo, useDeferredValue } from 'react';
+import { Search, ShieldCheck } from 'lucide-react';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import {
-    Box,
-    Typography,
-    Paper,
-    Button,
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from '@/components/ui/select';
+import {
     Table,
     TableBody,
     TableCell,
-    TableContainer,
     TableHead,
+    TableHeader,
     TableRow,
-    Chip,
-    TextField,
-    InputAdornment,
-    Avatar,
-    MenuItem,
-    Select,
-    FormControl,
-    InputLabel,
-} from '@mui/material';
-import SearchIcon from '@mui/icons-material/Search';
-import SecurityIcon from '@mui/icons-material/Security';
+} from '@/components/ui/table';
 
 interface UsersRbacTabProps {
     users: any[];
@@ -51,131 +49,126 @@ const UsersRbacTab: React.FC<UsersRbacTabProps> = ({
     }, [users, deferredSearch, selectedDeptFilter]);
 
     return (
-        <Box sx={{ p: { xs: 1.5, sm: 2.5, md: 3 } }}>
-            <Box sx={{ display: 'flex', gap: 1.5, mb: 3, flexWrap: 'wrap', alignItems: 'center' }}>
-                <TextField
-                    size="small"
-                    placeholder="Tìm theo tên, email hoặc mã nhân viên..."
-                    value={searchTerm}
-                    onChange={(e) => setSearchTerm(e.target.value)}
-                    InputProps={{
-                        startAdornment: (
-                            <InputAdornment position="start">
-                                <SearchIcon fontSize="small" aria-hidden="true" />
-                            </InputAdornment>
-                        ),
-                    }}
-                    sx={{ minWidth: { xs: '100%', sm: 280, md: 320 }, flex: { xs: '1 1 100%', sm: '0 1 auto' }, bgcolor: '#fff' }}
-                />
+        <div className="p-3 sm:p-5 md:p-6">
+            <div className="mb-6 flex flex-wrap items-center gap-3">
+                <div className="relative w-full sm:w-72 md:w-80">
+                    <Search
+                        className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+                        aria-hidden="true"
+                    />
+                    <Input
+                        placeholder="Tìm theo tên, email hoặc mã nhân viên..."
+                        value={searchTerm}
+                        onChange={(e) => setSearchTerm(e.target.value)}
+                        className="bg-card pl-9"
+                    />
+                </div>
 
-                <FormControl size="small" sx={{ minWidth: { xs: '100%', sm: 190 }, flex: { xs: '1 1 100%', sm: '0 1 auto' }, bgcolor: '#fff' }}>
-                    <InputLabel>Lọc theo phòng ban</InputLabel>
-                    <Select
-                        value={selectedDeptFilter}
-                        label="Lọc theo phòng ban"
-                        onChange={(e) => setSelectedDeptFilter(e.target.value)}
+                <Select value={selectedDeptFilter} onValueChange={setSelectedDeptFilter}>
+                    <SelectTrigger
+                        className="w-full bg-card sm:w-48"
+                        aria-label="Lọc theo phòng ban"
                     >
-                        <MenuItem value="ALL">Tất cả phòng ban</MenuItem>
-                        {departmentsList.map((dept) => (
-                            <MenuItem key={dept} value={dept}>
+                        <SelectValue placeholder="Lọc theo phòng ban" />
+                    </SelectTrigger>
+                    <SelectContent>
+                        <SelectItem value="ALL">Tất cả phòng ban</SelectItem>
+                        {departmentsList.filter(Boolean).map((dept) => (
+                            <SelectItem key={dept} value={dept}>
                                 {dept}
-                            </MenuItem>
+                            </SelectItem>
                         ))}
-                    </Select>
-                </FormControl>
+                    </SelectContent>
+                </Select>
 
-                <Typography variant="body2" color="text.secondary" sx={{ ml: 'auto' }}>
-                    Hiển thị <strong>{filteredUsers.length}</strong> nhân sự
-                </Typography>
-            </Box>
+                <p className="ml-auto text-sm text-muted-foreground">
+                    Hiển thị <strong className="text-foreground">{filteredUsers.length}</strong> nhân sự
+                </p>
+            </div>
 
-            <TableContainer
-                component={Paper}
-                elevation={0}
-                sx={{ border: '1px solid #e2e8f0', borderRadius: 2 }}
-            >
+            <div className="overflow-x-auto rounded-xl border border-border bg-card shadow-xs">
                 <Table>
-                    <TableHead sx={{ backgroundColor: '#f8fafc' }}>
-                        <TableRow>
-                            <TableCell sx={{ fontWeight: 'bold' }}>Nhân sự</TableCell>
-                            <TableCell sx={{ fontWeight: 'bold' }}>Mã NV</TableCell>
-                            <TableCell sx={{ fontWeight: 'bold' }}>Phòng ban & Chức danh</TableCell>
-                            <TableCell sx={{ fontWeight: 'bold' }}>Vai trò đảm nhiệm</TableCell>
-                            <TableCell sx={{ fontWeight: 'bold' }}>Quyền bổ sung</TableCell>
-                            <TableCell sx={{ fontWeight: 'bold', textAlign: 'right' }}>Thao tác</TableCell>
+                    <TableHeader className="bg-muted">
+                        <TableRow className="hover:bg-transparent">
+                            <TableHead className="font-bold text-foreground">Nhân sự</TableHead>
+                            <TableHead className="font-bold text-foreground">Mã NV</TableHead>
+                            <TableHead className="font-bold text-foreground">Phòng ban & Chức danh</TableHead>
+                            <TableHead className="font-bold text-foreground">Vai trò đảm nhiệm</TableHead>
+                            <TableHead className="font-bold text-foreground">Quyền bổ sung</TableHead>
+                            <TableHead className="text-right font-bold text-foreground">Thao tác</TableHead>
                         </TableRow>
-                    </TableHead>
+                    </TableHeader>
                     <TableBody>
                         {filteredUsers.map((u) => (
-                            <TableRow key={u.id} hover>
+                            <TableRow key={u.id}>
                                 <TableCell>
-                                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
-                                        <Avatar
-                                            src={u.avatar}
-                                            alt={u.name}
-                                            sx={{ width: 36, height: 36, bgcolor: '#e2e8f0' }}
-                                        >
-                                            {u.name?.charAt(0)}
+                                    <div className="flex items-center gap-3">
+                                        <Avatar className="size-9">
+                                            <AvatarImage src={u.avatar} alt={u.name} />
+                                            <AvatarFallback className="bg-slate-200 font-medium text-slate-700">
+                                                {u.name?.charAt(0)}
+                                            </AvatarFallback>
                                         </Avatar>
-                                        <Box>
-                                            <Typography variant="body2" fontWeight="600">
+                                        <div>
+                                            <p className="text-sm font-semibold text-foreground">
                                                 {u.name}
-                                            </Typography>
-                                            <Typography variant="caption" color="text.secondary">
+                                            </p>
+                                            <p className="text-xs text-muted-foreground">
                                                 {u.email}
-                                            </Typography>
-                                        </Box>
-                                    </Box>
+                                            </p>
+                                        </div>
+                                    </div>
                                 </TableCell>
-                                <TableCell sx={{ fontFamily: 'monospace' }}>{u.employee_code || '-'}</TableCell>
+                                <TableCell className="font-mono">
+                                    {u.employee_code || '-'}
+                                </TableCell>
                                 <TableCell>
-                                    <Typography variant="body2">{u.department || 'Chưa gán'}</Typography>
-                                    <Typography variant="caption" color="text.secondary">
+                                    <p className="text-sm text-foreground">
+                                        {u.department || 'Chưa gán'}
+                                    </p>
+                                    <p className="text-xs text-muted-foreground">
                                         {u.position || 'Nhân viên'}
-                                    </Typography>
+                                    </p>
                                 </TableCell>
-                                <TableCell>
-                                    <Box sx={{ display: 'flex', gap: 0.5, flexWrap: 'wrap' }}>
+                                <TableCell className="whitespace-normal">
+                                    <div className="flex flex-wrap gap-1">
                                         {u.roles?.length > 0 ? (
                                             u.roles.map((r: any) => (
-                                                <Chip
+                                                <Badge
                                                     key={r.id}
-                                                    label={r.name}
-                                                    size="small"
-                                                    color="primary"
-                                                    variant="outlined"
-                                                    sx={{ fontWeight: '500' }}
-                                                />
+                                                    variant="outline"
+                                                    className="border-primary/40 font-medium text-primary"
+                                                >
+                                                    {r.name}
+                                                </Badge>
                                             ))
                                         ) : (
-                                            <Typography variant="caption" color="text.secondary">
+                                            <span className="text-xs text-muted-foreground">
                                                 Mặc định (STAFF)
-                                            </Typography>
+                                            </span>
                                         )}
-                                    </Box>
+                                    </div>
                                 </TableCell>
                                 <TableCell>
                                     {u.userPermissions?.length > 0 ? (
-                                        <Chip
-                                            label={`${u.userPermissions.length} quyền riêng`}
-                                            size="small"
-                                            color="secondary"
-                                            variant="filled"
-                                        />
+                                        <Badge className="border-transparent bg-accent font-medium text-accent-foreground">
+                                            {u.userPermissions.length} quyền riêng
+                                        </Badge>
                                     ) : (
-                                        <Typography variant="caption" color="text.secondary">
+                                        <span className="text-xs text-muted-foreground">
                                             Theo vai trò
-                                        </Typography>
+                                        </span>
                                     )}
                                 </TableCell>
-                                <TableCell sx={{ textAlign: 'right' }}>
+                                <TableCell className="text-right">
                                     <Button
-                                        variant="outlined"
-                                        size="small"
-                                        startIcon={<SecurityIcon aria-hidden="true" />}
+                                        type="button"
+                                        variant="outline"
+                                        size="sm"
+                                        className="rounded-lg"
                                         onClick={() => onAssignPermissions(u)}
-                                        sx={{ textTransform: 'none', borderRadius: 2 }}
                                     >
+                                        <ShieldCheck className="size-4" aria-hidden="true" />
                                         Phân quyền
                                     </Button>
                                 </TableCell>
@@ -183,8 +176,8 @@ const UsersRbacTab: React.FC<UsersRbacTabProps> = ({
                         ))}
                     </TableBody>
                 </Table>
-            </TableContainer>
-        </Box>
+            </div>
+        </div>
     );
 };
 

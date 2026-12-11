@@ -1,14 +1,12 @@
-import { Button } from '@mui/material';
-import InventoryIcon from '@mui/icons-material/Inventory';
+import { Package } from 'lucide-react';
 import { useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
-import useMediaQuery from '@mui/material/useMediaQuery';
+import { Button } from '@/components/ui/button';
 import { REQUEST_TYPE_CODES } from '../../../../constants/requestTypes.constants';
 import { hasPermission } from '../../../../utils/rbac';
 
 function StationeryItems() {
     const navigate = useNavigate();
-    const isMobile = useMediaQuery((theme: any) => theme.breakpoints.down('sm'));
     const requestTypeId = useSelector((state: any) => state.requestId?.requestTypeId);
     const currentDepartment = useSelector((state: any) => state.requestId?.department);
     const user = useSelector((state: any) => state.user?.userInfo);
@@ -38,18 +36,14 @@ function StationeryItems() {
 
     return (
         <Button
-            variant="outlined"
-            color="primary"
-            startIcon={<InventoryIcon />}
+            type="button"
+            variant="outline"
             onClick={handleGotoItems}
-            sx={{
-                fontSize: 12,
-                textTransform: 'none',
-                whiteSpace: 'nowrap',
-                minWidth: 'auto',
-            }}
+            className="rounded-lg border-primary/40 text-xs font-medium whitespace-nowrap text-primary hover:bg-primary/5 hover:text-primary"
         >
-            {isMobile ? 'Danh mục' : 'Danh mục hàng hoá'}
+            <Package className="size-4" aria-hidden="true" />
+            <span className="sm:hidden">Danh mục</span>
+            <span className="hidden sm:inline">Danh mục hàng hoá</span>
         </Button>
     );
 }

@@ -1,15 +1,15 @@
 import { useState } from 'react';
-import { Box, List, ListItem, ListItemAvatar, ListItemText, Avatar, Typography, Button, IconButton, Tooltip } from '@mui/material';
-import NotificationsIcon from '@mui/icons-material/Notifications';
-import VolumeUpIcon from '@mui/icons-material/VolumeUp';
-import VolumeOffIcon from '@mui/icons-material/VolumeOff';
-import CheckIcon from '@mui/icons-material/Check';
-import CircleIcon from '@mui/icons-material/Circle';
+import { Bell, Check, Volume2, VolumeX } from 'lucide-react';
 import { format } from 'date-fns';
 import { vi } from 'date-fns/locale';
 import { useSelector, useDispatch } from 'react-redux';
-import { markAllAsRead, markAsRead, fetchNotifications } from '../../../redux/slice/notificationSlice';
 import { useNavigate } from 'react-router-dom';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { Button } from '@/components/ui/button';
+import { ScrollArea } from '@/components/ui/scroll-area';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { cn } from '@/lib/utils';
+import { markAllAsRead, markAsRead, fetchNotifications } from '../../../redux/slice/notificationSlice';
 import {
     isNotificationSoundEnabled,
     setNotificationSoundEnabled,
@@ -17,7 +17,11 @@ import {
     requestDesktopNotificationPermission,
 } from '../../../utils/notificationSound';
 
-function NotificationList({ onClose }) {
+interface NotificationListProps {
+    onClose?: () => void;
+}
+
+function NotificationList({ onClose }: NotificationListProps) {
     const dispatch = useDispatch();
     const navigate = useNavigate();
     const [soundEnabled, setSoundEnabled] = useState<boolean>(() => isNotificationSoundEnabled());
@@ -37,9 +41,9 @@ function NotificationList({ onClose }) {
     const notifications = Array.isArray(rawNotifications) ? rawNotifications : [];
 
     // Get user ID at top level of component - not inside function
-    const userId = useSelector((state) => state.user.userInfo.id);
+    const userId = useSelector((state: any) => state.user.userInfo.id);
 
-    const formatNotificationTime = (date) => {
+    const formatNotificationTime = (date: string | Date) => {
         try {
             return format(new Date(date), 'HH:mm - dd/MM/yyyy', { locale: vi });
         } catch {
@@ -47,36 +51,40 @@ function NotificationList({ onClose }) {
         }
     };
 
-    const getNotificationIcon = (notification) => {
+    const renderNotificationAvatar = (notification: any) => {
         const isRead = notification.is_read;
         const senderAvatar = notification.sender?.avatar;
         const senderName = notification.sender?.name || 'N/A';
 
         return (
             <Avatar
-                src={senderAvatar}
-                alt={senderName}
-                sx={{
-                    width: 40,
-                    height: 40,
-                    border: isRead ? '2px solid transparent' : '2px solid',
-                    borderColor: isRead ? 'transparent' : 'primary.main',
-                    opacity: isRead ? 0.7 : 1,
-                }}
+                className={cn(
+                    'size-10 shrink-0 border-2',
+                    isRead ? 'border-transparent opacity-70' : 'border-primary',
+                )}
             >
-                {/* Fallback to NotificationsIcon if no avatar */}
-                {!senderAvatar && <NotificationsIcon sx={{ color: isRead ? 'grey.600' : 'primary.main' }} />}
-                {/* Fallback to first letter of name if avatar fails to load */}
-                {senderAvatar && !senderAvatar.includes('http') && senderName.charAt(0).toUpperCase()}
+                {senderAvatar && <AvatarImage src={senderAvatar} alt={senderName} />}
+                <AvatarFallback className="bg-muted">
+                    {senderAvatar && !senderAvatar.includes('http') ? (
+                        <span className="text-sm font-semibold text-foreground">
+                            {senderName.charAt(0).toUpperCase()}
+                        </span>
+                    ) : (
+                        <Bell
+                            className={cn('size-4', isRead ? 'text-muted-foreground' : 'text-primary')}
+                            aria-hidden="true"
+                        />
+                    )}
+                </AvatarFallback>
             </Avatar>
         );
     };
 
-    const handleNotificationClick = (notification) => {
+    const handleNotificationClick = (notification: any) => {
         // Mark as read if not already read
         if (!notification.is_read) {
-            dispatch(markAsRead(notification.id));
-            dispatch(fetchNotifications(userId));
+            dispatch(markAsRead(notification.id) as any);
+            dispatch(fetchNotifications(userId) as any);
         }
 
         // Close the notification popup
@@ -94,146 +102,114 @@ function NotificationList({ onClose }) {
 
     const handleMarkAllAsRead = () => {
         // Use userId that was already selected at top level
-        dispatch(markAllAsRead(userId));
-        dispatch(fetchNotifications(userId));
+        dispatch(markAllAsRead(userId) as any);
+        dispatch(fetchNotifications(userId) as any);
     };
 
     if (loading) {
         return (
-            <Box sx={{ width: '100%', bgcolor: 'background.paper', p: 2 }}>
-                <Typography>Đang tải thông báo...</Typography>
-            </Box>
+            <div className="w-full bg-popover p-4 text-sm text-muted-foreground">
+                Đang tải thông báo...
+            </div>
         );
     }
 
     return (
-        <Box sx={{ width: '100%', bgcolor: 'background.paper' }}>
+        <div className="w-full bg-popover">
             {/* Header */}
-            <Box
-                sx={{
-                    p: 2,
-                    borderBottom: 1,
-                    borderColor: 'divider',
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                }}
-            >
-                <Typography
-                    variant="h6"
-                    sx={{
-                        fontSize: '1.6rem',
-                        fontWeight: 600,
-                        color: 'primary.main',
-                    }}
-                >
-                    Thông báo
-                </Typography>
+            <div className="flex items-center justify-between border-b border-border px-4 py-3">
+                <h3 className="text-base font-semibold text-primary">Thông báo</h3>
 
-                <Tooltip title={soundEnabled ? 'Đang bật chuông thông báo (Nhấn để tắt)' : 'Đang tắt chuông thông báo (Nhấn để bật)'}>
-                    <IconButton size="small" onClick={handleToggleSound} color={soundEnabled ? 'primary' : 'default'}>
-                        {soundEnabled ? <VolumeUpIcon fontSize="medium" /> : <VolumeOffIcon fontSize="medium" />}
-                    </IconButton>
+                <Tooltip>
+                    <TooltipTrigger asChild>
+                        <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon-sm"
+                            onClick={handleToggleSound}
+                            aria-label={soundEnabled ? 'Tắt chuông thông báo' : 'Bật chuông thông báo'}
+                            className={soundEnabled ? 'text-primary' : 'text-muted-foreground'}
+                        >
+                            {soundEnabled ? (
+                                <Volume2 className="size-4" aria-hidden="true" />
+                            ) : (
+                                <VolumeX className="size-4" aria-hidden="true" />
+                            )}
+                        </Button>
+                    </TooltipTrigger>
+                    <TooltipContent>
+                        {soundEnabled
+                            ? 'Đang bật chuông thông báo (Nhấn để tắt)'
+                            : 'Đang tắt chuông thông báo (Nhấn để bật)'}
+                    </TooltipContent>
                 </Tooltip>
-            </Box>
+            </div>
 
             {/* Notifications List */}
-            <List sx={{ maxHeight: 600, overflow: 'auto', p: 0 }}>
+            <ScrollArea className="[&>[data-slot=scroll-area-viewport]]:max-h-[460px]">
                 {notifications.length === 0 ? (
-                    <ListItem>
-                        <ListItemText
-                            primary={
-                                <Typography
-                                    sx={{
-                                        fontSize: '1.4rem',
-                                        color: 'text.secondary',
-                                        textAlign: 'center',
-                                        py: 4,
-                                    }}
-                                >
-                                    Không có thông báo nào
-                                </Typography>
-                            }
-                        />
-                    </ListItem>
+                    <div className="py-10 text-center text-sm text-muted-foreground">
+                        Không có thông báo nào
+                    </div>
                 ) : (
-                    notifications.map((notification) => (
-                        <ListItem
-                            key={notification.id}
-                            alignItems="flex-start"
-                            sx={{
-                                bgcolor: notification.is_read ? 'inherit' : 'action.hover',
-                                '&:hover': { bgcolor: 'action.selected' },
-                                cursor: 'pointer',
-                                borderLeft: notification.is_read ? 'none' : '4px solid',
-                                borderLeftColor: 'primary.main',
-                                position: 'relative',
-                            }}
-                            onClick={() => handleNotificationClick(notification)}
-                        >
-                            <ListItemAvatar>{getNotificationIcon(notification)}</ListItemAvatar>
+                    <div className="divide-y divide-border/50">
+                        {notifications.map((notification: any) => (
+                            <button
+                                type="button"
+                                key={notification.id}
+                                onClick={() => handleNotificationClick(notification)}
+                                className={cn(
+                                    'flex w-full cursor-pointer items-start gap-3 px-4 py-3 text-left transition-colors hover:bg-accent/60',
+                                    !notification.is_read && 'border-l-4 border-l-primary bg-accent/40',
+                                )}
+                            >
+                                {renderNotificationAvatar(notification)}
 
-                            <ListItemText
-                                primary={
-                                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                                        <Typography
-                                            component="span"
-                                            sx={{
-                                                fontSize: '1.4rem',
-                                                fontWeight: notification.is_read ? 400 : 600,
-                                                color: notification.is_read ? 'text.secondary' : 'text.primary',
-                                                flex: 1,
-                                            }}
+                                <div className="min-w-0 flex-1">
+                                    <div className="flex items-start gap-2">
+                                        <span
+                                            className={cn(
+                                                'flex-1 text-sm leading-snug break-words',
+                                                notification.is_read
+                                                    ? 'font-normal text-muted-foreground'
+                                                    : 'font-semibold text-foreground',
+                                            )}
                                         >
                                             {notification.message}
-                                        </Typography>
+                                        </span>
                                         {!notification.is_read && (
-                                            <CircleIcon
-                                                sx={{
-                                                    fontSize: '8px',
-                                                    color: 'primary.main',
-                                                }}
+                                            <span
+                                                className="mt-1.5 size-2 shrink-0 rounded-full bg-primary"
+                                                aria-hidden="true"
                                             />
                                         )}
-                                    </Box>
-                                }
-                                secondary={
-                                    <Typography
-                                        component="span"
-                                        sx={{
-                                            fontSize: '1.2rem',
-                                            color: 'text.secondary',
-                                            mt: 0.5,
-                                            display: 'block',
-                                        }}
-                                    >
-                                        <strong>{notification.sender?.name || 'Hệ thống'}</strong> •{' '}
-                                        {formatNotificationTime(notification.created_at)}
-                                    </Typography>
-                                }
-                            />
-                        </ListItem>
-                    ))
+                                    </div>
+                                    <p className="mt-1 text-xs text-muted-foreground">
+                                        <strong className="font-semibold text-foreground/80">
+                                            {notification.sender?.name || 'Hệ thống'}
+                                        </strong>{' '}
+                                        • {formatNotificationTime(notification.created_at)}
+                                    </p>
+                                </div>
+                            </button>
+                        ))}
+                    </div>
                 )}
-            </List>
+            </ScrollArea>
 
             {/* Mark All as Read Button */}
-            <Box sx={{ p: 2, borderTop: 1, borderColor: 'divider' }}>
+            <div className="border-t border-border p-3">
                 <Button
-                    fullWidth
-                    variant="outlined"
-                    startIcon={<CheckIcon />}
+                    type="button"
+                    variant="outline"
+                    className="w-full rounded-lg text-sm"
                     onClick={handleMarkAllAsRead}
-                    sx={{
-                        fontSize: '1.4rem',
-                        textTransform: 'none',
-                        borderRadius: 2,
-                    }}
                 >
+                    <Check className="size-4" aria-hidden="true" />
                     Đánh dấu tất cả đã đọc
                 </Button>
-            </Box>
-        </Box>
+            </div>
+        </div>
     );
 }
 

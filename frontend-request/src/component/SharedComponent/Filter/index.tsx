@@ -1,86 +1,82 @@
-import { Typography, Stack, TextField, Button, Divider, Chip } from '@mui/material';
-import Box from '@mui/system/Box';
-import FilterAltOutlinedIcon from '@mui/icons-material/FilterAltOutlined';
-import RestartAltIcon from '@mui/icons-material/RestartAlt';
+import { ListFilter, RotateCcw } from 'lucide-react';
 import { useSelector, useDispatch } from 'react-redux';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Separator } from '@/components/ui/separator';
 import { changeValue } from '../../../redux/slice/searchSlice';
 
 function Filter() {
-    const dispatch = useDispatch();
+    const dispatch = useDispatch<any>();
     const user = useSelector((state: any) => state.user?.userInfo || {});
     const searchValue = useSelector((state: any) => state.search?.value || '');
     const department = useSelector((state: any) => state.requestId?.department || 'Tất cả phòng ban');
 
     return (
-        <Box sx={{ p: 1 }}>
-            <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 2 }}>
-                <FilterAltOutlinedIcon sx={{ color: '#2563EB', fontSize: 22 }} />
-                <Typography variant="h6" sx={{ fontWeight: 800, fontSize: '1.55rem', color: '#0F172A' }}>
-                    Bộ Lọc Đề Nghị
-                </Typography>
-            </Stack>
+        <div className="p-2">
+            <div className="mb-4 flex items-center gap-2">
+                <ListFilter className="size-5 text-primary" aria-hidden="true" />
+                <h3 className="text-base font-extrabold text-foreground">Bộ Lọc Đề Nghị</h3>
+            </div>
 
-            <Divider sx={{ mb: 2, borderColor: '#E2E8F0' }} />
+            <Separator className="mb-4" />
 
-            <Stack spacing={2.5}>
-                <Box>
-                    <Typography sx={{ fontSize: '1.25rem', fontWeight: 700, color: '#475569', mb: 0.8 }}>
-                        Bộ phận / Nghiệp vụ đang xem:
-                    </Typography>
-                    <Chip
-                        label={department || 'Tất cả đề nghị'}
-                        color="primary"
-                        variant="outlined"
-                        sx={{ fontWeight: 700, fontSize: '1.2rem' }}
-                    />
-                </Box>
+            <div className="flex flex-col gap-5">
+                <div className="flex flex-col gap-2">
+                    <span className="text-xs font-bold text-slate-600">Bộ phận / Nghiệp vụ đang xem:</span>
+                    <Badge variant="outline" className="border-primary/40 bg-accent/50 px-3 py-1 text-xs font-bold text-primary">
+                        {department || 'Tất cả đề nghị'}
+                    </Badge>
+                </div>
 
-                <Box>
-                    <Typography sx={{ fontSize: '1.25rem', fontWeight: 700, color: '#475569', mb: 0.8 }}>
+                <div className="flex flex-col gap-2">
+                    <Label htmlFor="filter-search-input" className="text-xs font-bold text-slate-600">
                         Tìm theo tên đề nghị / người tạo:
-                    </Typography>
-                    <TextField
-                        fullWidth
-                        size="small"
+                    </Label>
+                    <Input
+                        id="filter-search-input"
                         placeholder="Nhập từ khóa lọc nhanh..."
                         value={searchValue}
                         onChange={(e) => dispatch(changeValue(e.target.value))}
                     />
-                </Box>
+                </div>
 
-                <Box>
-                    <Typography sx={{ fontSize: '1.25rem', fontWeight: 700, color: '#475569', mb: 0.8 }}>
-                        Lọc nhanh theo người tạo:
-                    </Typography>
-                    <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
-                        <Chip
-                            label="Đề nghị của tôi"
-                            clickable
+                <div className="flex flex-col gap-2">
+                    <span className="text-xs font-bold text-slate-600">Lọc nhanh theo người tạo:</span>
+                    <div className="flex flex-wrap gap-2">
+                        <Button
+                            type="button"
+                            size="sm"
+                            variant={searchValue === user?.name ? 'default' : 'secondary'}
+                            className="rounded-full text-xs font-semibold"
                             onClick={() => dispatch(changeValue(user?.name || ''))}
-                            color={searchValue === user?.name ? 'primary' : 'default'}
-                            sx={{ fontWeight: 600 }}
-                        />
-                        <Chip
-                            label="Tất cả mọi người"
-                            clickable
+                        >
+                            Đề nghị của tôi
+                        </Button>
+                        <Button
+                            type="button"
+                            size="sm"
+                            variant={!searchValue ? 'default' : 'secondary'}
+                            className="rounded-full text-xs font-semibold"
                             onClick={() => dispatch(changeValue(''))}
-                            color={!searchValue ? 'primary' : 'default'}
-                            sx={{ fontWeight: 600 }}
-                        />
-                    </Stack>
-                </Box>
+                        >
+                            Tất cả mọi người
+                        </Button>
+                    </div>
+                </div>
 
                 <Button
-                    variant="outlined"
-                    startIcon={<RestartAltIcon />}
+                    type="button"
+                    variant="outline"
+                    className="mt-1 w-full"
                     onClick={() => dispatch(changeValue(''))}
-                    fullWidth
-                    sx={{ mt: 1 }}
                 >
+                    <RotateCcw className="size-4" aria-hidden="true" />
                     Đặt lại bộ lọc
                 </Button>
-            </Stack>
-        </Box>
+            </div>
+        </div>
     );
 }
 

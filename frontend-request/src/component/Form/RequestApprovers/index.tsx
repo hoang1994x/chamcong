@@ -1,9 +1,10 @@
-import { Stack, Typography, Avatar, Box, Paper, Chip } from '@mui/material';
-import AccountTreeOutlinedIcon from '@mui/icons-material/AccountTreeOutlined';
+import { useEffect } from 'react';
+import { GitFork } from 'lucide-react';
 import { useSelector, useDispatch } from 'react-redux';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { Badge } from '@/components/ui/badge';
 import { setRequestFormData } from '../../../redux/slice/requestFormDataSlice';
 import { fetchRequestApprovers } from '../../../redux/slice/requestApproverSlice';
-import { useEffect } from 'react';
 
 function RequestApprovers() {
     const dispatch = useDispatch();
@@ -13,10 +14,10 @@ function RequestApprovers() {
     const requestApprovers = useSelector((state: any) => state.requestApprover.approverData || []);
 
     useEffect(() => {
-        if (requestTypeId && user.id) {
+        if (requestTypeId && user?.id) {
             dispatch(fetchRequestApprovers({ requestTypeId, userId: user.id }) as any);
         }
-    }, [requestTypeId, user.id, dispatch]);
+    }, [requestTypeId, user?.id, dispatch]);
 
     useEffect(() => {
         if (requestApprovers.length > 0) {
@@ -42,66 +43,42 @@ function RequestApprovers() {
     }
 
     return (
-        <Paper
-            elevation={0}
-            sx={{
-                p: 2,
-                borderRadius: 2.5,
-                bgcolor: '#F8FAFC',
-                border: '1px solid #E2E8F0',
-            }}
-        >
-            <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 1.5 }}>
-                <AccountTreeOutlinedIcon sx={{ fontSize: 18, color: '#2563EB' }} />
-                <Typography sx={{ fontSize: '1.35rem', fontWeight: 700, color: '#0F172A' }}>
+        <div className="rounded-xl border border-border bg-muted/70 p-4">
+            <div className="mb-3 flex items-center gap-2">
+                <GitFork className="size-4.5 text-info" aria-hidden="true" />
+                <h4 className="text-sm font-bold text-foreground">
                     Trình tự các cấp phê duyệt ({requestApprovers.length} cấp)
-                </Typography>
-            </Stack>
+                </h4>
+            </div>
 
-            <Stack spacing={1.2}>
+            <div className="flex flex-col gap-2.5">
                 {requestApprovers.map((approver: any) => (
-                    <Box
+                    <div
                         key={approver.level}
-                        sx={{
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: 1.5,
-                            p: 1.2,
-                            borderRadius: 2,
-                            bgcolor: '#FFFFFF',
-                            border: '1px solid #F1F5F9',
-                        }}
+                        className="flex items-center gap-3 rounded-lg border border-border/70 bg-card p-3"
                     >
-                        <Chip
-                            label={`Cấp ${approver.level}`}
-                            size="small"
-                            sx={{
-                                fontWeight: 700,
-                                fontSize: '1.15rem',
-                                bgcolor: '#EFF6FF',
-                                color: '#2563EB',
-                                minWidth: 62,
-                            }}
-                        />
-                        <Avatar
-                            src={approver.avatar}
-                            alt={approver.name}
-                            sx={{ width: 32, height: 32, bgcolor: '#2563EB', fontSize: '1.25rem', fontWeight: 700 }}
+                        <Badge
+                            variant="secondary"
+                            className="min-w-[62px] justify-center bg-info-soft font-bold text-info"
                         >
-                            {approver.name?.charAt(0)}
+                            Cấp {approver.level}
+                        </Badge>
+                        <Avatar className="size-8">
+                            <AvatarImage src={approver.avatar} alt={approver.name} />
+                            <AvatarFallback className="bg-info text-xs font-bold text-white">
+                                {approver.name?.charAt(0)}
+                            </AvatarFallback>
                         </Avatar>
-                        <Box sx={{ minWidth: 0 }}>
-                            <Typography sx={{ fontSize: '1.35rem', fontWeight: 700, color: '#0F172A' }}>
-                                {approver.name}
-                            </Typography>
-                            <Typography sx={{ fontSize: '1.2rem', color: '#64748B' }}>
+                        <div className="min-w-0 flex-1">
+                            <p className="truncate text-sm font-bold text-foreground">{approver.name}</p>
+                            <p className="truncate text-xs text-muted-foreground">
                                 {approver.position} • {approver.department}
-                            </Typography>
-                        </Box>
-                    </Box>
+                            </p>
+                        </div>
+                    </div>
                 ))}
-            </Stack>
-        </Paper>
+            </div>
+        </div>
     );
 }
 

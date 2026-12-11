@@ -1,23 +1,124 @@
-import { Stack, Typography, TextField, Select, MenuItem, Chip, Box, Autocomplete } from '@mui/material';
-import { TimePicker } from '@mui/x-date-pickers/TimePicker';
-import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider';
-import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs';
-import 'dayjs/locale/vi';
+import { useId, useRef, useState } from 'react';
 import { useSelector, useDispatch } from 'react-redux';
-import { setRequestFormData, clearErrors } from '../../../redux/slice/requestFormDataSlice';
 import dayjs from 'dayjs';
+import { Check, ChevronDown, ChevronsUpDown } from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Textarea } from '@/components/ui/textarea';
+import { cn } from '@/lib/utils';
+import { setRequestFormData, clearErrors } from '../../../redux/slice/requestFormDataSlice';
 import { useFormFieldConfig } from '../../../hooks/useFormFieldConfig';
+
+interface FreeSoloInputProps {
+    id: string;
+    name: string;
+    options: string[];
+    value: string;
+    onChange: (value: string) => void;
+    error?: boolean;
+    placeholder?: string;
+}
+
+function FreeSoloInput({
+    id,
+    name,
+    options,
+    value,
+    onChange,
+    error = false,
+    placeholder,
+}: FreeSoloInputProps) {
+    const [open, setOpen] = useState(false);
+    const anchorRef = useRef<HTMLDivElement>(null);
+
+    const isExactOption = options.includes(value);
+    const filteredOptions =
+        !value || isExactOption
+            ? options
+            : options.filter((opt) => opt.toLowerCase().includes(value.toLowerCase()));
+
+    return (
+        <Popover open={open} onOpenChange={setOpen}>
+            <PopoverAnchor asChild>
+                <div ref={anchorRef} className="relative flex items-center">
+                    <Input
+                        id={id}
+                        name={name}
+                        value={value}
+                        placeholder={placeholder}
+                        aria-invalid={error}
+                        onFocus={() => setOpen(true)}
+                        onChange={(e) => {
+                            onChange(e.target.value);
+                            setOpen(true);
+                        }}
+                        className="pr-8"
+                    />
+                    <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon-xs"
+                        tabIndex={-1}
+                        aria-label="Hiển thị gợi ý"
+                        onClick={() => setOpen((prev) => !prev)}
+                        className="absolute right-1.5 text-muted-foreground hover:text-foreground"
+                    >
+                        <ChevronDown className="size-4" aria-hidden="true" />
+                    </Button>
+                </div>
+            </PopoverAnchor>
+            <PopoverContent
+                container={anchorRef.current?.closest<HTMLElement>('[role="dialog"]')}
+                align="start"
+                sideOffset={4}
+                onOpenAutoFocus={(e) => e.preventDefault()}
+                className="max-h-56 w-[var(--radix-popover-anchor-width)] overflow-y-auto p-1"
+            >
+                {filteredOptions.length === 0 ? (
+                    <p className="px-2 py-1.5 text-xs text-muted-foreground">
+                        Không có gợi ý khớp — giữ nguyên nội dung tự nhập
+                    </p>
+                ) : (
+                    filteredOptions.map((option) => (
+                        <button
+                            key={option}
+                            type="button"
+                            onClick={() => {
+                                onChange(option);
+                                setOpen(false);
+                            }}
+                            className="flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-left text-sm hover:bg-accent hover:text-accent-foreground"
+                        >
+                            <Check
+                                className={cn(
+                                    'size-4 shrink-0',
+                                    value === option ? 'opacity-100' : 'opacity-0',
+                                )}
+                                aria-hidden="true"
+                            />
+                            <span className="truncate">{option}</span>
+                        </button>
+                    ))
+                )}
+            </PopoverContent>
+        </Popover>
+    );
+}
 
 function MeetingRoomRequestForm() {
     const dispatch = useDispatch();
+    const fieldId = useId();
     const { getFieldOptions } = useFormFieldConfig();
-    const requestFormData = useSelector((state) => state.requestFormData.value);
-    const errors = useSelector((state) => state.requestFormData.errors);
+    const requestFormData = useSelector((state: any) => state.requestFormData.value);
+    const errors = useSelector((state: any) => state.requestFormData.errors);
+    const [equipmentOpen, setEquipmentOpen] = useState(false);
+    const equipmentTriggerRef = useRef<HTMLButtonElement>(null);
 
-    const handleChange = (event) => {
+    const updateField = (name: string, value: any) => {
         dispatch(clearErrors());
-        const { name, value } = event.target;
-
         dispatch(
             setRequestFormData({
                 ...requestFormData,
@@ -29,88 +130,21 @@ function MeetingRoomRequestForm() {
         );
     };
 
-    // Handler riêng cho equipment với multiple selection
-    const handleEquipmentChange = (event) => {
-        dispatch(clearErrors());
-        const { value } = event.target;
-
-        dispatch(
-            setRequestFormData({
-                ...requestFormData,
-                meeting_room_request: {
-                    ...requestFormData.meeting_room_request,
-                    equipment_requirements: typeof value === 'string' ? value.split(',') : value,
-                },
-            }),
-        );
+    const handleChange = (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+        updateField(event.target.name, event.target.value);
     };
 
-    // Handler cho TimeField
-    const handleTimeFieldChange = (name, newValue) => {
-        dispatch(clearErrors());
-
-        // Convert dayjs object to time string (HH:mm)
-        const timeString = newValue && newValue.isValid() ? newValue.format('HH:mm') : '';
-
-        dispatch(
-            setRequestFormData({
-                ...requestFormData,
-                meeting_room_request: {
-                    ...requestFormData.meeting_room_request,
-                    [name]: timeString,
-                },
-            }),
-        );
+    const toggleEquipment = (equipment: string) => {
+        const current: string[] = requestFormData?.meeting_room_request?.equipment_requirements || [];
+        const next = current.includes(equipment)
+            ? current.filter((item) => item !== equipment)
+            : [...current, equipment];
+        updateField('equipment_requirements', next);
     };
 
-    // Handler cho Autocomplete location
-    const handleLocationChange = (event, newValue) => {
-        dispatch(clearErrors());
+    const locations: string[] = getFieldOptions('location', ['Văn Phòng Hà Nội', 'Nhà Máy Bắc Ninh']);
 
-        dispatch(
-            setRequestFormData({
-                ...requestFormData,
-                meeting_room_request: {
-                    ...requestFormData.meeting_room_request,
-                    location: newValue || '',
-                },
-            }),
-        );
-    };
-
-    // Handler cho Autocomplete room name
-    const handleRoomNameChange = (event, newValue) => {
-        dispatch(clearErrors());
-
-        dispatch(
-            setRequestFormData({
-                ...requestFormData,
-                meeting_room_request: {
-                    ...requestFormData.meeting_room_request,
-                    room_name: newValue || '',
-                },
-            }),
-        );
-    };
-
-    // Handler cho Autocomplete purpose
-    const handlePurposeChange = (event, newValue) => {
-        dispatch(clearErrors());
-
-        dispatch(
-            setRequestFormData({
-                ...requestFormData,
-                meeting_room_request: {
-                    ...requestFormData.meeting_room_request,
-                    purpose: newValue || '',
-                },
-            }),
-        );
-    };
-
-    const locations = getFieldOptions('location', ['Văn Phòng Hà Nội', 'Nhà Máy Bắc Ninh']);
-
-    const roomNames = getFieldOptions('room_name', [
+    const roomNames: string[] = getFieldOptions('room_name', [
         'Phòng khách VP',
         'Phòng họp VP',
         'Phòng họp tầng 1 BN',
@@ -118,9 +152,14 @@ function MeetingRoomRequestForm() {
         'Hội trường tầng 3 BN',
     ]);
 
-    const purposeOptions = getFieldOptions('purpose', ['Họp nội bộ', 'Họp đối tác', 'Tiếp khách', 'Phỏng vấn']);
+    const purposeOptions: string[] = getFieldOptions('purpose', [
+        'Họp nội bộ',
+        'Họp đối tác',
+        'Tiếp khách',
+        'Phỏng vấn',
+    ]);
 
-    const equipmentOptions = getFieldOptions('equipment_requirements', [
+    const equipmentOptions: string[] = getFieldOptions('equipment_requirements', [
         'Máy chiếu',
         'Micro',
         'Loa',
@@ -131,252 +170,248 @@ function MeetingRoomRequestForm() {
         'Không cần',
     ]);
 
+    const meetingRoom = requestFormData?.meeting_room_request;
+    const selectedEquipment: string[] = meetingRoom?.equipment_requirements || [];
+    const rowClassName = 'grid min-w-0 items-start gap-2 sm:grid-cols-[150px_minmax(0,1fr)]';
+    const labelClassName = 'text-sm sm:min-h-9';
+
     return (
-        <LocalizationProvider dateAdapter={AdapterDayjs} adapterLocale="vi">
-            <Stack spacing={2}>
-                <Stack direction="row" alignItems="center" spacing={2}>
-                    <Typography sx={{ minWidth: 120, fontSize: '1.4rem' }}>Ngày sử dụng: (*)</Typography>
-                    <TextField
-                        fullWidth
+        <div className="grid min-w-0 gap-4">
+            <div className={rowClassName}>
+                <Label htmlFor={fieldId + '-usage_date'} className={labelClassName}>
+                    Ngày sử dụng: (*)
+                </Label>
+                <div className="grid min-w-0 gap-1">
+                    <Input
+                        id={fieldId + '-usage_date'}
                         name="usage_date"
                         type="date"
-                        value={requestFormData?.meeting_room_request?.usage_date || ''}
+                        value={meetingRoom?.usage_date || ''}
                         onChange={handleChange}
-                        size="medium"
-                        inputProps={{
-                            style: { fontSize: '1.4rem' },
-                            min: dayjs().format('YYYY-MM-DD'),
-                        }}
-                        error={!!errors?.usage_date}
-                        helperText={errors?.usage_date || ''}
+                        min={dayjs().format('YYYY-MM-DD')}
+                        aria-invalid={!!errors?.usage_date}
                     />
-                </Stack>
+                    {errors?.usage_date && (
+                        <p className="text-xs text-destructive">{errors.usage_date}</p>
+                    )}
+                </div>
+            </div>
 
-                <Stack direction="row" alignItems="center" spacing={2}>
-                    <Typography sx={{ minWidth: 120, fontSize: '1.4rem' }}>Thời gian bắt đầu: (*)</Typography>
-                    <TimePicker
-                        value={
-                            requestFormData?.meeting_room_request?.start_time
-                                ? dayjs(requestFormData.meeting_room_request.start_time, 'HH:mm')
-                                : null
-                        }
-                        onChange={(newValue) => handleTimeFieldChange('start_time', newValue)}
-                        ampm={false}
-                        format="HH:mm"
-                        timeSteps={{ minutes: 1 }}
-                        slotProps={{
-                            textField: {
-                                fullWidth: true,
-                                size: 'medium',
-                                error: !!errors?.start_time,
-                                helperText: errors?.start_time || '',
-                                sx: {
-                                    '& .MuiInputBase-input': {
-                                        fontSize: '1.4rem',
-                                    },
-                                },
-                            },
-                        }}
+            <div className={rowClassName}>
+                <Label htmlFor={fieldId + '-start_time'} className={labelClassName}>
+                    Thời gian bắt đầu: (*)
+                </Label>
+                <div className="grid min-w-0 gap-1">
+                    <Input
+                        id={fieldId + '-start_time'}
+                        name="start_time"
+                        type="time"
+                        value={meetingRoom?.start_time || ''}
+                        onChange={handleChange}
+                        aria-invalid={!!errors?.start_time}
                     />
-                </Stack>
+                    {errors?.start_time && (
+                        <p className="text-xs text-destructive">{errors.start_time}</p>
+                    )}
+                </div>
+            </div>
 
-                <Stack direction="row" alignItems="center" spacing={2}>
-                    <Typography sx={{ minWidth: 120, fontSize: '1.4rem' }}>Thời gian kết thúc: (*)</Typography>
-                    <TimePicker
-                        value={
-                            requestFormData?.meeting_room_request?.end_time
-                                ? dayjs(requestFormData.meeting_room_request.end_time, 'HH:mm')
-                                : null
-                        }
-                        onChange={(newValue) => handleTimeFieldChange('end_time', newValue)}
-                        ampm={false}
-                        format="HH:mm"
-                        timeSteps={{ minutes: 1 }}
-                        slotProps={{
-                            textField: {
-                                fullWidth: true,
-                                size: 'medium',
-                                error: !!errors?.end_time,
-                                helperText: errors?.end_time || '',
-                                sx: {
-                                    '& .MuiInputBase-input': {
-                                        fontSize: '1.4rem',
-                                    },
-                                },
-                            },
-                        }}
+            <div className={rowClassName}>
+                <Label htmlFor={fieldId + '-end_time'} className={labelClassName}>
+                    Thời gian kết thúc: (*)
+                </Label>
+                <div className="grid min-w-0 gap-1">
+                    <Input
+                        id={fieldId + '-end_time'}
+                        name="end_time"
+                        type="time"
+                        value={meetingRoom?.end_time || ''}
+                        onChange={handleChange}
+                        aria-invalid={!!errors?.end_time}
                     />
-                </Stack>
+                    {errors?.end_time && (
+                        <p className="text-xs text-destructive">{errors.end_time}</p>
+                    )}
+                </div>
+            </div>
 
-                <Stack direction="row" alignItems="center" spacing={2}>
-                    <Typography sx={{ minWidth: 120, fontSize: '1.4rem' }}>Vị trí: (*)</Typography>
-                    <Autocomplete
-                        freeSolo
+            <div className={rowClassName}>
+                <Label htmlFor={fieldId + '-location'} className={labelClassName}>
+                    Vị trí: (*)
+                </Label>
+                <div className="grid min-w-0 gap-1">
+                    <FreeSoloInput
+                        id={fieldId + '-location'}
+                        name="location"
                         options={locations}
-                        value={requestFormData?.meeting_room_request?.location || ''}
-                        onChange={handleLocationChange}
-                        onInputChange={handleLocationChange}
-                        renderInput={(params) => (
-                            <TextField
-                                {...params}
-                                size="medium"
-                                inputProps={{
-                                    ...params.inputProps,
-                                    style: { fontSize: '1.4rem' },
-                                }}
-                                error={!!errors?.location}
-                                helperText={errors?.location || ''}
-                            />
-                        )}
-                        sx={{
-                            width: '100%',
-                            '& .MuiAutocomplete-option': {
-                                fontSize: '1.4rem',
-                            },
-                        }}
+                        value={meetingRoom?.location || ''}
+                        onChange={(val) => updateField('location', val)}
+                        error={!!errors?.location}
                     />
-                </Stack>
+                    {errors?.location && (
+                        <p className="text-xs text-destructive">{errors.location}</p>
+                    )}
+                </div>
+            </div>
 
-                <Stack direction="row" alignItems="center" spacing={2}>
-                    <Typography sx={{ minWidth: 120, fontSize: '1.4rem' }}>Tên phòng(*):</Typography>
-                    <Autocomplete
-                        freeSolo
+            <div className={rowClassName}>
+                <Label htmlFor={fieldId + '-room_name'} className={labelClassName}>
+                    Tên phòng(*):
+                </Label>
+                <div className="grid min-w-0 gap-1">
+                    <FreeSoloInput
+                        id={fieldId + '-room_name'}
+                        name="room_name"
                         options={roomNames}
-                        value={requestFormData?.meeting_room_request?.room_name || ''}
-                        onChange={handleRoomNameChange}
-                        onInputChange={handleRoomNameChange}
-                        renderInput={(params) => (
-                            <TextField
-                                {...params}
-                                size="medium"
-                                inputProps={{
-                                    ...params.inputProps,
-                                    style: { fontSize: '1.4rem' },
-                                }}
-                                error={!!errors?.room_name}
-                                helperText={errors?.room_name || ''}
-                            />
-                        )}
-                        sx={{
-                            width: '100%',
-                            '& .MuiAutocomplete-option': {
-                                fontSize: '1.4rem',
-                            },
-                        }}
+                        value={meetingRoom?.room_name || ''}
+                        onChange={(val) => updateField('room_name', val)}
+                        error={!!errors?.room_name}
                     />
-                </Stack>
+                    {errors?.room_name && (
+                        <p className="text-xs text-destructive">{errors.room_name}</p>
+                    )}
+                </div>
+            </div>
 
-                <Stack direction="row" alignItems="center" spacing={2}>
-                    <Typography sx={{ minWidth: 120, fontSize: '1.4rem' }}>Mục đích: (*)</Typography>
-                    <Autocomplete
-                        freeSolo
+            <div className={rowClassName}>
+                <Label htmlFor={fieldId + '-purpose'} className={labelClassName}>
+                    Mục đích: (*)
+                </Label>
+                <div className="grid min-w-0 gap-1">
+                    <FreeSoloInput
+                        id={fieldId + '-purpose'}
+                        name="purpose"
                         options={purposeOptions}
-                        value={requestFormData?.meeting_room_request?.purpose || ''}
-                        onChange={handlePurposeChange}
-                        onInputChange={handlePurposeChange}
-                        renderInput={(params) => (
-                            <TextField
-                                {...params}
-                                size="medium"
-                                inputProps={{
-                                    ...params.inputProps,
-                                    style: { fontSize: '1.4rem' },
-                                }}
-                                error={!!errors?.purpose}
-                                helperText={errors?.purpose || ''}
-                            />
-                        )}
-                        sx={{
-                            width: '100%',
-                            '& .MuiAutocomplete-option': {
-                                fontSize: '1.4rem',
-                            },
-                        }}
+                        value={meetingRoom?.purpose || ''}
+                        onChange={(val) => updateField('purpose', val)}
+                        error={!!errors?.purpose}
                     />
-                </Stack>
+                    {errors?.purpose && (
+                        <p className="text-xs text-destructive">{errors.purpose}</p>
+                    )}
+                </div>
+            </div>
 
-                <Stack direction="row" alignItems="center" spacing={2}>
-                    <Typography sx={{ minWidth: 120, fontSize: '1.4rem' }}>Số người tham gia: (*)</Typography>
-                    <TextField
-                        fullWidth
+            <div className={rowClassName}>
+                <Label htmlFor={fieldId + '-participant_count'} className={labelClassName}>
+                    Số người tham gia: (*)
+                </Label>
+                <div className="grid min-w-0 gap-1">
+                    <Input
+                        id={fieldId + '-participant_count'}
                         name="participant_count"
                         type="number"
-                        value={requestFormData?.meeting_room_request?.participant_count || ''}
+                        value={meetingRoom?.participant_count ?? ''}
                         onChange={handleChange}
-                        size="medium"
-                        inputProps={{
-                            style: { fontSize: '1.4rem' },
-                            min: 1,
-                            max: 100,
-                        }}
-                        error={!!errors?.participant_count}
-                        helperText={errors?.participant_count || ''}
+                        min={1}
+                        max={100}
+                        aria-invalid={!!errors?.participant_count}
                     />
-                </Stack>
+                    {errors?.participant_count && (
+                        <p className="text-xs text-destructive">{errors.participant_count}</p>
+                    )}
+                </div>
+            </div>
 
-                <Stack direction="row" alignItems="center" spacing={2}>
-                    <Typography sx={{ minWidth: 120, fontSize: '1.4rem' }}>Yêu cầu thiết bị:</Typography>
-                    <Select
-                        fullWidth
-                        multiple
-                        name="equipment_requirements"
-                        value={requestFormData?.meeting_room_request?.equipment_requirements || []}
-                        onChange={handleEquipmentChange}
-                        size="medium"
-                        sx={{ fontSize: '1.4rem' }}
-                        error={!!errors?.equipment_requirements}
-                        renderValue={(selected) => (
-                            <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5 }}>
-                                {selected.map((value) => (
-                                    <Chip
-                                        key={value}
-                                        label={value}
-                                        size="small"
-                                        sx={{
-                                            fontSize: '1.2rem',
-                                            height: '24px',
-                                            backgroundColor: '#e3f2fd',
-                                            color: '#1976d2',
-                                        }}
-                                    />
-                                ))}
-                            </Box>
-                        )}
-                        MenuProps={{
-                            PaperProps: {
-                                style: {
-                                    maxHeight: 224,
-                                    width: 250,
-                                },
-                            },
-                        }}
-                    >
-                        {equipmentOptions.map((equipment) => (
-                            <MenuItem key={equipment} value={equipment} sx={{ fontSize: '1.4rem' }}>
-                                {equipment}
-                            </MenuItem>
-                        ))}
-                    </Select>
-                </Stack>
+            <div className={rowClassName}>
+                <Label htmlFor={fieldId + '-equipment_requirements'} className={labelClassName}>
+                    Yêu cầu thiết bị:
+                </Label>
+                <div className="grid min-w-0 gap-1">
+                    <Popover open={equipmentOpen} onOpenChange={setEquipmentOpen}>
+                        <PopoverTrigger asChild>
+                            <Button
+                                ref={equipmentTriggerRef}
+                                id={fieldId + '-equipment_requirements'}
+                                type="button"
+                                variant="outline"
+                                role="combobox"
+                                aria-expanded={equipmentOpen}
+                                aria-invalid={!!errors?.equipment_requirements}
+                                className={cn(
+                                    'h-auto min-h-9 w-full justify-between bg-card px-3 py-1.5 font-normal',
+                                    errors?.equipment_requirements && 'border-destructive',
+                                )}
+                            >
+                                <div className="flex flex-wrap gap-1">
+                                    {selectedEquipment.length > 0 ? (
+                                        selectedEquipment.map((item) => (
+                                            <Badge
+                                                key={item}
+                                                variant="secondary"
+                                                className="bg-info-soft text-info"
+                                            >
+                                                {item}
+                                            </Badge>
+                                        ))
+                                    ) : (
+                                        <span className="text-muted-foreground">Chọn thiết bị...</span>
+                                    )}
+                                </div>
+                                <ChevronsUpDown
+                                    className="size-4 shrink-0 opacity-50"
+                                    aria-hidden="true"
+                                />
+                            </Button>
+                        </PopoverTrigger>
+                        <PopoverContent
+                            container={equipmentTriggerRef.current?.closest<HTMLElement>(
+                                '[role="dialog"]',
+                            )}
+                            align="start"
+                            className="max-h-56 w-[var(--radix-popover-trigger-width)] overflow-y-auto p-1"
+                        >
+                            {equipmentOptions.map((equipment) => {
+                                const isSelected = selectedEquipment.includes(equipment);
+                                return (
+                                    <button
+                                        key={equipment}
+                                        type="button"
+                                        role="option"
+                                        aria-selected={isSelected}
+                                        onClick={() => toggleEquipment(equipment)}
+                                        className="flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-left text-sm hover:bg-accent hover:text-accent-foreground"
+                                    >
+                                        <Check
+                                            className={cn(
+                                                'size-4 shrink-0',
+                                                isSelected ? 'opacity-100' : 'opacity-0',
+                                            )}
+                                            aria-hidden="true"
+                                        />
+                                        <span className="truncate">{equipment}</span>
+                                    </button>
+                                );
+                            })}
+                        </PopoverContent>
+                    </Popover>
+                    {errors?.equipment_requirements && (
+                        <p className="text-xs text-destructive">
+                            {errors.equipment_requirements}
+                        </p>
+                    )}
+                </div>
+            </div>
 
-                <Stack direction="row" alignItems="flex-start" spacing={2}>
-                    <Typography sx={{ minWidth: 120, fontSize: '1.4rem', mt: 1 }}>Ghi chú thêm:</Typography>
-                    <TextField
-                        fullWidth
+            <div className={rowClassName}>
+                <Label htmlFor={fieldId + '-additional_notes'} className={labelClassName}>
+                    Ghi chú thêm:
+                </Label>
+                <div className="grid min-w-0 gap-1">
+                    <Textarea
+                        id={fieldId + '-additional_notes'}
                         name="additional_notes"
-                        multiline
-                        minRows={1}
-                        maxRows={4}
-                        value={requestFormData?.meeting_room_request?.additional_notes || ''}
+                        rows={2}
+                        value={meetingRoom?.additional_notes || ''}
                         onChange={handleChange}
-                        size="medium"
-                        inputProps={{ style: { fontSize: '1.4rem' } }}
-                        error={!!errors?.additional_notes}
-                        helperText={errors?.additional_notes || ''}
+                        aria-invalid={!!errors?.additional_notes}
                     />
-                </Stack>
-            </Stack>
-        </LocalizationProvider>
+                    {errors?.additional_notes && (
+                        <p className="text-xs text-destructive">{errors.additional_notes}</p>
+                    )}
+                </div>
+            </div>
+        </div>
     );
 }
 

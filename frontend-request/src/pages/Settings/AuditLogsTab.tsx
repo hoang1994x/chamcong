@@ -1,37 +1,43 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import {
-    Box,
-    Typography,
-    Paper,
+    Search,
+    RefreshCw,
+    Eye,
+    History,
+    Loader2,
+    ChevronLeft,
+    ChevronRight,
+} from 'lucide-react';
+
+import { cn } from '@/lib/utils';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Badge } from '@/components/ui/badge';
+import { Separator } from '@/components/ui/separator';
+import { Tooltip, TooltipTrigger, TooltipContent } from '@/components/ui/tooltip';
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from '@/components/ui/select';
+import {
     Table,
     TableBody,
     TableCell,
-    TableContainer,
     TableHead,
+    TableHeader,
     TableRow,
-    TablePagination,
-    Chip,
-    IconButton,
-    TextField,
-    FormControl,
-    InputLabel,
-    Select,
-    MenuItem,
-    Button,
+} from '@/components/ui/table';
+import {
     Dialog,
-    DialogTitle,
     DialogContent,
-    DialogActions,
-    InputAdornment,
-    Tooltip,
-    CircularProgress,
-    Divider,
-    Grid,
-} from '@mui/material';
-import SearchIcon from '@mui/icons-material/Search';
-import RefreshIcon from '@mui/icons-material/Refresh';
-import VisibilityIcon from '@mui/icons-material/Visibility';
-import HistoryEduIcon from '@mui/icons-material/HistoryEdu';
+    DialogHeader,
+    DialogTitle,
+    DialogFooter,
+} from '@/components/ui/dialog';
+
 import { getAuditLogs, AuditLogItem } from '../../services/auditService';
 
 const ENTITY_TYPES = [
@@ -43,21 +49,21 @@ const ENTITY_TYPES = [
     { value: 'USER', label: 'Nhân sự (USER)' },
 ];
 
-const getActionColor = (action: string): { bg: string; color: string } => {
+const getActionBadgeClass = (action: string): string => {
     const upper = (action || '').toUpperCase();
     if (upper.includes('CREATE') || upper.includes('LOGIN')) {
-        return { bg: '#dcfce7', color: '#15803d' };
+        return 'bg-green-100 text-green-700';
     }
     if (upper.includes('DELETE') || upper.includes('REJECT') || upper.includes('CANCEL') || upper.includes('BLOCK')) {
-        return { bg: '#fee2e2', color: '#b91c1c' };
+        return 'bg-red-100 text-red-700';
     }
     if (upper.includes('APPROVE') || upper.includes('COMPLETE')) {
-        return { bg: '#dbeafe', color: '#1d4ed8' };
+        return 'bg-blue-100 text-blue-700';
     }
     if (upper.includes('UPDATE') || upper.includes('ASSIGN') || upper.includes('FORWARD')) {
-        return { bg: '#fef3c7', color: '#b45309' };
+        return 'bg-amber-100 text-amber-700';
     }
-    return { bg: '#f1f5f9', color: '#334155' };
+    return 'bg-slate-100 text-slate-700';
 };
 
 const formatDateTime = (isoStr?: string) => {
@@ -120,336 +126,306 @@ const AuditLogsTab: React.FC = () => {
         fetchLogs();
     }, [fetchLogs]);
 
-    const handleChangePage = (_event: unknown, newPage: number) => {
-        setPage(newPage);
-    };
-
-    const handleChangeRowsPerPage = (event: React.ChangeEvent<HTMLInputElement>) => {
-        setRowsPerPage(parseInt(event.target.value, 10));
-        setPage(0);
-    };
+    const fromCount = total === 0 ? 0 : page * rowsPerPage + 1;
+    const toCount = Math.min((page + 1) * rowsPerPage, total);
 
     return (
-        <Box sx={{ p: { xs: 1.5, sm: 2.5, md: 3 } }}>
+        <div className="p-3 sm:p-5 md:p-6">
             {/* Thanh công cụ lọc */}
-            <Box
-                sx={{
-                    display: 'flex',
-                    gap: 2,
-                    mb: 2.5,
-                    flexWrap: 'wrap',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                }}
-            >
-                <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap', flex: 1 }}>
-                    <FormControl size="small" sx={{ minWidth: { xs: '100%', sm: 190 }, flex: { xs: '1 1 100%', sm: '0 1 auto' }, bgcolor: '#fff' }}>
-                        <InputLabel>Phân hệ (Entity)</InputLabel>
+            <div className="mb-5 flex flex-wrap items-center justify-between gap-4">
+                <div className="flex flex-1 flex-wrap items-center gap-3">
+                    <div className="w-full sm:w-[190px]">
                         <Select
                             value={entityTypeFilter}
-                            label="Phân hệ (Entity)"
-                            onChange={(e) => {
-                                setEntityTypeFilter(e.target.value);
+                            onValueChange={(val) => {
+                                setEntityTypeFilter(val);
                                 setPage(0);
                             }}
                         >
-                            {ENTITY_TYPES.map((item) => (
-                                <MenuItem key={item.value} value={item.value}>
-                                    {item.label}
-                                </MenuItem>
-                            ))}
+                            <SelectTrigger className="w-full bg-white" aria-label="Phân hệ (Entity)">
+                                <SelectValue placeholder="Phân hệ (Entity)" />
+                            </SelectTrigger>
+                            <SelectContent>
+                                {ENTITY_TYPES.map((item) => (
+                                    <SelectItem key={item.value} value={item.value}>
+                                        {item.label}
+                                    </SelectItem>
+                                ))}
+                            </SelectContent>
                         </Select>
-                    </FormControl>
+                    </div>
 
-                    <TextField
-                        size="small"
-                        placeholder="Lọc mã hành động (VD: CREATE, APPROVE...)"
-                        value={actionSearch}
-                        onChange={(e) => {
-                            setActionSearch(e.target.value);
-                            setPage(0);
-                        }}
-                        InputProps={{
-                            startAdornment: (
-                                <InputAdornment position="start">
-                                    <SearchIcon fontSize="small" />
-                                </InputAdornment>
-                            ),
-                        }}
-                        sx={{ minWidth: { xs: '100%', sm: 240, md: 280 }, flex: { xs: '1 1 100%', sm: '0 1 auto' }, bgcolor: '#fff' }}
-                    />
+                    <div className="relative w-full sm:w-auto sm:min-w-[240px] md:min-w-[280px]">
+                        <Search
+                            className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+                            aria-hidden="true"
+                        />
+                        <Input
+                            placeholder="Lọc mã hành động (VD: CREATE, APPROVE...)"
+                            value={actionSearch}
+                            onChange={(e) => {
+                                setActionSearch(e.target.value);
+                                setPage(0);
+                            }}
+                            className="bg-white pl-9"
+                        />
+                    </div>
 
-                    <TextField
-                        size="small"
+                    <Input
                         placeholder="ID đối tượng (VD: 15)"
                         value={entityIdSearch}
                         onChange={(e) => {
                             setEntityIdSearch(e.target.value);
                             setPage(0);
                         }}
-                        sx={{ width: { xs: '100%', sm: 160 }, bgcolor: '#fff' }}
+                        className="w-full bg-white sm:w-[160px]"
                     />
-                </Box>
+                </div>
 
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
-                    <Typography variant="body2" color="text.secondary">
+                <div className="flex items-center gap-3">
+                    <span className="text-sm text-muted-foreground">
                         Tổng số <strong>{total}</strong> bản ghi
-                    </Typography>
-                    <Button
-                        variant="outlined"
-                        size="small"
-                        startIcon={loading ? <CircularProgress size={16} /> : <RefreshIcon />}
-                        onClick={fetchLogs}
-                        disabled={loading}
-                        sx={{ textTransform: 'none', borderRadius: 1.5 }}
-                    >
+                    </span>
+                    <Button variant="outline" size="sm" onClick={fetchLogs} disabled={loading}>
+                        {loading ? (
+                            <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+                        ) : (
+                            <RefreshCw className="size-4" aria-hidden="true" />
+                        )}
                         Làm mới
                     </Button>
-                </Box>
-            </Box>
+                </div>
+            </div>
 
             {/* Bảng dữ liệu Audit Logs */}
-            <TableContainer
-                component={Paper}
-                elevation={0}
-                sx={{ border: '1px solid #e2e8f0', borderRadius: 2 }}
-            >
-                <Table size="small">
-                    <TableHead sx={{ backgroundColor: '#f8fafc' }}>
-                        <TableRow>
-                            <TableCell sx={{ fontWeight: 'bold', width: 70 }}>ID</TableCell>
-                            <TableCell sx={{ fontWeight: 'bold', width: 165 }}>Thời gian</TableCell>
-                            <TableCell sx={{ fontWeight: 'bold', width: 200 }}>Người thực hiện</TableCell>
-                            <TableCell sx={{ fontWeight: 'bold', width: 180 }}>Hành động</TableCell>
-                            <TableCell sx={{ fontWeight: 'bold', width: 140 }}>Đối tượng</TableCell>
-                            <TableCell sx={{ fontWeight: 'bold' }}>Mô tả chi tiết</TableCell>
-                            <TableCell sx={{ fontWeight: 'bold', width: 90, textAlign: 'center' }}>
-                                Chi tiết
-                            </TableCell>
+            <div className="overflow-hidden rounded-lg border border-slate-200 bg-card">
+                <Table>
+                    <TableHeader className="bg-slate-50">
+                        <TableRow className="hover:bg-slate-50">
+                            <TableHead className="w-[70px] px-3 py-2.5 font-bold">ID</TableHead>
+                            <TableHead className="w-[165px] px-3 py-2.5 font-bold">Thời gian</TableHead>
+                            <TableHead className="w-[200px] px-3 py-2.5 font-bold">Người thực hiện</TableHead>
+                            <TableHead className="w-[180px] px-3 py-2.5 font-bold">Hành động</TableHead>
+                            <TableHead className="w-[140px] px-3 py-2.5 font-bold">Đối tượng</TableHead>
+                            <TableHead className="px-3 py-2.5 font-bold">Mô tả chi tiết</TableHead>
+                            <TableHead className="w-[90px] px-3 py-2.5 text-center font-bold">Chi tiết</TableHead>
                         </TableRow>
-                    </TableHead>
+                    </TableHeader>
                     <TableBody>
                         {logs.length === 0 ? (
                             <TableRow>
-                                <TableCell colSpan={7} align="center" sx={{ py: 6 }}>
-                                    <HistoryEduIcon sx={{ fontSize: 42, color: '#94a3b8', mb: 1 }} />
-                                    <Typography color="text.secondary">
+                                <TableCell colSpan={7} className="py-12 text-center">
+                                    <History className="mx-auto mb-2 size-10 text-slate-400" aria-hidden="true" />
+                                    <p className="text-sm text-muted-foreground">
                                         {loading
                                             ? 'Đang tải nhật ký kiểm toán...'
                                             : 'Chưa có bản ghi nhật ký kiểm toán nào khớp với bộ lọc.'}
-                                    </Typography>
+                                    </p>
                                 </TableCell>
                             </TableRow>
                         ) : (
-                            logs.map((log) => {
-                                const badgeStyle = getActionColor(log.action);
-                                return (
-                                    <TableRow key={log.id} hover>
-                                        <TableCell sx={{ fontWeight: 600, color: '#64748b' }}>
-                                            #{log.id}
-                                        </TableCell>
-                                        <TableCell sx={{ fontSize: '0.8rem', color: '#334155' }}>
-                                            {formatDateTime(log.created_at)}
-                                        </TableCell>
-                                        <TableCell>
-                                            <Typography variant="body2" fontWeight={600} sx={{ color: '#0f172a' }}>
-                                                {log.user_name || (log.user_id ? `User #${log.user_id}` : 'Hệ thống')}
-                                            </Typography>
-                                            {log.user_email && (
-                                                <Typography variant="caption" color="text.secondary">
-                                                    {log.user_email}
-                                                </Typography>
+                            logs.map((log) => (
+                                <TableRow key={log.id}>
+                                    <TableCell className="px-3 py-2 font-semibold text-slate-500">#{log.id}</TableCell>
+                                    <TableCell className="px-3 py-2 text-xs text-slate-700">
+                                        {formatDateTime(log.created_at)}
+                                    </TableCell>
+                                    <TableCell className="px-3 py-2">
+                                        <div className="text-sm font-semibold text-slate-900">
+                                            {log.user_name || (log.user_id ? `User #${log.user_id}` : 'Hệ thống')}
+                                        </div>
+                                        {log.user_email && (
+                                            <div className="text-xs text-muted-foreground">{log.user_email}</div>
+                                        )}
+                                    </TableCell>
+                                    <TableCell className="px-3 py-2">
+                                        <Badge
+                                            variant="secondary"
+                                            className={cn(
+                                                'font-mono text-[11px] font-bold',
+                                                getActionBadgeClass(log.action),
                                             )}
-                                        </TableCell>
-                                        <TableCell>
-                                            <Chip
-                                                label={log.action}
-                                                size="small"
-                                                sx={{
-                                                    fontFamily: 'monospace',
-                                                    fontWeight: 700,
-                                                    fontSize: '0.72rem',
-                                                    backgroundColor: badgeStyle.bg,
-                                                    color: badgeStyle.color,
-                                                }}
-                                            />
-                                        </TableCell>
-                                        <TableCell>
-                                            <Chip
-                                                label={
-                                                    log.entity_id
-                                                        ? `${log.entity_type} #${log.entity_id}`
-                                                        : log.entity_type
-                                                }
-                                                size="small"
-                                                variant="outlined"
-                                                sx={{ fontWeight: 600, fontSize: '0.75rem' }}
-                                            />
-                                        </TableCell>
-                                        <TableCell sx={{ color: '#334155', maxWidth: 380 }}>
-                                            <Typography
-                                                variant="body2"
-                                                 sx={{
-                                                    overflow: 'hidden',
-                                                    textOverflow: 'ellipsis',
-                                                    whiteSpace: 'nowrap',
-                                                }}
-                                                title={log.description || ''}
-                                            >
-                                                {log.description || '-'}
-                                            </Typography>
-                                        </TableCell>
-                                        <TableCell align="center">
-                                            <Tooltip title="Xem dữ liệu kiểm toán chi tiết (JSON)">
-                                                <IconButton
-                                                    size="small"
-                                                    color="primary"
+                                        >
+                                            {log.action}
+                                        </Badge>
+                                    </TableCell>
+                                    <TableCell className="px-3 py-2">
+                                        <Badge variant="outline" className="text-xs font-semibold">
+                                            {log.entity_id ? `${log.entity_type} #${log.entity_id}` : log.entity_type}
+                                        </Badge>
+                                    </TableCell>
+                                    <TableCell className="max-w-[380px] px-3 py-2 text-slate-700">
+                                        <div className="truncate text-sm" title={log.description || ''}>
+                                            {log.description || '-'}
+                                        </div>
+                                    </TableCell>
+                                    <TableCell className="px-3 py-2 text-center">
+                                        <Tooltip>
+                                            <TooltipTrigger asChild>
+                                                <Button
+                                                    variant="ghost"
+                                                    size="icon-sm"
+                                                    aria-label="Xem dữ liệu kiểm toán chi tiết (JSON)"
                                                     onClick={() => setSelectedLog(log)}
+                                                    className="text-primary hover:bg-primary/10 hover:text-primary"
                                                 >
-                                                    <VisibilityIcon fontSize="small" />
-                                                </IconButton>
-                                            </Tooltip>
-                                        </TableCell>
-                                    </TableRow>
-                                );
-                            })
+                                                    <Eye className="size-4" aria-hidden="true" />
+                                                </Button>
+                                            </TooltipTrigger>
+                                            <TooltipContent>Xem dữ liệu kiểm toán chi tiết (JSON)</TooltipContent>
+                                        </Tooltip>
+                                    </TableCell>
+                                </TableRow>
+                            ))
                         )}
                     </TableBody>
                 </Table>
-                <TablePagination
-                    component="div"
-                    count={total}
-                    page={page}
-                    onPageChange={handleChangePage}
-                    rowsPerPage={rowsPerPage}
-                    onRowsPerPageChange={handleChangeRowsPerPage}
-                    rowsPerPageOptions={[10, 20, 50, 100]}
-                    labelRowsPerPage="Số dòng mỗi trang:"
-                    labelDisplayedRows={({ from, to, count }) => `${from}-${to} trên ${count}`}
-                />
-            </TableContainer>
+
+                {/* Phân trang */}
+                <div className="flex flex-wrap items-center justify-end gap-4 border-t border-slate-200 px-4 py-2.5 text-sm text-slate-600">
+                    <div className="flex items-center gap-2">
+                        <span>Số dòng mỗi trang:</span>
+                        <Select
+                            value={String(rowsPerPage)}
+                            onValueChange={(val) => {
+                                setRowsPerPage(parseInt(val, 10));
+                                setPage(0);
+                            }}
+                        >
+                            <SelectTrigger size="sm" className="w-[74px] bg-white">
+                                <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                                {[10, 20, 50, 100].map((opt) => (
+                                    <SelectItem key={opt} value={String(opt)}>
+                                        {opt}
+                                    </SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
+                    </div>
+
+                    <span className="tabular-nums">
+                        {fromCount}-{toCount} trên {total}
+                    </span>
+
+                    <div className="flex items-center gap-1">
+                        <Button
+                            variant="outline"
+                            size="icon-sm"
+                            aria-label="Trang trước"
+                            disabled={page <= 0}
+                            onClick={() => setPage((p) => Math.max(0, p - 1))}
+                        >
+                            <ChevronLeft className="size-4" aria-hidden="true" />
+                        </Button>
+                        <Button
+                            variant="outline"
+                            size="icon-sm"
+                            aria-label="Trang sau"
+                            disabled={(page + 1) * rowsPerPage >= total}
+                            onClick={() => setPage((p) => p + 1)}
+                        >
+                            <ChevronRight className="size-4" aria-hidden="true" />
+                        </Button>
+                    </div>
+                </div>
+            </div>
 
             {/* Modal xem chi tiết JSON Old/New Values */}
             <Dialog
                 open={Boolean(selectedLog)}
-                onClose={() => setSelectedLog(null)}
-                maxWidth="md"
-                fullWidth
+                onOpenChange={(open) => {
+                    if (!open) setSelectedLog(null);
+                }}
             >
-                <DialogTitle sx={{ fontWeight: 'bold', display: 'flex', alignItems: 'center', gap: 1 }}>
-                    <HistoryEduIcon color="primary" />
-                    Chi tiết Nhật ký Kiểm toán #{selectedLog?.id}
-                </DialogTitle>
-                <DialogContent dividers>
+                <DialogContent className="flex max-h-[90vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-[860px]">
+                    <DialogHeader className="border-b border-border px-6 py-4">
+                        <DialogTitle className="flex items-center gap-2 font-bold">
+                            <History className="size-5 text-primary" aria-hidden="true" />
+                            Chi tiết Nhật ký Kiểm toán #{selectedLog?.id}
+                        </DialogTitle>
+                    </DialogHeader>
+
                     {selectedLog && (
-                        <Box>
-                            <Grid container spacing={2} sx={{ mb: 2 }}>
-                                <Grid item xs={12} sm={6}>
-                                    <Typography variant="caption" color="text.secondary">
-                                        Thời gian ghi nhận
-                                    </Typography>
-                                    <Typography variant="body2" fontWeight={600}>
+                        <div className="flex-1 overflow-y-auto px-6 py-5">
+                            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                                <div>
+                                    <div className="text-xs text-muted-foreground">Thời gian ghi nhận</div>
+                                    <div className="mt-0.5 text-sm font-semibold">
                                         {formatDateTime(selectedLog.created_at)}
-                                    </Typography>
-                                </Grid>
-                                <Grid item xs={12} sm={6}>
-                                    <Typography variant="caption" color="text.secondary">
-                                        Người thực hiện
-                                    </Typography>
-                                    <Typography variant="body2" fontWeight={600}>
+                                    </div>
+                                </div>
+
+                                <div>
+                                    <div className="text-xs text-muted-foreground">Người thực hiện</div>
+                                    <div className="mt-0.5 text-sm font-semibold">
                                         {selectedLog.user_name || 'Hệ thống'}{' '}
                                         {selectedLog.user_email ? `(${selectedLog.user_email})` : ''}
-                                    </Typography>
-                                </Grid>
-                                <Grid item xs={12} sm={6}>
-                                    <Typography variant="caption" color="text.secondary">
-                                        Hành động & Phân hệ
-                                    </Typography>
-                                    <Box sx={{ display: 'flex', gap: 1, mt: 0.5 }}>
-                                        <Chip label={selectedLog.action} size="small" color="primary" />
-                                        <Chip
-                                            label={`${selectedLog.entity_type}${
+                                    </div>
+                                </div>
+
+                                <div>
+                                    <div className="text-xs text-muted-foreground">Hành động &amp; Phân hệ</div>
+                                    <div className="mt-1 flex flex-wrap gap-2">
+                                        <Badge>{selectedLog.action}</Badge>
+                                        <Badge variant="outline">
+                                            {`${selectedLog.entity_type}${
                                                 selectedLog.entity_id ? ` #${selectedLog.entity_id}` : ''
                                             }`}
-                                            size="small"
-                                            variant="outlined"
-                                        />
-                                    </Box>
-                                </Grid>
-                                <Grid item xs={12} sm={6}>
-                                    <Typography variant="caption" color="text.secondary">
-                                        Địa chỉ IP
-                                    </Typography>
-                                    <Typography variant="body2" sx={{ fontFamily: 'monospace' }}>
+                                        </Badge>
+                                    </div>
+                                </div>
+
+                                <div>
+                                    <div className="text-xs text-muted-foreground">Địa chỉ IP</div>
+                                    <div className="mt-0.5 font-mono text-sm">
                                         {selectedLog.ip_address || 'N/A'}
-                                    </Typography>
-                                </Grid>
-                                <Grid item xs={12}>
-                                    <Typography variant="caption" color="text.secondary">
-                                        Mô tả
-                                    </Typography>
-                                    <Typography variant="body2" fontWeight={500}>
+                                    </div>
+                                </div>
+
+                                <div className="sm:col-span-2">
+                                    <div className="text-xs text-muted-foreground">Mô tả</div>
+                                    <div className="mt-0.5 text-sm font-medium">
                                         {selectedLog.description || '-'}
-                                    </Typography>
-                                </Grid>
-                            </Grid>
+                                    </div>
+                                </div>
+                            </div>
 
-                            <Divider sx={{ my: 2 }} />
+                            <Separator className="my-5" />
 
-                            <Grid container spacing={2}>
-                                <Grid item xs={12} md={6}>
-                                    <Typography variant="subtitle2" fontWeight="bold" sx={{ mb: 1, color: '#dc2626' }}>
+                            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                                <div>
+                                    <div className="mb-2 text-sm font-bold text-red-600">
                                         Dữ liệu trước thay đổi (Old Values)
-                                    </Typography>
-                                    <Paper
-                                        variant="outlined"
-                                        sx={{
-                                            p: 1.5,
-                                            bgcolor: '#f8fafc',
-                                            maxHeight: 300,
-                                            overflow: 'auto',
-                                            fontFamily: 'monospace',
-                                            fontSize: '0.78rem',
-                                            whiteSpace: 'pre-wrap',
-                                        }}
-                                    >
+                                    </div>
+                                    <pre className="max-h-[300px] overflow-auto rounded-md border border-slate-200 bg-slate-50 p-3 font-mono text-xs whitespace-pre-wrap">
                                         {selectedLog.old_values
                                             ? JSON.stringify(selectedLog.old_values, null, 2)
                                             : 'Không có dữ liệu (Null)'}
-                                    </Paper>
-                                </Grid>
-                                <Grid item xs={12} md={6}>
-                                    <Typography variant="subtitle2" fontWeight="bold" sx={{ mb: 1, color: '#16a34a' }}>
+                                    </pre>
+                                </div>
+
+                                <div>
+                                    <div className="mb-2 text-sm font-bold text-green-600">
                                         Dữ liệu sau thay đổi (New Values)
-                                    </Typography>
-                                    <Paper
-                                        variant="outlined"
-                                        sx={{
-                                            p: 1.5,
-                                            bgcolor: '#f8fafc',
-                                            maxHeight: 300,
-                                            overflow: 'auto',
-                                            fontFamily: 'monospace',
-                                            fontSize: '0.78rem',
-                                            whiteSpace: 'pre-wrap',
-                                        }}
-                                    >
+                                    </div>
+                                    <pre className="max-h-[300px] overflow-auto rounded-md border border-slate-200 bg-slate-50 p-3 font-mono text-xs whitespace-pre-wrap">
                                         {selectedLog.new_values
                                             ? JSON.stringify(selectedLog.new_values, null, 2)
                                             : 'Không có dữ liệu (Null)'}
-                                    </Paper>
-                                </Grid>
-                            </Grid>
-                        </Box>
+                                    </pre>
+                                </div>
+                            </div>
+                        </div>
                     )}
+
+                    <DialogFooter className="border-t border-border px-6 py-3">
+                        <Button onClick={() => setSelectedLog(null)}>Đóng</Button>
+                    </DialogFooter>
                 </DialogContent>
-                <DialogActions>
-                    <Button onClick={() => setSelectedLog(null)} variant="contained">
-                        Đóng
-                    </Button>
-                </DialogActions>
             </Dialog>
-        </Box>
+        </div>
     );
 };
 

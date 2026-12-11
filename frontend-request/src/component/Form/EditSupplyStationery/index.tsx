@@ -1,30 +1,35 @@
-import { useEffect, useState } from 'react';
-import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
-import Tooltip from '@mui/material/Tooltip';
-import AddIcon from '@mui/icons-material/Add';
-import EditIcon from '@mui/icons-material/Edit';
-import DeleteIcon from '@mui/icons-material/DeleteOutlined';
-import SaveIcon from '@mui/icons-material/Save';
-import CancelIcon from '@mui/icons-material/Close';
+import { useEffect, useMemo, useState } from 'react';
 import { useSelector, useDispatch } from 'react-redux';
-import { DialogTitle, DialogContent, DialogActions } from '@mui/material';
-import {
-    GridRowModes,
-    DataGrid,
-    GridActionsCellItem,
-    GridRowEditStopReasons,
-    GridToolbarContainer,
-} from '@mui/x-data-grid';
-import Autocomplete from '@mui/material/Autocomplete';
-import TextField from '@mui/material/TextField';
+import { Plus, Trash2 } from 'lucide-react';
+import { toast } from 'sonner';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import SearchableSelect, { type SearchableSelectOption } from '@/component/SharedComponent/SearchableSelect';
 import { fetchItems } from '../../../redux/slice/itemsSlice';
 import { updateSupplyStationery } from '../../../services/SupplyStationeryService';
 import { fetchRequestDetail } from '../../../redux/slice/requestDetailSlice';
+
 const createRandomId = () => Math.floor(Math.random() * 100000);
 
+interface StationeryRow {
+    id: number | string;
+    product_code: string;
+    product_name: string;
+    quantity: number | string;
+    unit: string;
+    usage_purpose: string;
+    note: string;
+    isNew: boolean;
+    originalId?: number | string;
+}
+
+interface EditSupplyStationeryProps {
+    onClose: () => void;
+}
+
 // Hàm bỏ dấu tiếng Việt
-function removeVietnameseTones(str) {
+function removeVietnameseTones(str: string) {
     return str
         .normalize('NFD')
         .replace(/[\u0300-\u036f]/g, '')
@@ -32,71 +37,23 @@ function removeVietnameseTones(str) {
         .replace(/Đ/g, 'D');
 }
 
-function EditToolbar(props) {
-    const { setRows, setRowModesModel } = props;
-
-    const handleClick = () => {
-        const id = createRandomId();
-        setRows((oldRows) => [
-            ...oldRows,
-            {
-                id,
-                product_code: '',
-                product_name: '',
-                quantity: 1,
-                unit: '',
-                usage_purpose: '',
-                note: '',
-                isNew: true,
-            },
-        ]);
-        setRowModesModel((oldModel) => ({
-            ...oldModel,
-            [id]: { mode: GridRowModes.Edit, fieldToFocus: 'product_name' },
-        }));
-    };
-
-    return (
-        <GridToolbarContainer>
-            <Tooltip title="Thêm mặt hàng mới">
-                <Button
-                    color="primary"
-                    startIcon={<AddIcon sx={{ fontSize: 20 }} />}
-                    onClick={handleClick}
-                    size="medium"
-                    sx={{
-                        textTransform: 'none',
-                        fontSize: '14px',
-                        padding: '8px 16px',
-                        minHeight: '40px',
-                    }}
-                >
-                    Thêm mặt hàng
-                </Button>
-            </Tooltip>
-        </GridToolbarContainer>
-    );
-}
-
-function EditSupplyStationery({ onClose }) {
+function EditSupplyStationery({ onClose }: EditSupplyStationeryProps) {
     const requestDetail = useSelector((state: any) => state.requestDetail.requestDetailvalue);
     const rawItems = useSelector((state: any) => state.items.items);
-    const items = Array.isArray(rawItems) ? rawItems : [];
+    const items = useMemo(() => (Array.isArray(rawItems) ? rawItems : []), [rawItems]);
     const dispatch = useDispatch();
 
     // Lấy danh sách mặt hàng từ backend khi component được mount
     useEffect(() => {
-        dispatch(fetchItems());
+        dispatch(fetchItems() as any);
     }, [dispatch]);
 
-    // Chuyển đổi dữ liệu từ backend thành format cho DataGrid
-    const [rows, setRows] = useState([]);
-    const [rowModesModel, setRowModesModel] = useState({});
+    const [rows, setRows] = useState<StationeryRow[]>([]);
 
     // Khởi tạo dữ liệu từ requestDetail
     useEffect(() => {
         if (requestDetail?.supplyStationery) {
-            const formattedRows = requestDetail.supplyStationery.map((item) => ({
+            const formattedRows: StationeryRow[] = requestDetail.supplyStationery.map((item: any) => ({
                 id: item.id || createRandomId(),
                 product_code: item.product_code || '',
                 product_name: item.product_name || '',
@@ -111,56 +68,83 @@ function EditSupplyStationery({ onClose }) {
         }
     }, [requestDetail]);
 
-    const handleRowEditStop = (params, event) => {
-        if (params.reason === GridRowEditStopReasons.rowFocusOut) {
-            event.defaultMuiPrevented = true;
+    const baseItemOptions: SearchableSelectOption<any>[] = useMemo(() => {
+        const seen = new Set<string>();
+        const opts: SearchableSelectOption<any>[] = [];
+        for (const item of items) {
+            const name = item?.product_name;
+            if (!name || seen.has(name)) continue;
+            seen.add(name);
+            const cleanUnit = item.unit ? String(item.unit).replace(/\r/g, '').trim() : '';
+            opts.push({
+                value: name,
+                label: name,
+                description: [item.product_code, cleanUnit].filter(Boolean).join(' • ') || undefined,
+                raw: item,
+            });
         }
+        return opts;
+    }, [items]);
+
+    const handleAddRow = () => {
+        setRows((oldRows) => [
+            ...oldRows,
+            {
+                id: createRandomId(),
+                product_code: '',
+                product_name: '',
+                quantity: 1,
+                unit: '',
+                usage_purpose: '',
+                note: '',
+                isNew: false,
+            },
+        ]);
     };
 
-    const handleEditClick = (id) => () => {
-        setRowModesModel({ ...rowModesModel, [id]: { mode: GridRowModes.Edit } });
+    const handleDeleteRow = (id: number | string) => {
+        setRows((oldRows) => oldRows.filter((row) => row.id !== id));
     };
 
-    const handleSaveClick = (id) => () => {
-        setRowModesModel({ ...rowModesModel, [id]: { mode: GridRowModes.View } });
-    };
-
-    const handleDeleteClick = (id) => () => {
-        setRows(rows.filter((row) => row.id !== id));
-    };
-
-    const handleCancelClick = (id) => () => {
-        setRowModesModel({
-            ...rowModesModel,
-            [id]: { mode: GridRowModes.View, ignoreModifications: true },
-        });
-
-        const editedRow = rows.find((row) => row.id === id);
-        if (editedRow?.isNew) {
-            setRows(rows.filter((row) => row.id !== id));
-        }
-    };
-
-    const processRowUpdate = (newRow) => {
-        // Tìm item theo tên hàng
-        const matchedItem = items.find(
-            (item) =>
-                removeVietnameseTones(item.product_name.toLowerCase()) ===
-                removeVietnameseTones((newRow.product_name || '').toLowerCase()),
+    const handleFieldChange = (id: number | string, field: keyof StationeryRow, value: string | number) => {
+        setRows((oldRows) =>
+            oldRows.map((row) => (row.id === id ? { ...row, [field]: value } : row)),
         );
-
-        const updatedRow = {
-            ...newRow,
-            product_code: matchedItem ? matchedItem.product_code : newRow.product_code,
-            unit: matchedItem ? matchedItem.unit?.replace(/\r/g, '').trim() : newRow.unit,
-            isNew: false,
-        };
-        setRows(rows.map((row) => (row.id === newRow.id ? updatedRow : row)));
-        return updatedRow;
     };
 
-    const handleRowModesModelChange = (newRowModesModel) => {
-        setRowModesModel(newRowModesModel);
+    const handleProductSelect = (
+        id: number | string,
+        selectedName: string,
+        option?: SearchableSelectOption<any>,
+    ) => {
+        setRows((oldRows) =>
+            oldRows.map((row) => {
+                if (row.id !== id) return row;
+                if (!selectedName) {
+                    return {
+                        ...row,
+                        product_name: '',
+                        product_code: '',
+                        unit: '',
+                    };
+                }
+                const matchedItem =
+                    option?.raw ||
+                    items.find(
+                        (item: any) =>
+                            removeVietnameseTones((item.product_name || '').toLowerCase()) ===
+                            removeVietnameseTones(selectedName.toLowerCase()),
+                    );
+                return {
+                    ...row,
+                    product_name: matchedItem?.product_name || selectedName,
+                    product_code: matchedItem ? matchedItem.product_code || '' : row.product_code,
+                    unit: matchedItem
+                        ? matchedItem.unit?.replace(/\r/g, '').trim() || ''
+                        : row.unit,
+                };
+            }),
+        );
     };
 
     // Xử lý lưu dữ liệu
@@ -181,242 +165,162 @@ function EditSupplyStationery({ onClose }) {
                 request_id: requestDetail.id,
                 supplyStationeries: updateData,
             });
-            dispatch(fetchRequestDetail(requestDetail.id));
-
+            dispatch(fetchRequestDetail(requestDetail.id) as any);
+            toast.success('Cập nhật danh sách văn phòng phẩm thành công!');
             onClose();
         } catch (error) {
             console.error('Error saving:', error);
-            alert('Có lỗi xảy ra khi cập nhật!');
+            toast.error('Có lỗi xảy ra khi cập nhật!');
         }
     };
 
-    const columns: any[] = [
-        {
-            field: 'product_code',
-            headerName: 'Mã hàng',
-            width: 100,
-            editable: true,
-        },
-        {
-            field: 'product_name',
-            headerName: 'Tên hàng',
-            width: 300,
-            editable: true,
-            renderEditCell: (params) => {
-                return (
-                    <Autocomplete
-                        freeSolo
-                        options={items.map((item) => item.product_name)}
-                        value={params.value || ''}
-                        fullWidth
-                        filterOptions={(options, state) => {
-                            const keywords = removeVietnameseTones(state.inputValue.toLowerCase())
-                                .split(' ')
-                                .filter(Boolean);
-                            return options.filter((option) => {
-                                const optionNoTone = removeVietnameseTones(option.toLowerCase());
-                                return keywords.every((kw) => optionNoTone.includes(kw));
-                            });
-                        }}
-                        onInputChange={(_, newInputValue) => {
-                            const matchedItem = items.find(
-                                (item) =>
-                                    removeVietnameseTones(item.product_name.toLowerCase()) ===
-                                    removeVietnameseTones((newInputValue || '').toLowerCase()),
-                            );
-
-                            params.api.setEditCellValue({
-                                id: params.id,
-                                field: 'product_name',
-                                value: newInputValue,
-                            });
-                            params.api.setEditCellValue({
-                                id: params.id,
-                                field: 'product_code',
-                                value: matchedItem ? matchedItem.product_code : '',
-                            });
-                            params.api.setEditCellValue({
-                                id: params.id,
-                                field: 'unit',
-                                value: matchedItem ? matchedItem.unit?.replace(/\r/g, '').trim() : '',
-                            });
-                        }}
-                        renderInput={(paramsInput) => (
-                            <TextField {...paramsInput} variant="outlined" size="small" autoFocus fullWidth />
-                        )}
-                    />
-                );
-            },
-        },
-        {
-            field: 'quantity',
-            headerName: 'Số lượng',
-            type: 'number',
-            width: 100,
-            align: 'left',
-            headerAlign: 'left',
-            editable: true,
-        },
-        {
-            field: 'unit',
-            headerName: 'Đơn vị tính',
-            width: 100,
-            editable: true,
-            renderEditCell: (params) => {
-                const currentRow = rows.find((row) => row.id === params.id);
-                const isReadOnly = currentRow?.product_code && currentRow.product_code.trim() !== '';
-
-                return (
-                    <TextField
-                        value={params.value || ''}
-                        onChange={(e) => {
-                            if (!isReadOnly) {
-                                params.api.setEditCellValue({
-                                    id: params.id,
-                                    field: 'unit',
-                                    value: e.target.value,
-                                });
-                            }
-                        }}
-                        variant="outlined"
-                        size="small"
-                        fullWidth
-                        disabled={isReadOnly}
-                        sx={{
-                            '& .MuiInputBase-input': {
-                                fontSize: '14px',
-                                backgroundColor: isReadOnly ? '#f5f5f5' : 'transparent',
-                                cursor: isReadOnly ? 'not-allowed' : 'text',
-                            },
-                        }}
-                    />
-                );
-            },
-        },
-        {
-            field: 'usage_purpose',
-            headerName: 'Mục đích sử dụng',
-            width: 200,
-            editable: true,
-        },
-        {
-            field: 'note',
-            headerName: 'Ghi chú',
-            width: 150,
-            editable: true,
-        },
-        {
-            field: 'actions',
-            type: 'actions',
-            headerName: 'Hành động',
-            width: 100,
-            cellClassName: 'actions',
-            getActions: ({ id }) => {
-                const isInEditMode = rowModesModel[id]?.mode === GridRowModes.Edit;
-
-                if (isInEditMode) {
-                    return [
-                        <GridActionsCellItem
-                            key="save"
-                            icon={<SaveIcon sx={{ fontSize: 20 }} />}
-                            label="Lưu"
-                            sx={{ color: 'primary.main' }}
-                            onClick={handleSaveClick(id)}
-                        />,
-                        <GridActionsCellItem
-                            key="cancel"
-                            icon={<CancelIcon sx={{ fontSize: 20 }} />}
-                            label="Hủy"
-                            className="textPrimary"
-                            onClick={handleCancelClick(id)}
-                            color="inherit"
-                        />,
-                    ];
-                }
-
-                return [
-                    <GridActionsCellItem
-                        key="edit"
-                        icon={<EditIcon sx={{ fontSize: 20 }} />}
-                        label="Sửa"
-                        className="textPrimary"
-                        onClick={handleEditClick(id)}
-                        color="inherit"
-                    />,
-                    <GridActionsCellItem
-                        key="delete"
-                        icon={<DeleteIcon sx={{ fontSize: 20 }} />}
-                        label="Xóa"
-                        onClick={handleDeleteClick(id)}
-                        color="inherit"
-                    />,
-                ];
-            },
-        },
-    ];
-
     return (
-        <Box sx={{ width: '100%' }}>
-            <DialogTitle sx={{ textAlign: 'center', fontSize: '1.6rem', fontWeight: 'bold', color: 'primary.main' }}>
+        <div className="flex w-full flex-col gap-4">
+            <h2 className="text-center text-lg font-bold text-primary">
                 CHỈNH SỬA DANH SÁCH VĂN PHÒNG PHẨM
-            </DialogTitle>
+            </h2>
 
-            <DialogContent>
-                <Box
-                    sx={{
-                        height: 500,
-                        width: '100%',
-                        mt: 2,
-                        '& .actions': { color: 'text.secondary' },
-                        '& .textPrimary': { color: 'text.primary' },
-                        '& .MuiDataGrid-cell': {
-                            fontSize: '14px',
-                            borderRight: '1px solid rgba(224, 224, 224, 1)',
-                            borderBottom: '1px solid rgba(224, 224, 224, 1)',
-                        },
-                        '& .MuiDataGrid-columnHeader': {
-                            fontSize: '14px',
-                            fontWeight: 600,
-                            borderRight: '1px solid rgba(224, 224, 224, 1)',
-                            borderBottom: '1px solid rgba(224, 224, 224, 1)',
-                            borderTop: '1px solid rgba(224, 224, 224, 1)',
-                        },
-                        '& .MuiDataGrid-columnHeaders': {
-                            borderTop: '1px solid rgba(224, 224, 224, 1)',
-                        },
-                        '& .MuiDataGrid-root': {
-                            border: '1px solid rgba(224, 224, 224, 1)',
-                        },
-                        '& .MuiDataGrid-cell:last-child': { borderRight: 'none' },
-                        '& .MuiDataGrid-columnHeader:last-child': { borderRight: 'none' },
-                    }}
+            <div className="flex items-center justify-between">
+                <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={handleAddRow}
+                    title="Thêm mặt hàng mới"
                 >
-                    <DataGrid
-                        rows={rows}
-                        columns={columns}
-                        editMode="row"
-                        rowModesModel={rowModesModel}
-                        onRowModesModelChange={handleRowModesModelChange}
-                        onRowEditStop={handleRowEditStop}
-                        processRowUpdate={processRowUpdate}
-                        slots={{ toolbar: EditToolbar }}
-                        slotProps={{
-                            toolbar: { setRows, setRowModesModel },
-                        }}
-                        hideFooter
-                    />
-                </Box>
-            </DialogContent>
+                    <Plus className="size-4" aria-hidden="true" />
+                    Thêm mặt hàng
+                </Button>
+            </div>
 
-            <DialogActions sx={{ px: 3, pb: 3 }}>
-                <Button onClick={onClose} variant="outlined" size="large">
+            <div className="max-h-[500px] overflow-y-auto rounded-lg border bg-card">
+                <Table className="border-collapse [&_td]:border [&_th]:border">
+                    <TableHeader>
+                        <TableRow className="bg-muted/50">
+                            <TableHead className="w-[110px] font-semibold">Mã hàng</TableHead>
+                            <TableHead className="min-w-[260px] font-semibold">Tên hàng</TableHead>
+                            <TableHead className="w-[100px] font-semibold">Số lượng</TableHead>
+                            <TableHead className="w-[110px] font-semibold">Đơn vị tính</TableHead>
+                            <TableHead className="min-w-[180px] font-semibold">Mục đích sử dụng</TableHead>
+                            <TableHead className="min-w-[150px] font-semibold">Ghi chú</TableHead>
+                            <TableHead className="w-[80px] text-center font-semibold">Hành động</TableHead>
+                        </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                        {rows.length === 0 ? (
+                            <TableRow>
+                                <TableCell colSpan={7} className="py-6 text-center text-sm text-muted-foreground">
+                                    Chưa có mặt hàng nào. Nhấn &quot;Thêm mặt hàng&quot; để thêm dòng mới.
+                                </TableCell>
+                            </TableRow>
+                        ) : (
+                            rows.map((row) => {
+                                const isUnitReadOnly = Boolean(row.product_code && row.product_code.trim() !== '');
+                                const rowOptions =
+                                    row.product_name &&
+                                    !baseItemOptions.some((opt) => opt.value === row.product_name)
+                                        ? [{ value: row.product_name, label: row.product_name }, ...baseItemOptions]
+                                        : baseItemOptions;
+
+                                return (
+                                    <TableRow key={row.id}>
+                                        <TableCell>
+                                            <Input
+                                                value={row.product_code}
+                                                onChange={(e) =>
+                                                    handleFieldChange(row.id, 'product_code', e.target.value)
+                                                }
+                                                className="h-9 min-w-[90px]"
+                                                aria-label="Mã hàng"
+                                            />
+                                        </TableCell>
+                                        <TableCell>
+                                            <SearchableSelect
+                                                options={rowOptions}
+                                                value={row.product_name}
+                                                onChange={(val, opt) => handleProductSelect(row.id, val, opt)}
+                                                placeholder="Chọn mặt hàng..."
+                                                searchPlaceholder="Tìm tên hoặc mã hàng..."
+                                                clearable
+                                                className="min-w-[220px]"
+                                            />
+                                        </TableCell>
+                                        <TableCell>
+                                            <Input
+                                                type="number"
+                                                min={1}
+                                                value={row.quantity}
+                                                onChange={(e) =>
+                                                    handleFieldChange(
+                                                        row.id,
+                                                        'quantity',
+                                                        e.target.value === '' ? '' : Number(e.target.value),
+                                                    )
+                                                }
+                                                className="h-9 min-w-[80px]"
+                                                aria-label="Số lượng"
+                                            />
+                                        </TableCell>
+                                        <TableCell>
+                                            <Input
+                                                value={row.unit}
+                                                disabled={isUnitReadOnly}
+                                                onChange={(e) => {
+                                                    if (!isUnitReadOnly) {
+                                                        handleFieldChange(row.id, 'unit', e.target.value);
+                                                    }
+                                                }}
+                                                className="h-9 min-w-[90px]"
+                                                aria-label="Đơn vị tính"
+                                            />
+                                        </TableCell>
+                                        <TableCell>
+                                            <Input
+                                                value={row.usage_purpose}
+                                                onChange={(e) =>
+                                                    handleFieldChange(row.id, 'usage_purpose', e.target.value)
+                                                }
+                                                className="h-9 min-w-[160px]"
+                                                aria-label="Mục đích sử dụng"
+                                            />
+                                        </TableCell>
+                                        <TableCell>
+                                            <Input
+                                                value={row.note}
+                                                onChange={(e) => handleFieldChange(row.id, 'note', e.target.value)}
+                                                className="h-9 min-w-[130px]"
+                                                aria-label="Ghi chú"
+                                            />
+                                        </TableCell>
+                                        <TableCell className="text-center">
+                                            <Button
+                                                type="button"
+                                                variant="ghost"
+                                                size="icon-sm"
+                                                onClick={() => handleDeleteRow(row.id)}
+                                                aria-label="Xóa mặt hàng"
+                                                className="text-destructive hover:text-destructive"
+                                            >
+                                                <Trash2 className="size-4" aria-hidden="true" />
+                                            </Button>
+                                        </TableCell>
+                                    </TableRow>
+                                );
+                            })
+                        )}
+                    </TableBody>
+                </Table>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2">
+                <Button type="button" variant="outline" onClick={onClose}>
                     Hủy
                 </Button>
-                <Button onClick={handleSave} variant="contained" size="large">
+                <Button type="button" onClick={handleSave}>
                     Lưu thay đổi
                 </Button>
-            </DialogActions>
-        </Box>
+            </div>
+        </div>
     );
 }
 

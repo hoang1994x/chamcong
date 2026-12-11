@@ -1,11 +1,13 @@
-import { Stack, Typography, TextField, Box, Button } from '@mui/material';
-import { useState, useEffect } from 'react';
-import { useDispatch , useSelector } from 'react-redux';
+import { useState, useEffect, useId } from 'react';
+import { useDispatch, useSelector } from 'react-redux';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import { createNewItem, updateItem } from '../../../services/itemsService';
 import { setItems } from '../../../redux/slice/itemsSlice';
 
-
-function ItemsForm({ initialValues, onClose, type }) {
+function ItemsForm({ initialValues, onClose, type }: any) {
+    const baseId = useId();
     const dispatch = useDispatch();
     const [formData, setFormData] = useState({
         product_code: initialValues?.product_code || '',
@@ -13,11 +15,10 @@ function ItemsForm({ initialValues, onClose, type }) {
         unit: initialValues?.unit || '',
         user_id: initialValues?.user_id || '',
     });
-    const items = useSelector((state) => state.items.items);
+    const items = useSelector((state: any) => state.items.items);
 
     // Cập nhật lại formData khi initialValues thay đổi (khi edit)
     useEffect(() => {
-    
         if (initialValues) {
             setFormData({
                 product_code: initialValues.product_code || '',
@@ -35,7 +36,7 @@ function ItemsForm({ initialValues, onClose, type }) {
         }
     }, [initialValues]);
 
-    const handleChange = (e) => {
+    const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         const { name, value } = e.target;
         setFormData((prevData) => ({
             ...prevData,
@@ -43,9 +44,9 @@ function ItemsForm({ initialValues, onClose, type }) {
         }));
     };
 
-    const handleSubmit = async (e) => {
+    const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
-        let response;
+        let response: any;
         if (type === 'edit') {
             response = await updateItem(formData); // Đảm bảo updateItem nhận đủ thông tin
         } else {
@@ -53,16 +54,16 @@ function ItemsForm({ initialValues, onClose, type }) {
         }
         if (response) {
             if (type === 'edit') {
-         // Cập nhật lại danh sách items sau khi thêm/sửa thành công
-             const updatedItems = items.map((item) => {
-                if (item.product_code === response.product_code) {
-                    return { ...item, ...response };
-                }
-                return item;
-            });
-            dispatch(setItems(updatedItems));
+                // Cập nhật lại danh sách items sau khi thêm/sửa thành công
+                const updatedItems = items.map((item: any) => {
+                    if (item.product_code === response.product_code) {
+                        return { ...item, ...response };
+                    }
+                    return item;
+                });
+                dispatch(setItems(updatedItems));
             } else {
-            dispatch(setItems([...items, response])); // Lấy lại danh sách items sau khi thêm mới
+                dispatch(setItems([...items, response])); // Lấy lại danh sách items sau khi thêm mới
             }
 
             onClose();
@@ -72,110 +73,73 @@ function ItemsForm({ initialValues, onClose, type }) {
     };
 
     return (
-        <Box
-            component="form"
+        <form
             onSubmit={handleSubmit}
             noValidate
             autoComplete="off"
-            sx={{
-                display: 'flex',
-                flexDirection: 'column',
-                gap: 1.5,
-                width: '100%',
-                margin: '0 auto',
-                backgroundColor: 'background.paper',
-                padding: 2,
-                borderRadius: 2,
-                boxShadow: 1,
-            }}
+            className="flex w-full flex-col gap-4 rounded-lg bg-card p-2"
         >
-            <Typography variant="h4" textAlign={'center'} sx={{ fontSize: '2.5rem' }} color="primary.main">
+            <h2 className="text-center text-xl font-bold text-primary">
                 {type === 'edit' ? 'CHỈNH SỬA' : 'THÊM'} HÀNG HÓA
-            </Typography>
+            </h2>
 
-            <Stack direction="row" alignItems="center" spacing={2}>
-                <Typography sx={{ minWidth: 120, fontSize: '1.4rem' }}>Mã Hàng</Typography>
-                <TextField
-                    fullWidth
+            <div className="grid items-center gap-2 sm:grid-cols-[120px_minmax(0,1fr)]">
+                <Label htmlFor={`${baseId}-product_code`} className="text-sm">
+                    Mã Hàng
+                </Label>
+                <Input
+                    id={`${baseId}-product_code`}
                     name="product_code"
                     value={formData.product_code}
                     onChange={handleChange}
                     disabled
-                    size="medium"
+                    readOnly={type === 'edit'}
                     type="text"
-                    inputProps={{ style: { fontSize: '1.4rem' }, readOnly: type === 'edit' }}
                 />
-            </Stack>
-            <Stack direction="row" alignItems="center" spacing={2}>
-                <Typography sx={{ minWidth: 120, fontSize: '1.4rem' }}>Tên hàng</Typography>
-                <TextField
-                    fullWidth
+            </div>
+
+            <div className="grid items-center gap-2 sm:grid-cols-[120px_minmax(0,1fr)]">
+                <Label htmlFor={`${baseId}-product_name`} className="text-sm">
+                    Tên hàng
+                </Label>
+                <Input
+                    id={`${baseId}-product_name`}
                     name="product_name"
                     required
                     value={formData.product_name}
                     onChange={handleChange}
-                    size="medium"
                     type="text"
-                    inputProps={{ style: { fontSize: '1.4rem' } }}
                 />
-            </Stack>
-            <Stack direction="row" alignItems="center" spacing={2}>
-                <Typography sx={{ minWidth: 120, fontSize: '1.4rem' }}>Đơn vị tính</Typography>
-                <TextField
-                    fullWidth
+            </div>
+
+            <div className="grid items-center gap-2 sm:grid-cols-[120px_minmax(0,1fr)]">
+                <Label htmlFor={`${baseId}-unit`} className="text-sm">
+                    Đơn vị tính
+                </Label>
+                <Input
+                    id={`${baseId}-unit`}
                     name="unit"
                     required
                     value={formData.unit}
                     onChange={handleChange}
-                    size="medium"
                     type="text"
-                    inputProps={{ style: { fontSize: '1.4rem' } }}
                 />
-            </Stack>
+            </div>
 
-            <Stack
-                direction="row"
-                spacing={2}
-                sx={{
-                    mt: 2,
-                    justifyContent: 'center',
-                }}
-            >
+            <div className="mt-2 flex justify-center gap-3">
                 <Button
-                    fullWidth
-                    variant="outlined"
+                    type="button"
+                    variant="outline"
                     onClick={onClose}
-                    sx={{
-                        py: 0.8,
-                        maxWidth: 150,
-                        textTransform: 'none',
-                        color: 'error.main',
-                        borderColor: 'error.main',
-                        fontSize: '1.4rem',
-                        '&:hover': {
-                            borderColor: 'error.dark',
-                            bgcolor: 'error.lighter',
-                        },
-                    }}
+                    className="min-w-[140px] border-destructive text-destructive hover:bg-danger-soft hover:text-destructive"
                 >
                     Hủy
                 </Button>
-                <Button
-                    fullWidth
-                    type="submit"
-                    variant="contained"
-                    sx={{
-                        py: 0.8,
-                        maxWidth: 150,
-                        textTransform: 'none',
-                        fontSize: '1.4rem',
-                    }}
-                    color="primary"
-                >
+                <Button type="submit" className="min-w-[140px]">
                     {type === 'edit' ? 'Cập nhật' : 'Thêm mới'}
                 </Button>
-            </Stack>
-        </Box>
+            </div>
+        </form>
     );
 }
 

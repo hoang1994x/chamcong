@@ -1,16 +1,21 @@
-import { Stack, Typography, TextField, Select, MenuItem, InputAdornment } from '@mui/material';
+import { ChangeEvent, useId } from 'react';
 import { useSelector, useDispatch } from 'react-redux';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Textarea } from '@/components/ui/textarea';
 import { setRequestFormData, clearErrors } from '../../../redux/slice/requestFormDataSlice';
 import { numberToVietnameseWords, formatNumberWithCommas, parseFormattedNumber } from '../../../utils/numberToWords';
 import { useFormFieldConfig } from '../../../hooks/useFormFieldConfig';
 
 function RecruitmentForm() {
     const dispatch = useDispatch();
+    const fieldId = useId();
     const { getFieldOptions } = useFormFieldConfig();
-    const requestFormData = useSelector((state) => state.requestFormData.value);
-    const errors = useSelector((state) => state.requestFormData.errors);
+    const requestFormData = useSelector((state: any) => state.requestFormData.value);
+    const errors = useSelector((state: any) => state.requestFormData.errors);
 
-    const handleChange = (event) => {
+    const handleChange = (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
         dispatch(clearErrors());
         const { name, value } = event.target;
 
@@ -36,6 +41,19 @@ function RecruitmentForm() {
             return;
         }
 
+        dispatch(
+            setRequestFormData({
+                ...requestFormData,
+                recruitment_request: {
+                    ...requestFormData.recruitment_request,
+                    [name]: value,
+                },
+            }),
+        );
+    };
+
+    const handleSelectChange = (name: string, value: string) => {
+        dispatch(clearErrors());
         dispatch(
             setRequestFormData({
                 ...requestFormData,
@@ -91,327 +109,178 @@ function RecruitmentForm() {
 
     const computerSkills = getFieldOptions('computer_skill', ['Không yêu cầu', 'Tin học cơ bản', 'Lập trình']);
 
+    const recruitment = requestFormData?.recruitment_request || {};
+    const rowClassName = 'grid min-w-0 items-start gap-2 sm:grid-cols-[150px_minmax(0,1fr)]';
+    const labelClassName = 'text-sm leading-snug sm:min-h-9';
+
+    const renderSelectRow = (name: string, label: string, options: string[]) => {
+        const inputId = `${fieldId}-${name}`;
+        const errorMessage = errors?.[name] || '';
+        const errorId = errorMessage ? `${inputId}-error` : undefined;
+        const safeOptions = options.filter((opt) => opt !== '');
+
+        return (
+            <div className={rowClassName}>
+                <Label htmlFor={inputId} className={labelClassName}>
+                    {label}
+                </Label>
+                <div className="grid min-w-0 gap-1">
+                    <Select
+                        value={recruitment[name] || ''}
+                        onValueChange={(value) => handleSelectChange(name, value)}
+                    >
+                        <SelectTrigger
+                            id={inputId}
+                            className="w-full"
+                            aria-invalid={!!errorMessage}
+                            aria-describedby={errorId}
+                        >
+                            <SelectValue placeholder="Chọn..." />
+                        </SelectTrigger>
+                        <SelectContent>
+                            {safeOptions.map((option) => (
+                                <SelectItem key={option} value={option}>
+                                    {option}
+                                </SelectItem>
+                            ))}
+                        </SelectContent>
+                    </Select>
+                    {errorMessage && (
+                        <p id={errorId} className="text-xs text-destructive">
+                            {errorMessage}
+                        </p>
+                    )}
+                </div>
+            </div>
+        );
+    };
+
+    const renderInputRow = (
+        name: string,
+        label: string,
+        options?: { type?: string; min?: number; max?: number; placeholder?: string },
+    ) => {
+        const inputId = `${fieldId}-${name}`;
+        const errorMessage = errors?.[name] || '';
+        const errorId = errorMessage ? `${inputId}-error` : undefined;
+
+        return (
+            <div className={rowClassName}>
+                <Label htmlFor={inputId} className={labelClassName}>
+                    {label}
+                </Label>
+                <div className="grid min-w-0 gap-1">
+                    <Input
+                        id={inputId}
+                        name={name}
+                        type={options?.type || 'text'}
+                        min={options?.min}
+                        max={options?.max}
+                        placeholder={options?.placeholder}
+                        value={recruitment[name] || ''}
+                        onChange={handleChange}
+                        aria-invalid={!!errorMessage}
+                        aria-describedby={errorId}
+                    />
+                    {errorMessage && (
+                        <p id={errorId} className="text-xs text-destructive">
+                            {errorMessage}
+                        </p>
+                    )}
+                </div>
+            </div>
+        );
+    };
+
+    const renderSalaryRow = (name: string, label: string, wordsHelperText: string) => {
+        const inputId = `${fieldId}-${name}`;
+        const errorMessage = errors?.[name] || '';
+        const errorId = errorMessage ? `${inputId}-error` : undefined;
+
+        return (
+            <div className={rowClassName}>
+                <Label htmlFor={inputId} className={labelClassName}>
+                    {label}
+                </Label>
+                <div className="grid min-w-0 gap-1">
+                    <div className="relative">
+                        <Input
+                            id={inputId}
+                            name={name}
+                            value={recruitment[name] || ''}
+                            onChange={handleChange}
+                            className="pr-12"
+                            aria-invalid={!!errorMessage}
+                            aria-describedby={errorId}
+                        />
+                        <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-muted-foreground">
+                            vnđ
+                        </span>
+                    </div>
+                    {errorMessage ? (
+                        <p id={errorId} className="text-xs text-destructive">
+                            {errorMessage}
+                        </p>
+                    ) : wordsHelperText ? (
+                        <p className="text-xs text-muted-foreground">{wordsHelperText}</p>
+                    ) : null}
+                </div>
+            </div>
+        );
+    };
+
+    const renderTextareaRow = (name: string, label: string, rows: number, className?: string) => {
+        const inputId = `${fieldId}-${name}`;
+        const errorMessage = errors?.[name] || '';
+        const errorId = errorMessage ? `${inputId}-error` : undefined;
+
+        return (
+            <div className={rowClassName}>
+                <Label htmlFor={inputId} className={labelClassName}>
+                    {label}
+                </Label>
+                <div className="grid min-w-0 gap-1">
+                    <Textarea
+                        id={inputId}
+                        name={name}
+                        rows={rows}
+                        className={className}
+                        value={recruitment[name] || ''}
+                        onChange={handleChange}
+                        aria-invalid={!!errorMessage}
+                        aria-describedby={errorId}
+                    />
+                    {errorMessage && (
+                        <p id={errorId} className="text-xs text-destructive">
+                            {errorMessage}
+                        </p>
+                    )}
+                </div>
+            </div>
+        );
+    };
+
     return (
-        <Stack spacing={2}>
-            <Stack direction="row" alignItems="center" spacing={2}>
-                <Typography sx={{ minWidth: 120, fontSize: '1.4rem' }}>Vị trí tuyển dụng: (*)</Typography>
-                <TextField
-                    fullWidth
-                    name="position"
-                    value={requestFormData?.recruitment_request?.position || ''}
-                    onChange={handleChange}
-                    size="medium"
-                    inputProps={{ style: { fontSize: '1.4rem' } }}
-                    error={!!errors?.position}
-                    helperText={errors?.position || ''}
-                />
-            </Stack>
-
-            <Stack direction="row" alignItems="center" spacing={2}>
-                <Typography sx={{ minWidth: 120, fontSize: '1.4rem' }}>Số lượng: (*)</Typography>
-                <TextField
-                    fullWidth
-                    name="quantity"
-                    type="number"
-                    value={requestFormData?.recruitment_request?.quantity || ''}
-                    onChange={handleChange}
-                    size="medium"
-                    inputProps={{
-                        style: { fontSize: '1.4rem' },
-                        min: 1,
-                        max: 100,
-                    }}
-                    error={!!errors?.quantity}
-                    helperText={errors?.quantity || ''}
-                />
-            </Stack>
-
-            <Stack direction="row" alignItems="center" spacing={2}>
-                <Typography sx={{ minWidth: 120, fontSize: '1.4rem' }}>Ngày dự kiến thử việc: (*)</Typography>
-                <TextField
-                    fullWidth
-                    name="probation_start_date"
-                    type="date"
-                    value={requestFormData?.recruitment_request?.probation_start_date || ''}
-                    onChange={handleChange}
-                    size="medium"
-                    inputProps={{ style: { fontSize: '1.4rem' } }}
-                    error={!!errors?.probation_start_date}
-                    helperText={errors?.probation_start_date || ''}
-                />
-            </Stack>
-
-            <Stack direction="row" alignItems="center" spacing={2}>
-                <Typography sx={{ minWidth: 120, fontSize: '1.4rem' }}>Lương thử việc: (*)</Typography>
-                <TextField
-                    fullWidth
-                    name="probation_salary_text"
-                    value={requestFormData?.recruitment_request?.probation_salary_text || ''}
-                    onChange={handleChange}
-                    size="medium"
-                    inputProps={{
-                        style: { fontSize: '1.4rem' },
-                    }}
-                    InputProps={{
-                        endAdornment: (
-                            <InputAdornment position="end">
-                                <Typography sx={{ fontSize: '1.4rem', color: 'text.secondary' }}>vnđ</Typography>
-                            </InputAdornment>
-                        ),
-                    }}
-                    error={!!errors?.probation_salary_text}
-                    helperText={errors?.probation_salary_text || probationSalaryInWords() || ''}
-                />
-            </Stack>
-
-            <Stack direction="row" alignItems="center" spacing={2}>
-                <Typography sx={{ minWidth: 120, fontSize: '1.4rem' }}>Lương chính thức: (*)</Typography>
-                <TextField
-                    fullWidth
-                    name="official_salary_text"
-                    value={requestFormData?.recruitment_request?.official_salary_text || ''}
-                    onChange={handleChange}
-                    size="medium"
-                    inputProps={{
-                        style: { fontSize: '1.4rem' },
-                    }}
-                    InputProps={{
-                        endAdornment: (
-                            <InputAdornment position="end">
-                                <Typography sx={{ fontSize: '1.4rem', color: 'text.secondary' }}>vnđ</Typography>
-                            </InputAdornment>
-                        ),
-                    }}
-                    error={!!errors?.official_salary_text}
-                    helperText={errors?.official_salary_text || officialSalaryInWords() || ''}
-                />
-            </Stack>
-
-            <Stack direction="row" alignItems="center" spacing={2}>
-                <Typography sx={{ minWidth: 120, fontSize: '1.4rem' }}>Lý do tuyển dụng: (*)</Typography>
-                <Select
-                    fullWidth
-                    name="recruitment_reason"
-                    value={requestFormData?.recruitment_request?.recruitment_reason || ''}
-                    onChange={handleChange}
-                    size="medium"
-                    sx={{ fontSize: '1.4rem' }}
-                    error={!!errors?.recruitment_reason}
-                >
-                    {recruitmentReasons.map((reason) => (
-                        <MenuItem key={reason} value={reason} sx={{ fontSize: '1.4rem' }}>
-                            {reason}
-                        </MenuItem>
-                    ))}
-                </Select>
-            </Stack>
-
-            <Stack direction="row" alignItems="center" spacing={2}>
-                <Typography sx={{ minWidth: 120, fontSize: '1.4rem' }}>Trình độ học vấn: (*)</Typography>
-                <Select
-                    fullWidth
-                    name="education_level"
-                    value={requestFormData?.recruitment_request?.education_level || ''}
-                    onChange={handleChange}
-                    size="medium"
-                    sx={{ fontSize: '1.4rem' }}
-                    error={!!errors?.education_level}
-                >
-                    {educationLevels.map((level) => (
-                        <MenuItem key={level} value={level} sx={{ fontSize: '1.4rem' }}>
-                            {level}
-                        </MenuItem>
-                    ))}
-                </Select>
-            </Stack>
-
-            <Stack direction="row" alignItems="center" spacing={2}>
-                <Typography sx={{ minWidth: 120, fontSize: '1.4rem' }}>Chuyên ngành(*):</Typography>
-                <TextField
-                    fullWidth
-                    name="major"
-                    value={requestFormData?.recruitment_request?.major || ''}
-                    onChange={handleChange}
-                    size="medium"
-                    inputProps={{ style: { fontSize: '1.4rem' } }}
-                    error={!!errors?.major}
-                    helperText={errors?.major || ''}
-                />
-            </Stack>
-
-            <Stack direction="row" alignItems="center" spacing={2}>
-                <Typography sx={{ minWidth: 120, fontSize: '1.4rem' }}>Ngoại ngữ(*):</Typography>
-                <Select
-                    fullWidth
-                    name="foreign_language"
-                    value={requestFormData?.recruitment_request?.foreign_language || ''}
-                    onChange={handleChange}
-                    size="medium"
-                    sx={{ fontSize: '1.4rem' }}
-                    error={!!errors?.foreign_language}
-                >
-                    {foreignLanguages.map((lang) => (
-                        <MenuItem key={lang} value={lang} sx={{ fontSize: '1.4rem' }}>
-                            {lang}
-                        </MenuItem>
-                    ))}
-                </Select>
-            </Stack>
-
-            <Stack direction="row" alignItems="center" spacing={2}>
-                <Typography sx={{ minWidth: 120, fontSize: '1.4rem' }}>Tin học(*):</Typography>
-                <Select
-                    fullWidth
-                    name="computer_skill"
-                    value={requestFormData?.recruitment_request?.computer_skill || ''}
-                    onChange={handleChange}
-                    size="medium"
-                    sx={{ fontSize: '1.4rem' }}
-                    error={!!errors?.computer_skill}
-                >
-                    {computerSkills.map((skill) => (
-                        <MenuItem key={skill} value={skill} sx={{ fontSize: '1.4rem' }}>
-                            {skill}
-                        </MenuItem>
-                    ))}
-                </Select>
-            </Stack>
-
-            <Stack direction="row" alignItems="center" spacing={2}>
-                <Typography sx={{ minWidth: 120, fontSize: '1.4rem' }}>Kinh nghiệm(*):</Typography>
-                <TextField
-                    fullWidth
-                    name="experience"
-                    value={requestFormData?.recruitment_request?.experience || ''}
-                    onChange={handleChange}
-                    size="medium"
-                    inputProps={{ style: { fontSize: '1.4rem' } }}
-                    error={!!errors?.experience}
-                    helperText={errors?.experience || ''}
-                    placeholder="Ví dụ: 2-3 năm vị trí tương đương"
-                />
-            </Stack>
-
-            <Stack direction="row" alignItems="center" spacing={2}>
-                <Typography sx={{ minWidth: 120, fontSize: '1.4rem' }}>Loại hợp đồng: (*)</Typography>
-                <Select
-                    fullWidth
-                    name="contract_type"
-                    value={requestFormData?.recruitment_request?.contract_type || ''}
-                    onChange={handleChange}
-                    size="medium"
-                    sx={{ fontSize: '1.4rem' }}
-                    error={!!errors?.contract_type}
-                >
-                    {contractTypes.map((type) => (
-                        <MenuItem key={type} value={type} sx={{ fontSize: '1.4rem' }}>
-                            {type}
-                        </MenuItem>
-                    ))}
-                </Select>
-            </Stack>
-
-            <Stack direction="row" alignItems="center" spacing={2}>
-                <Typography sx={{ minWidth: 120, fontSize: '1.4rem' }}>Giới tính(*):</Typography>
-                <Select
-                    fullWidth
-                    name="gender"
-                    value={requestFormData?.recruitment_request?.gender || ''}
-                    onChange={handleChange}
-                    size="medium"
-                    sx={{ fontSize: '1.4rem' }}
-                    error={!!errors?.gender}
-                >
-                    {genderOptions.map((gender) => (
-                        <MenuItem key={gender} value={gender} sx={{ fontSize: '1.4rem' }}>
-                            {gender}
-                        </MenuItem>
-                    ))}
-                </Select>
-            </Stack>
-
-            <Stack direction="row" alignItems="center" spacing={2}>
-                <Typography sx={{ minWidth: 120, fontSize: '1.4rem' }}>Độ tuổi(*):</Typography>
-                <TextField
-                    fullWidth
-                    name="age_range"
-                    value={requestFormData?.recruitment_request?.age_range || ''}
-                    onChange={handleChange}
-                    size="medium"
-                    inputProps={{ style: { fontSize: '1.4rem' } }}
-                    error={!!errors?.age_range}
-                    helperText={errors?.age_range || ''}
-                    placeholder="Ví dụ: 22-35 tuổi"
-                />
-            </Stack>
-
-            <Stack direction="row" alignItems="center" spacing={2}>
-                <Typography sx={{ minWidth: 120, fontSize: '1.4rem' }}>Địa điểm làm việc: (*)</Typography>
-                <TextField
-                    fullWidth
-                    name="work_location"
-                    value={requestFormData?.recruitment_request?.work_location || ''}
-                    onChange={handleChange}
-                    size="medium"
-                    inputProps={{ style: { fontSize: '1.4rem' } }}
-                    error={!!errors?.work_location}
-                    helperText={errors?.work_location || ''}
-                />
-            </Stack>
-
-            <Stack direction="row" alignItems="center" spacing={2}>
-                <Typography sx={{ minWidth: 120, fontSize: '1.4rem' }}>Thời gian làm việc: (*)</Typography>
-                <Select
-                    fullWidth
-                    name="working_hours"
-                    value={requestFormData?.recruitment_request?.working_hours || ''}
-                    onChange={handleChange}
-                    size="medium"
-                    sx={{ fontSize: '1.4rem' }}
-                    error={!!errors?.working_hours}
-                >
-                    {workingHoursOptions.map((hours) => (
-                        <MenuItem key={hours} value={hours} sx={{ fontSize: '1.4rem' }}>
-                            {hours}
-                        </MenuItem>
-                    ))}
-                </Select>
-            </Stack>
-
-            <Stack direction="row" alignItems="flex-start" spacing={2}>
-                <Typography sx={{ minWidth: 120, fontSize: '1.4rem', mt: 1 }}>Mô tả công việc:</Typography>
-                <TextField
-                    fullWidth
-                    name="job_description"
-                    multiline
-                    minRows={3}
-                    maxRows={6}
-                    value={requestFormData?.recruitment_request?.job_description || ''}
-                    onChange={handleChange}
-                    size="medium"
-                    inputProps={{ style: { fontSize: '1.4rem' } }}
-                    error={!!errors?.job_description}
-                    helperText={errors?.job_description || ''}
-                />
-            </Stack>
-
-            <Stack direction="row" alignItems="flex-start" spacing={2}>
-                <Typography sx={{ minWidth: 120, fontSize: '1.4rem', mt: 1 }}>Yêu cầu khác:</Typography>
-                <TextField
-                    fullWidth
-                    name="other_requirements"
-                    multiline
-                    minRows={2}
-                    maxRows={4}
-                    value={requestFormData?.recruitment_request?.other_requirements || ''}
-                    onChange={handleChange}
-                    size="medium"
-                    inputProps={{ style: { fontSize: '1.4rem' } }}
-                    error={!!errors?.other_requirements}
-                    helperText={errors?.other_requirements || ''}
-                />
-            </Stack>
-        </Stack>
+        <div className="grid min-w-0 gap-4">
+            {renderInputRow('position', 'Vị trí tuyển dụng: (*)')}
+            {renderInputRow('quantity', 'Số lượng: (*)', { type: 'number', min: 1, max: 100 })}
+            {renderInputRow('probation_start_date', 'Ngày dự kiến thử việc: (*)', { type: 'date' })}
+            {renderSalaryRow('probation_salary_text', 'Lương thử việc: (*)', probationSalaryInWords())}
+            {renderSalaryRow('official_salary_text', 'Lương chính thức: (*)', officialSalaryInWords())}
+            {renderSelectRow('recruitment_reason', 'Lý do tuyển dụng: (*)', recruitmentReasons)}
+            {renderSelectRow('education_level', 'Trình độ học vấn: (*)', educationLevels)}
+            {renderInputRow('major', 'Chuyên ngành(*):')}
+            {renderSelectRow('foreign_language', 'Ngoại ngữ(*):', foreignLanguages)}
+            {renderSelectRow('computer_skill', 'Tin học(*):', computerSkills)}
+            {renderInputRow('experience', 'Kinh nghiệm(*):', { placeholder: 'Ví dụ: 2-3 năm vị trí tương đương' })}
+            {renderSelectRow('contract_type', 'Loại hợp đồng: (*)', contractTypes)}
+            {renderSelectRow('gender', 'Giới tính(*):', genderOptions)}
+            {renderInputRow('age_range', 'Độ tuổi(*):', { placeholder: 'Ví dụ: 22-35 tuổi' })}
+            {renderInputRow('work_location', 'Địa điểm làm việc: (*)')}
+            {renderSelectRow('working_hours', 'Thời gian làm việc: (*)', workingHoursOptions)}
+            {renderTextareaRow('job_description', 'Mô tả công việc:', 3, 'max-h-40')}
+            {renderTextareaRow('other_requirements', 'Yêu cầu khác:', 2, 'max-h-28')}
+        </div>
     );
 }
 

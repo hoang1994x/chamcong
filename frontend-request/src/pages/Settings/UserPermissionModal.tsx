@@ -1,34 +1,46 @@
 import { useState, useEffect } from 'react';
 import {
+    AlertCircle,
+    Info,
+    KeyRound,
+    Loader2,
+    ShieldCheck,
+    User,
+} from 'lucide-react';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Avatar, AvatarFallback } from '@/components/ui/avatar';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
+import {
     Dialog,
-    DialogTitle,
     DialogContent,
-    DialogActions,
-    Button,
-    Box,
-    Typography,
-    Grid,
-    FormControlLabel,
-    Checkbox,
-    Chip,
-    Alert,
-    Avatar,
-    RadioGroup,
-    Radio,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
+import {
     Table,
     TableBody,
     TableCell,
-    TableContainer,
     TableHead,
+    TableHeader,
     TableRow,
-    Paper,
-    Tabs,
-    Tab,
-} from '@mui/material';
-import PersonIcon from '@mui/icons-material/Person';
-import AdminPanelSettingsIcon from '@mui/icons-material/AdminPanelSettings';
-import KeyIcon from '@mui/icons-material/Key';
+} from '@/components/ui/table';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { getUserPermissions } from '../../services/rbacService';
+
+interface UserPermissionModalProps {
+    open: boolean;
+    onClose: () => void;
+    user?: any;
+    rolesList?: any[];
+    permissionsAll?: any[];
+    permissionsGrouped?: Record<string, any[]>;
+    onSave: (userId: any, roleIds: any[], permissions: any[]) => Promise<void> | void;
+}
 
 function UserPermissionModal({
     open,
@@ -38,11 +50,11 @@ function UserPermissionModal({
     permissionsAll = [],
     permissionsGrouped = {},
     onSave,
-}) {
+}: UserPermissionModalProps) {
     const [tabIndex, setTabIndex] = useState(0);
-    const [selectedRoleIds, setSelectedRoleIds] = useState(new Set());
+    const [selectedRoleIds, setSelectedRoleIds] = useState<Set<any>>(new Set());
     // customPermissionsMap: permId -> true (grant) | false (deny)
-    const [customPermissionsMap, setCustomPermissionsMap] = useState(new Map());
+    const [customPermissionsMap, setCustomPermissionsMap] = useState<Map<any, boolean>>(new Map());
     const [loadingDetails, setLoadingDetails] = useState(false);
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState('');
@@ -59,14 +71,14 @@ function UserPermissionModal({
 
                 // 1. Roles hiện tại của user
                 const roleIds = new Set(
-                    Array.isArray(data.roles) ? data.roles.map((r) => r.id) : []
+                    Array.isArray(data.roles) ? data.roles.map((r: any) => r.id) : []
                 );
                 setSelectedRoleIds(roleIds);
 
                 // 2. Custom permissions hiện tại
-                const permMap = new Map();
+                const permMap = new Map<any, boolean>();
                 if (Array.isArray(data.customPermissions)) {
-                    data.customPermissions.forEach((cp) => {
+                    data.customPermissions.forEach((cp: any) => {
                         if (cp.permission_id) {
                             permMap.set(cp.permission_id, cp.is_granted);
                         }
@@ -84,7 +96,7 @@ function UserPermissionModal({
         fetchDetails();
     }, [user, open]);
 
-    const handleToggleRole = (roleId) => {
+    const handleToggleRole = (roleId: any) => {
         const next = new Set(selectedRoleIds);
         if (next.has(roleId)) {
             next.delete(roleId);
@@ -95,16 +107,16 @@ function UserPermissionModal({
     };
 
     // Quyền kế thừa từ các Role đã chọn
-    const inheritedPermissionCodes = new Set();
+    const inheritedPermissionCodes = new Set<string>();
     rolesList.forEach((r) => {
         if (selectedRoleIds.has(r.id)) {
             if (Array.isArray(r.permissions)) {
-                r.permissions.forEach((p) => inheritedPermissionCodes.add(p.code));
+                r.permissions.forEach((p: any) => inheritedPermissionCodes.add(p.code));
             }
         }
     });
 
-    const handleSetCustomPermissionState = (permId, state) => {
+    const handleSetCustomPermissionState = (permId: any, state: string) => {
         // state: 'inherit' | 'grant' | 'deny'
         const next = new Map(customPermissionsMap);
         if (state === 'inherit') {
@@ -132,7 +144,7 @@ function UserPermissionModal({
 
             await onSave(user.id, roleIdsArray, permissionsArray);
             onClose();
-        } catch (err) {
+        } catch (err: any) {
             setError(err.response?.data?.error || err.message || 'Lỗi khi lưu phân quyền');
         } finally {
             setSaving(false);
@@ -140,206 +152,242 @@ function UserPermissionModal({
     };
 
     return (
-        <Dialog open={open} onClose={onClose} maxWidth="md" fullWidth>
-            <DialogTitle sx={{ pb: 1, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
-                    <Avatar sx={{ bgcolor: 'primary.main', width: 36, height: 36 }}>
-                        <PersonIcon />
-                    </Avatar>
-                    <Box>
-                        <Typography variant="h6" fontWeight="bold">
-                            Phân quyền: {user?.name}
-                        </Typography>
-                        <Typography variant="body2" color="text.secondary">
-                            {user?.position} - {user?.department} | Mã NV: {user?.employee_code || user?.id}
-                        </Typography>
-                    </Box>
-                </Box>
-                <Chip
-                    label={`${selectedRoleIds.size} vai trò`}
-                    color="primary"
-                    variant="outlined"
-                    size="small"
-                />
-            </DialogTitle>
+        <Dialog open={open} onOpenChange={(isOpen) => !isOpen && onClose()}>
+            <DialogContent className="flex max-h-[90vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-4xl">
+                <DialogHeader className="px-6 pt-5 pb-3 pr-12 text-left">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                        <div className="flex items-center gap-3">
+                            <Avatar className="size-9 bg-primary text-primary-foreground">
+                                <AvatarFallback className="bg-primary text-primary-foreground">
+                                    <User className="size-5" aria-hidden="true" />
+                                </AvatarFallback>
+                            </Avatar>
+                            <div>
+                                <DialogTitle className="text-lg font-bold">
+                                    Phân quyền: {user?.name}
+                                </DialogTitle>
+                                <DialogDescription>
+                                    {user?.position} - {user?.department} | Mã NV:{' '}
+                                    {user?.employee_code || user?.id}
+                                </DialogDescription>
+                            </div>
+                        </div>
+                        <Badge variant="outline" className="shrink-0 border-primary/40 text-primary">
+                            {selectedRoleIds.size} vai trò
+                        </Badge>
+                    </div>
+                </DialogHeader>
 
-            <Tabs
-                value={tabIndex}
-                onChange={(e, val) => setTabIndex(val)}
-                sx={{ px: 3, borderBottom: 1, borderColor: 'divider' }}
-            >
-                <Tab icon={<AdminPanelSettingsIcon />} iconPosition="start" label="1. Vai trò (Roles)" />
-                <Tab icon={<KeyIcon />} iconPosition="start" label="2. Tùy biến quyền riêng (Chức năng)" />
-            </Tabs>
+                <Tabs
+                    value={String(tabIndex)}
+                    onValueChange={(val) => setTabIndex(Number(val))}
+                    className="flex min-h-0 flex-1 flex-col gap-0"
+                >
+                    <div className="border-b border-border px-6">
+                        <TabsList variant="line" className="h-auto gap-4 p-0">
+                            <TabsTrigger value="0" className="gap-2 px-1 py-2.5">
+                                <ShieldCheck className="size-4" aria-hidden="true" />
+                                <span>1. Vai trò (Roles)</span>
+                            </TabsTrigger>
+                            <TabsTrigger value="1" className="gap-2 px-1 py-2.5">
+                                <KeyRound className="size-4" aria-hidden="true" />
+                                <span>2. Tùy biến quyền riêng (Chức năng)</span>
+                            </TabsTrigger>
+                        </TabsList>
+                    </div>
 
-            <DialogContent sx={{ minHeight: 380, pt: 2 }}>
-                {error && (
-                    <Alert severity="error" sx={{ mb: 2 }}>
-                        {error}
-                    </Alert>
-                )}
+                    <div className="min-h-[380px] flex-1 overflow-y-auto px-6 py-4">
+                        {error && (
+                            <Alert
+                                variant="destructive"
+                                className="mb-4 border-destructive/30 bg-danger-soft"
+                            >
+                                <AlertCircle className="size-4" />
+                                <AlertDescription>{error}</AlertDescription>
+                            </Alert>
+                        )}
 
-                {loadingDetails ? (
-                    <Box sx={{ py: 6, textAlign: 'center' }}>
-                        <Typography color="text.secondary">Đang tải cấu hình quyền của nhân viên...</Typography>
-                    </Box>
-                ) : (
-                    <>
-                        {/* TAB 1: GÁN VAI TRÒ */}
-                        {tabIndex === 0 && (
-                            <Box>
-                                <Typography variant="subtitle2" color="text.secondary" sx={{ mb: 2 }}>
-                                    Chọn một hoặc nhiều vai trò cho nhân viên này. Quyền hạn của các vai trò sẽ được tự động cộng dồn:
-                                </Typography>
-                                <Grid container spacing={2}>
-                                    {rolesList.map((role) => {
-                                        const isChecked = selectedRoleIds.has(role.id);
-                                        return (
-                                            <Grid item xs={12} sm={6} key={role.id}>
-                                                <Paper
-                                                    elevation={0}
-                                                    sx={{
-                                                        p: 1.5,
-                                                        border: isChecked ? '2px solid #1976d2' : '1px solid #e0e0e0',
-                                                        borderRadius: 2,
-                                                        backgroundColor: isChecked ? '#f0f7ff' : '#fff',
-                                                        cursor: 'pointer',
-                                                    }}
-                                                    onClick={() => handleToggleRole(role.id)}
+                        {loadingDetails ? (
+                            <div className="flex flex-col items-center justify-center gap-2 py-12 text-center text-muted-foreground">
+                                <Loader2 className="size-6 animate-spin text-primary" />
+                                <p className="text-sm">
+                                    Đang tải cấu hình quyền của nhân viên...
+                                </p>
+                            </div>
+                        ) : (
+                            <>
+                                {/* TAB 1: GÁN VAI TRÒ */}
+                                <TabsContent value="0" className="mt-0">
+                                    <p className="mb-4 text-sm text-muted-foreground">
+                                        Chọn một hoặc nhiều vai trò cho nhân viên này. Quyền hạn của
+                                        các vai trò sẽ được tự động cộng dồn:
+                                    </p>
+                                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                                        {rolesList.map((role) => {
+                                            const isChecked = selectedRoleIds.has(role.id);
+                                            return (
+                                                <label
+                                                    key={role.id}
+                                                    htmlFor={`user-role-${role.id}`}
+                                                    className={
+                                                        isChecked
+                                                            ? 'flex cursor-pointer items-start gap-3 rounded-xl border-2 border-primary bg-accent/60 p-3 transition-colors'
+                                                            : 'flex cursor-pointer items-start gap-3 rounded-xl border border-border bg-card p-3 transition-colors hover:bg-muted/50'
+                                                    }
                                                 >
-                                                    <FormControlLabel
-                                                        control={
-                                                            <Checkbox
-                                                                checked={isChecked}
-                                                                onChange={() => handleToggleRole(role.id)}
-                                                                color="primary"
-                                                            />
+                                                    <Checkbox
+                                                        id={`user-role-${role.id}`}
+                                                        checked={isChecked}
+                                                        onCheckedChange={() =>
+                                                            handleToggleRole(role.id)
                                                         }
-                                                        label={
-                                                            <Box>
-                                                                <Typography fontWeight="600" fontSize="14px">
-                                                                    {role.name}
-                                                                </Typography>
-                                                                <Typography fontSize="12px" color="text.secondary">
-                                                                    {role.description || role.code}
-                                                                </Typography>
-                                                                <Box sx={{ mt: 0.5 }}>
-                                                                    <Chip
-                                                                        label={`${role.permissions?.length || 0} quyền`}
-                                                                        size="small"
-                                                                        variant="outlined"
-                                                                        sx={{ fontSize: '11px', height: 20 }}
-                                                                    />
-                                                                </Box>
-                                                            </Box>
-                                                        }
-                                                        sx={{ m: 0, alignItems: 'flex-start' }}
+                                                        className="mt-0.5"
                                                     />
-                                                </Paper>
-                                            </Grid>
-                                        );
-                                    })}
-                                </Grid>
-                            </Box>
-                        )}
-
-                        {/* TAB 2: TÙY BIẾN QUYỀN RIÊNG */}
-                        {tabIndex === 1 && (
-                            <Box>
-                                <Alert severity="info" sx={{ mb: 2, fontSize: '13px' }}>
-                                    <strong>Tùy biến quyền cá nhân:</strong> Cho phép <strong>Cấp thêm (+)</strong> quyền ngoài vai trò mặc định hoặc <strong>Tước bỏ (-)</strong> quyền của nhân sự này.
-                                </Alert>
-
-                                <TableContainer component={Paper} elevation={0} sx={{ border: '1px solid #e0e0e0', maxHeight: 420 }}>
-                                    <Table stickyHeader size="small">
-                                        <TableHead>
-                                            <TableRow>
-                                                <TableCell sx={{ fontWeight: 'bold' }}>Chức năng / Quyền hạn</TableCell>
-                                                <TableCell sx={{ fontWeight: 'bold' }}>Quyền theo Vai trò</TableCell>
-                                                <TableCell sx={{ fontWeight: 'bold', width: 280 }}>Tùy biến riêng cho nhân sự này</TableCell>
-                                            </TableRow>
-                                        </TableHead>
-                                        <TableBody>
-                                            {permissionsAll.map((perm) => {
-                                                const hasFromRole = inheritedPermissionCodes.has(perm.code);
-                                                const customVal = customPermissionsMap.get(perm.id);
-
-                                                let currentState = 'inherit';
-                                                if (customVal === true) currentState = 'grant';
-                                                else if (customVal === false) currentState = 'deny';
-
-                                                return (
-                                                    <TableRow key={perm.id} hover>
-                                                        <TableCell>
-                                                            <Typography fontSize="13px" fontWeight="500">
-                                                                {perm.name}
-                                                            </Typography>
-                                                            <Typography fontSize="11px" color="text.secondary">
-                                                                {perm.code}
-                                                            </Typography>
-                                                        </TableCell>
-                                                        <TableCell>
-                                                            {hasFromRole ? (
-                                                                <Chip label="Được cấp từ vai trò" size="small" color="success" variant="outlined" sx={{ fontSize: '11px' }} />
-                                                            ) : (
-                                                                <Typography fontSize="12px" color="text.secondary">
-                                                                    Không có
-                                                                </Typography>
-                                                            )}
-                                                        </TableCell>
-                                                        <TableCell>
-                                                            <RadioGroup
-                                                                row
-                                                                value={currentState}
-                                                                onChange={(e) =>
-                                                                    handleSetCustomPermissionState(perm.id, e.target.value)
-                                                                }
+                                                    <div className="min-w-0">
+                                                        <p className="text-sm font-semibold text-foreground">
+                                                            {role.name}
+                                                        </p>
+                                                        <p className="text-xs text-muted-foreground">
+                                                            {role.description || role.code}
+                                                        </p>
+                                                        <div className="mt-1.5">
+                                                            <Badge
+                                                                variant="outline"
+                                                                className="text-[11px]"
                                                             >
-                                                                <FormControlLabel
-                                                                    value="inherit"
-                                                                    control={<Radio size="small" />}
-                                                                    label={<Typography fontSize="12px">Mặc định</Typography>}
-                                                                />
-                                                                <FormControlLabel
-                                                                    value="grant"
-                                                                    control={<Radio size="small" color="success" />}
-                                                                    label={
-                                                                        <Typography fontSize="12px" color="success.main" fontWeight="600">
-                                                                            + Cấp thêm
-                                                                        </Typography>
-                                                                    }
-                                                                />
-                                                                <FormControlLabel
-                                                                    value="deny"
-                                                                    control={<Radio size="small" color="error" />}
-                                                                    label={
-                                                                        <Typography fontSize="12px" color="error.main" fontWeight="600">
-                                                                            - Tước bỏ
-                                                                        </Typography>
-                                                                    }
-                                                                />
-                                                            </RadioGroup>
-                                                        </TableCell>
-                                                    </TableRow>
-                                                );
-                                            })}
-                                        </TableBody>
-                                    </Table>
-                                </TableContainer>
-                            </Box>
-                        )}
-                    </>
-                )}
-            </DialogContent>
+                                                                {role.permissions?.length || 0} quyền
+                                                            </Badge>
+                                                        </div>
+                                                    </div>
+                                                </label>
+                                            );
+                                        })}
+                                    </div>
+                                </TabsContent>
 
-            <DialogActions sx={{ px: 3, py: 2 }}>
-                <Button onClick={onClose} color="inherit" disabled={saving}>
-                    Hủy bỏ
-                </Button>
-                <Button onClick={handleSave} variant="contained" color="primary" disabled={saving || loadingDetails}>
-                    {saving ? 'Đang lưu...' : 'Lưu phân quyền'}
-                </Button>
-            </DialogActions>
+                                {/* TAB 2: TÙY BIẾN QUYỀN RIÊNG */}
+                                <TabsContent value="1" className="mt-0">
+                                    <Alert className="mb-4 border-info/30 bg-info-soft text-foreground">
+                                        <Info className="size-4 text-info" />
+                                        <AlertDescription className="text-[13px] text-foreground">
+                                            <span>
+                                                <strong>Tùy biến quyền cá nhân:</strong> Cho phép{' '}
+                                                <strong>Cấp thêm (+)</strong> quyền ngoài vai trò
+                                                mặc định hoặc <strong>Tước bỏ (-)</strong> quyền của
+                                                nhân sự này.
+                                            </span>
+                                        </AlertDescription>
+                                    </Alert>
+
+                                    <div className="max-h-[420px] overflow-auto rounded-lg border border-border">
+                                        <Table>
+                                            <TableHeader className="sticky top-0 z-10 bg-muted">
+                                                <TableRow className="hover:bg-transparent">
+                                                    <TableHead className="font-bold text-foreground">
+                                                        Chức năng / Quyền hạn
+                                                    </TableHead>
+                                                    <TableHead className="font-bold text-foreground">
+                                                        Quyền theo Vai trò
+                                                    </TableHead>
+                                                    <TableHead className="w-[290px] font-bold text-foreground">
+                                                        Tùy biến riêng cho nhân sự này
+                                                    </TableHead>
+                                                </TableRow>
+                                            </TableHeader>
+                                            <TableBody>
+                                                {permissionsAll.map((perm) => {
+                                                    const hasFromRole = inheritedPermissionCodes.has(
+                                                        perm.code
+                                                    );
+                                                    const customVal = customPermissionsMap.get(
+                                                        perm.id
+                                                    );
+
+                                                    let currentState = 'inherit';
+                                                    if (customVal === true) currentState = 'grant';
+                                                    else if (customVal === false)
+                                                        currentState = 'deny';
+
+                                                    return (
+                                                        <TableRow key={perm.id}>
+                                                            <TableCell className="whitespace-normal">
+                                                                <p className="text-[13px] font-medium text-foreground">
+                                                                    {perm.name}
+                                                                </p>
+                                                                <p className="font-mono text-[11px] text-muted-foreground">
+                                                                    {perm.code}
+                                                                </p>
+                                                            </TableCell>
+                                                            <TableCell>
+                                                                {hasFromRole ? (
+                                                                    <Badge
+                                                                        variant="outline"
+                                                                        className="border-success/40 bg-success-soft text-[11px] text-success"
+                                                                    >
+                                                                        Được cấp từ vai trò
+                                                                    </Badge>
+                                                                ) : (
+                                                                    <span className="text-xs text-muted-foreground">
+                                                                        Không có
+                                                                    </span>
+                                                                )}
+                                                            </TableCell>
+                                                            <TableCell>
+                                                                <RadioGroup
+                                                                    value={currentState}
+                                                                    onValueChange={(val) =>
+                                                                        handleSetCustomPermissionState(
+                                                                            perm.id,
+                                                                            val
+                                                                        )
+                                                                    }
+                                                                    className="flex flex-wrap items-center gap-3"
+                                                                >
+                                                                    <label className="flex cursor-pointer items-center gap-1.5 text-xs">
+                                                                        <RadioGroupItem value="inherit" />
+                                                                        <span>Mặc định</span>
+                                                                    </label>
+                                                                    <label className="flex cursor-pointer items-center gap-1.5 text-xs font-semibold text-success">
+                                                                        <RadioGroupItem
+                                                                            value="grant"
+                                                                            className="border-success text-success [&_svg]:fill-success"
+                                                                        />
+                                                                        <span>+ Cấp thêm</span>
+                                                                    </label>
+                                                                    <label className="flex cursor-pointer items-center gap-1.5 text-xs font-semibold text-destructive">
+                                                                        <RadioGroupItem
+                                                                            value="deny"
+                                                                            className="border-destructive text-destructive [&_svg]:fill-destructive"
+                                                                        />
+                                                                        <span>- Tước bỏ</span>
+                                                                    </label>
+                                                                </RadioGroup>
+                                                            </TableCell>
+                                                        </TableRow>
+                                                    );
+                                                })}
+                                            </TableBody>
+                                        </Table>
+                                    </div>
+                                </TabsContent>
+                            </>
+                        )}
+                    </div>
+                </Tabs>
+
+                <DialogFooter className="border-t border-border bg-muted/30 px-6 py-4">
+                    <Button type="button" variant="ghost" onClick={onClose} disabled={saving}>
+                        Hủy bỏ
+                    </Button>
+                    <Button
+                        type="button"
+                        onClick={handleSave}
+                        disabled={saving || loadingDetails}
+                    >
+                        {saving ? 'Đang lưu...' : 'Lưu phân quyền'}
+                    </Button>
+                </DialogFooter>
+            </DialogContent>
         </Dialog>
     );
 }

@@ -1,17 +1,16 @@
 import { useState } from 'react';
-import { Button, Dialog } from '@mui/material';
-import AssessmentIcon from '@mui/icons-material/Assessment';
-import ExportReportForm from '../../../Form/ExportReportForm';
+import { BarChart3 } from 'lucide-react';
 import { useSelector } from 'react-redux';
-import useMediaQuery from '@mui/material/useMediaQuery';
+import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
+import ExportReportForm from '../../../Form/ExportReportForm';
 import { hasPermission } from '../../../../utils/rbac';
 
 function ExportReport() {
     const [isOpenExportForm, setIsOpenExportForm] = useState(false);
-    const isMobile = useMediaQuery((theme: any) => theme.breakpoints.down('sm'));
-    const user = useSelector((state) => state.user.userInfo);
-    const requestTypeId = useSelector((state) => state.requestId.requestTypeId);
-    const department = useSelector((state) => state.requestId.department);
+    const user = useSelector((state: any) => state.user.userInfo);
+    const requestTypeId = useSelector((state: any) => state.requestId.requestTypeId);
+    const department = useSelector((state: any) => state.requestId.department);
 
     // Kiểm tra quyền xuất báo cáo RBAC: Phải có quyền report:export
     if (!hasPermission(user, 'report:export')) {
@@ -39,34 +38,25 @@ function ExportReport() {
     return (
         <>
             <Button
-                variant="outlined"
-                color="primary"
-                startIcon={<AssessmentIcon />}
+                type="button"
+                variant="outline"
                 onClick={handleExportReport}
-                sx={{
-                    fontSize: 12,
-                    textTransform: 'none',
-                    whiteSpace: 'nowrap',
-                    minWidth: 'auto',
-                }}
+                className="rounded-lg border-primary/40 text-xs font-medium whitespace-nowrap text-primary hover:bg-primary/5 hover:text-primary"
             >
-                {isMobile ? 'Báo cáo' : 'Xuất báo cáo'}
+                <BarChart3 className="size-4" aria-hidden="true" />
+                <span className="sm:hidden">Báo cáo</span>
+                <span className="hidden sm:inline">Xuất báo cáo</span>
             </Button>
 
-            <Dialog
-                open={isOpenExportForm}
-                onClose={handleCloseDialog}
-                fullWidth
-                maxWidth="md"
-                PaperProps={{
-                    sx: {
-                        borderRadius: 2,
-                        width: isMobile ? '100%' : '600px',
-                        height: isMobile ? '100%' : 'auto',
-                    },
-                }}
-            >
-                <ExportReportForm onClose={handleCloseDialog} />
+            <Dialog open={isOpenExportForm} onOpenChange={setIsOpenExportForm}>
+                <DialogContent
+                    showCloseButton={false}
+                    aria-describedby={undefined}
+                    className="max-h-[95dvh] overflow-y-auto p-0 sm:max-w-[600px]"
+                >
+                    <DialogTitle className="sr-only">Xuất báo cáo</DialogTitle>
+                    <ExportReportForm onClose={handleCloseDialog} />
+                </DialogContent>
             </Dialog>
         </>
     );

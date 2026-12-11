@@ -1,14 +1,16 @@
-import { useState, useRef } from 'react';
-import { Box, Typography, IconButton, Paper, Stack, LinearProgress, Alert } from '@mui/material';
-import AttachFileIcon from '@mui/icons-material/AttachFile';
-import CloseIcon from '@mui/icons-material/Close';
-import TextSnippetIcon from '@mui/icons-material/TextSnippet';
+import { useState, useRef, useId } from 'react';
+import { Paperclip, X, FileText, AlertCircle } from 'lucide-react';
 import { useDispatch, useSelector } from 'react-redux';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
+import { Label } from '@/components/ui/label';
+import { Progress } from '@/components/ui/progress';
 import { setRequestFormData } from '../../../redux/slice/requestFormDataSlice';
 
 function FileUpload({ fieldName, label, accept = '*/*', multiple = true, maxSize = 100 }: any) {
+    const inputId = useId();
     const dispatch: any = useDispatch();
-    const requestFormData: any = useSelector((state) => state.requestFormData.value);
+    const requestFormData: any = useSelector((state: any) => state.requestFormData.value);
     const fileInputRef = useRef<HTMLInputElement | null>(null);
     const [uploadProgress] = useState<any>({});
     const [error, setError] = useState('');
@@ -46,7 +48,7 @@ function FileUpload({ fieldName, label, accept = '*/*', multiple = true, maxSize
             setRequestFormData({
                 ...requestFormData,
                 files: {
-                    ...requestFormData.files,
+                    ...(requestFormData?.files || {}),
                     [fieldName]: updatedFiles,
                 },
             }),
@@ -56,21 +58,21 @@ function FileUpload({ fieldName, label, accept = '*/*', multiple = true, maxSize
         event.target.value = '';
     };
 
-    const handleRemoveFile = (fileId) => {
-        const updatedFiles = currentFiles.filter((file) => file.id !== fileId);
+    const handleRemoveFile = (fileId: any) => {
+        const updatedFiles = currentFiles.filter((file: any) => file.id !== fileId);
 
         dispatch(
             setRequestFormData({
                 ...requestFormData,
                 files: {
-                    ...requestFormData.files,
+                    ...(requestFormData?.files || {}),
                     [fieldName]: updatedFiles,
                 },
             }),
         );
     };
 
-    const formatFileSize = (bytes) => {
+    const formatFileSize = (bytes: number) => {
         if (bytes === 0) return '0 Bytes';
         const k = 1024;
         const sizes = ['Bytes', 'KB', 'MB', 'GB'];
@@ -79,113 +81,83 @@ function FileUpload({ fieldName, label, accept = '*/*', multiple = true, maxSize
     };
 
     return (
-        <Stack spacing={2}>
+        <div className="flex flex-col gap-3">
             {/* Upload Button */}
-            <Stack direction="row" alignItems="center" spacing={2}>
-                <Typography sx={{ minWidth: 120, fontSize: '1.4rem' }}>{label}:</Typography>
-                <Box
-                    sx={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        p: 1,
-                        border: '1px solid #e0e0e0',
-                        borderRadius: '50px',
-                        cursor: 'pointer',
-                        '&:hover': {
-                            bgcolor: 'grey.50',
-                        },
-                    }}
-                    onClick={() => fileInputRef.current?.click()}
-                >
+            <div className="grid items-center gap-2 sm:grid-cols-[130px_minmax(0,1fr)]">
+                <Label htmlFor={inputId} className="text-sm">
+                    {label}:
+                </Label>
+                <div>
                     <input
+                        id={inputId}
                         type="file"
                         ref={fileInputRef}
                         onChange={handleFileSelect}
                         multiple={multiple}
                         accept={accept}
-                        style={{ display: 'none' }}
+                        className="hidden"
                     />
-                    <IconButton
-                        size="small"
-                        sx={{
-                            mx: 1,
-                            transform: 'rotate(45deg)',
-                        }}
+                    <button
+                        type="button"
+                        onClick={() => fileInputRef.current?.click()}
+                        className="flex w-fit items-center gap-2 rounded-full border border-input bg-card px-3.5 py-2 text-sm text-muted-foreground shadow-xs transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
                     >
-                        <AttachFileIcon />
-                    </IconButton>
-                    <Typography sx={{ fontSize: '1.4rem', color: 'grey.600' }}>
-                        {multiple ? 'Thêm files' : 'Thêm file'}
-                    </Typography>
-                </Box>
-            </Stack>
+                        <Paperclip className="size-4 shrink-0 rotate-45" aria-hidden="true" />
+                        <span>{multiple ? 'Thêm files' : 'Thêm file'}</span>
+                    </button>
+                </div>
+            </div>
 
             {/* Error Message */}
             {error && (
-                <Alert severity="error" sx={{ ml: 15 }}>
-                    {error}
-                </Alert>
+                <div className="sm:pl-[138px]">
+                    <Alert variant="destructive">
+                        <AlertCircle className="size-4" aria-hidden="true" />
+                        <AlertDescription>{error}</AlertDescription>
+                    </Alert>
+                </div>
             )}
 
             {/* Files Preview */}
             {currentFiles.length > 0 && (
-                <Stack spacing={1} sx={{ ml: 15 }}>
-                    {currentFiles.map((fileItem) => (
-                        <Paper
+                <div className="flex flex-col gap-2 sm:pl-[138px]">
+                    {currentFiles.map((fileItem: any) => (
+                        <div
                             key={fileItem.id}
-                            elevation={0}
-                            sx={{
-                                display: 'flex',
-                                alignItems: 'center',
-                                p: 1.5,
-                                borderRadius: 2,
-                                bgcolor: 'grey.50',
-                            }}
+                            className="flex items-center gap-3 rounded-lg border border-border bg-muted/60 p-3"
                         >
-                            <TextSnippetIcon sx={{ color: 'primary.main', fontSize: 36, mr: 2 }} />
+                            <FileText className="size-8 shrink-0 text-primary" aria-hidden="true" />
 
-                            <Box sx={{ flex: 1 }}>
-                                <Typography
-                                    variant="subtitle1"
-                                    sx={{
-                                        fontWeight: 500,
-                                        fontSize: '1.1rem',
-                                        color: 'text.primary',
-                                        whiteSpace: 'nowrap',
-                                        overflow: 'hidden',
-                                        textOverflow: 'ellipsis',
-                                    }}
+                            <div className="min-w-0 flex-1">
+                                <p
+                                    className="truncate text-sm font-medium text-foreground"
                                     title={fileItem.name}
                                 >
                                     {fileItem.name}
-                                </Typography>
-                                <Typography variant="body2" sx={{ color: 'text.secondary', fontSize: '0.9rem' }}>
-                                    {formatFileSize(fileItem.size)}
-                                </Typography>
+                                </p>
+                                <p className="text-xs text-muted-foreground">{formatFileSize(fileItem.size)}</p>
 
                                 {/* Upload Progress */}
                                 {uploadProgress[fileItem.id] && (
-                                    <LinearProgress
-                                        variant="determinate"
-                                        value={uploadProgress[fileItem.id]}
-                                        sx={{ mt: 1 }}
-                                    />
+                                    <Progress value={uploadProgress[fileItem.id]} className="mt-2 h-1.5" />
                                 )}
-                            </Box>
+                            </div>
 
-                            <IconButton
-                                size="small"
-                                color="error"
+                            <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon-sm"
+                                className="shrink-0 text-destructive hover:bg-danger-soft hover:text-destructive"
+                                aria-label={`Xóa ${fileItem.name}`}
                                 onClick={() => handleRemoveFile(fileItem.id)}
-                                sx={{ ml: 2 }}
                             >
-                                <CloseIcon fontSize="small" />
-                            </IconButton>
-                        </Paper>
+                                <X className="size-4" aria-hidden="true" />
+                            </Button>
+                        </div>
                     ))}
-                </Stack>
+                </div>
             )}
-        </Stack>
+        </div>
     );
 }
 

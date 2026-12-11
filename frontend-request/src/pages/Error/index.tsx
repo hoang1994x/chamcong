@@ -1,80 +1,37 @@
-import Box from '@mui/material/Box';
+import { CornerDownLeft } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent } from '@/components/ui/card';
 import { error, logo } from '../../assets/images';
-import Stack from '@mui/material/Stack';
-import Typography from '@mui/material/Typography';
-import Button from '@mui/material/Button';
-import Paper from '@mui/material/Paper';
-import KeyboardReturnIcon from '@mui/icons-material/KeyboardReturn';
 
 function Error() {
     return (
-        <Box
-            sx={{
-                minHeight: '100vh',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                bgcolor: '#F8FAFC',
-                p: 3,
-            }}
-        >
-            <Paper
-                elevation={0}
-                sx={{
-                    p: { xs: 4, md: 6 },
-                    borderRadius: 4,
-                    border: '1px solid #E2E8F0',
-                    boxShadow: '0 20px 40px rgba(15, 23, 42, 0.06)',
-                    maxWidth: 760,
-                    width: '100%',
-                }}
-            >
-                <Stack
-                    direction={{ xs: 'column-reverse', md: 'row' }}
-                    spacing={4}
-                    alignItems="center"
-                    justifyContent="space-between"
-                >
-                    <Stack spacing={2} sx={{ textAlign: { xs: 'center', md: 'left' } }}>
-                        <Box sx={{ display: 'flex', justifyContent: { xs: 'center', md: 'flex-start' } }}>
-                            <img src={logo} alt="DK Pharma Logo" style={{ width: 150, height: 'auto' }} />
-                        </Box>
-                        <Typography
-                            variant="h3"
-                            sx={{
-                                fontWeight: 800,
-                                fontSize: '3.6rem',
-                                color: '#2563EB',
-                                letterSpacing: '-0.02em',
-                            }}
-                        >
+        <div className="flex min-h-screen items-center justify-center bg-background p-4 sm:p-6">
+            <Card className="w-full max-w-[760px] rounded-2xl border-border p-6 shadow-[0_20px_40px_rgba(15,23,42,0.06)] sm:p-10">
+                <CardContent className="flex flex-col-reverse items-center justify-between gap-8 p-0 md:flex-row">
+                    <div className="flex flex-col items-center gap-4 text-center md:items-start md:text-left">
+                        <div className="flex justify-center md:justify-start">
+                            <img src={logo} alt="DK Pharma Logo" className="h-auto w-[150px]" />
+                        </div>
+                        <h1 className="text-3xl font-extrabold tracking-tight text-primary sm:text-4xl">
                             404 — Không tìm thấy trang
-                        </Typography>
-                        <Typography sx={{ fontSize: '1.5rem', color: '#64748B', maxWidth: 420 }}>
+                        </h1>
+                        <p className="max-w-[420px] text-sm text-muted-foreground sm:text-base">
                             Đường dẫn bạn truy cập không tồn tại hoặc đã được thay đổi trong hệ thống DK Request.
-                        </Typography>
-                        <Box sx={{ pt: 1 }}>
-                            <Button
-                                variant="contained"
-                                color="primary"
-                                href="/"
-                                startIcon={<KeyboardReturnIcon aria-hidden="true" />}
-                                sx={{
-                                    fontSize: '1.4rem',
-                                    px: 3,
-                                    py: 1.2,
-                                    borderRadius: 2.5,
-                                }}
-                            >
-                                Quay lại trang chủ
+                        </p>
+                        <div className="pt-2">
+                            <Button asChild size="lg" className="rounded-xl px-6 text-sm font-semibold">
+                                <a href="/">
+                                    <CornerDownLeft className="size-4" aria-hidden="true" />
+                                    Quay lại trang chủ
+                                </a>
                             </Button>
-                        </Box>
-                    </Stack>
+                        </div>
+                    </div>
 
-                    <img src={error} alt="404 illustration" style={{ height: 190, width: 'auto' }} />
-                </Stack>
-            </Paper>
-        </Box>
+                    <img src={error} alt="404 illustration" className="h-[190px] w-auto shrink-0" />
+                </CardContent>
+            </Card>
+        </div>
     );
 }
 

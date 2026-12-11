@@ -1,34 +1,20 @@
-import {
-    Stack,
-    Typography,
-    Table,
-    TableBody,
-    TableCell,
-    TableContainer,
-    TableHead,
-    TableRow,
-    Paper,
-    IconButton,
-    Dialog,
-} from '@mui/material';
-import OpenInFullIcon from '@mui/icons-material/OpenInFull';
-import { useSelector } from 'react-redux';
 import { useState } from 'react';
+import { useSelector } from 'react-redux';
+import { Maximize2 } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import SupplyStationeryDetailExpand from '../SupplyStationeryDetailExpand';
 
 export default function SupplyStationeryDetail() {
-    const requestDetail = useSelector((state) => state.requestDetail.requestDetailvalue);
+    const requestDetail = useSelector((state: any) => state.requestDetail.requestDetailvalue);
     const [openExpand, setOpenExpand] = useState(false);
 
     // Lấy danh sách văn phòng phẩm
     const supplyStationery = requestDetail?.supplyStationery;
 
     if (!supplyStationery || supplyStationery.length === 0) {
-        return (
-            <Typography sx={{ fontSize: '1.4rem', color: 'text.secondary' }}>
-                Không có thông tin văn phòng phẩm
-            </Typography>
-        );
+        return <p className="text-sm text-muted-foreground">Không có thông tin văn phòng phẩm</p>;
     }
 
     const handleExpand = () => {
@@ -40,69 +26,47 @@ export default function SupplyStationeryDetail() {
     };
 
     return (
-        <Stack sx={{ position: 'relative', mt: 2 }}>
-            <Typography variant="h6" sx={{ fontWeight: 'bold', mb: 1, fontSize: '1.4rem' }}>
-                DANH SÁCH VĂN PHÒNG PHẨM
-            </Typography>
-            <TableContainer
-                component={Paper}
-                sx={{
-                    boxShadow: 2,
-                    position: 'relative',
-                }}
-            >
-                <Table
-                    size="small"
-                    sx={{
-                        border: '1px solid #bdbdbd',
-                        '& th, & td': {
-                            border: '1px solid #bdbdbd',
-                        },
-                        borderCollapse: 'collapse',
-                    }}
-                >
-                    <TableHead>
-                        <TableRow>
-                            <TableCell sx={{ fontWeight: 'bold', fontSize: '14px' }}>Mã hàng</TableCell>
-                            <TableCell sx={{ fontWeight: 'bold', fontSize: '14px' }}>Tên hàng</TableCell>
-                            <TableCell sx={{ fontWeight: 'bold', fontSize: '14px' }}>Số lượng</TableCell>
-                            <TableCell sx={{ fontWeight: 'bold', fontSize: '14px' }}>Đơn vị</TableCell>
+        <div className="relative mt-2 flex flex-col">
+            <h3 className="mb-2 text-sm font-bold text-foreground">DANH SÁCH VĂN PHÒNG PHẨM</h3>
+            <div className="relative overflow-hidden rounded-lg border bg-card shadow-sm">
+                <Table className="border-collapse [&_td]:border [&_th]:border">
+                    <TableHeader>
+                        <TableRow className="bg-muted/50">
+                            <TableHead className="font-bold">Mã hàng</TableHead>
+                            <TableHead className="font-bold">Tên hàng</TableHead>
+                            <TableHead className="font-bold">Số lượng</TableHead>
+                            <TableHead className="font-bold">Đơn vị</TableHead>
                         </TableRow>
-                    </TableHead>
+                    </TableHeader>
                     <TableBody>
-                        {supplyStationery.map((item) => (
+                        {supplyStationery.map((item: any) => (
                             <TableRow key={item.id}>
-                                <TableCell sx={{ fontSize: '14px' }}>{item.product_code}</TableCell>
-                                <TableCell sx={{ fontSize: '14px' }}>{item.product_name}</TableCell>
-                                <TableCell sx={{ fontSize: '14px' }}>{item.quantity}</TableCell>
-                                <TableCell sx={{ fontSize: '14px' }}>{item.unit}</TableCell>
+                                <TableCell>{item.product_code}</TableCell>
+                                <TableCell className="whitespace-normal">{item.product_name}</TableCell>
+                                <TableCell>{item.quantity}</TableCell>
+                                <TableCell>{item.unit}</TableCell>
                             </TableRow>
                         ))}
                     </TableBody>
                 </Table>
                 {/* Nút mở rộng ở góc dưới phải */}
-                <IconButton
-                    size="small"
+                <Button
+                    type="button"
+                    variant="outline"
+                    size="icon"
                     onClick={handleExpand}
-                    sx={{
-                        position: 'absolute',
-                        bottom: 8,
-                        right: 8,
-                        background: '#fff',
-                        border: '1px solid #1976d2',
-                        boxShadow: 1,
-                        zIndex: 2,
-                        '&:hover': {
-                            background: '#e3f2fd',
-                        },
-                    }}
+                    aria-label="Mở rộng danh sách văn phòng phẩm"
+                    className="absolute right-2 bottom-2 z-10 size-8 border-primary bg-background text-primary shadow-sm hover:bg-accent"
                 >
-                    <OpenInFullIcon fontSize="small" color="primary" />
-                </IconButton>
-            </TableContainer>
-            <Dialog open={openExpand} onClose={handleCloseExpand} maxWidth="lg" fullWidth>
-                <SupplyStationeryDetailExpand />
+                    <Maximize2 className="size-4" />
+                </Button>
+            </div>
+            <Dialog open={openExpand} onOpenChange={(open) => !open && handleCloseExpand()}>
+                <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-5xl">
+                    <DialogTitle className="sr-only">DANH SÁCH VĂN PHÒNG PHẨM</DialogTitle>
+                    <SupplyStationeryDetailExpand />
+                </DialogContent>
             </Dialog>
-        </Stack>
+        </div>
     );
 }

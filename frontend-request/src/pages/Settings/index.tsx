@@ -1,37 +1,31 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useDispatch } from 'react-redux';
 import { useQueryClient } from '@tanstack/react-query';
+import { toast } from 'sonner';
 import {
-    Box,
-    Typography,
-    Paper,
-    Tabs,
-    Tab,
-    Button,
-    Alert,
-    AlertColor,
-    Snackbar,
-    Card,
-    CardContent,
-    Grid,
-    Avatar,
+    Shield,
+    Users,
+    ListChecks,
+    Plus,
+    ShieldCheck,
+    UserCog,
+    GitBranch,
+    SlidersHorizontal,
+    History,
+    Building2,
+    Package,
+} from 'lucide-react';
+
+import { Button } from '@/components/ui/button';
+import { Card, CardContent } from '@/components/ui/card';
+import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
+import {
     Dialog,
-    DialogTitle,
     DialogContent,
-    DialogActions,
-    LinearProgress,
-} from '@mui/material';
-import ShieldIcon from '@mui/icons-material/Shield';
-import PeopleIcon from '@mui/icons-material/People';
-import ListAltIcon from '@mui/icons-material/ListAlt';
-import AddIcon from '@mui/icons-material/Add';
-import AdminPanelSettingsIcon from '@mui/icons-material/AdminPanelSettings';
-import ManageAccountsIcon from '@mui/icons-material/ManageAccounts';
-import AccountTreeIcon from '@mui/icons-material/AccountTree';
-import TuneIcon from '@mui/icons-material/Tune';
-import HistoryEduIcon from '@mui/icons-material/HistoryEdu';
-import BusinessIcon from '@mui/icons-material/Business';
-import Inventory2OutlinedIcon from '@mui/icons-material/Inventory2Outlined';
+    DialogHeader,
+    DialogTitle,
+    DialogFooter,
+} from '@/components/ui/dialog';
 
 import RoleModal from './RoleModal';
 import UserPermissionModal from './UserPermissionModal';
@@ -106,12 +100,6 @@ function Settings() {
     const [departmentsData, setDepartmentsData] = useState<any[]>([]);
     const [loadingRbac, setLoadingRbac] = useState(false);
 
-    const [toast, setToast] = useState<{ open: boolean; message: string; severity: AlertColor }>({
-        open: false,
-        message: '',
-        severity: 'success',
-    });
-
     // Modals
     const [roleModalOpen, setRoleModalOpen] = useState(false);
     const [selectedRole, setSelectedRole] = useState<any>(null);
@@ -151,11 +139,7 @@ function Settings() {
             setDepartmentsData(Array.isArray(deptsRes) ? deptsRes : []);
         } catch (err) {
             console.error('Error fetching RBAC data:', err);
-            setToast({
-                open: true,
-                message: 'Không thể tải dữ liệu phân quyền. Vui lòng kiểm tra kết nối mạng!',
-                severity: 'error',
-            });
+            toast.error('Không thể tải dữ liệu phân quyền. Vui lòng kiểm tra kết nối mạng!');
         } finally {
             setLoadingRbac(false);
         }
@@ -197,11 +181,7 @@ function Settings() {
         team_leader?: number | null;
     }) => {
         await createDepartmentService(payload);
-        setToast({
-            open: true,
-            message: `Đã tạo phòng ban "${payload.name}" thành công!`,
-            severity: 'success',
-        });
+        toast.success(`Đã tạo phòng ban "${payload.name}" thành công!`);
         await refreshAllData();
     };
 
@@ -210,21 +190,13 @@ function Settings() {
         payload: { newName?: string; description?: string; team_leader?: number | null },
     ) => {
         await updateDepartmentService(oldName, payload);
-        setToast({
-            open: true,
-            message: `Đã cập nhật phòng ban "${payload.newName || oldName}" thành công!`,
-            severity: 'success',
-        });
+        toast.success(`Đã cập nhật phòng ban "${payload.newName || oldName}" thành công!`);
         await refreshAllData();
     };
 
     const handleDeleteDepartment = async (name: string, fallbackDepartment?: string) => {
         await deleteDepartmentService(name, fallbackDepartment);
-        setToast({
-            open: true,
-            message: `Đã xóa phòng ban "${name}" thành công!`,
-            severity: 'success',
-        });
+        toast.success(`Đã xóa phòng ban "${name}" thành công!`);
         await refreshAllData();
     };
 
@@ -234,13 +206,10 @@ function Settings() {
         syncWorkflowDepartment: boolean;
     }) => {
         const res = await transferRequestTypesDepartmentService(payload);
-        setToast({
-            open: true,
-            message:
-                res?.message ||
+        toast.success(
+            res?.message ||
                 `Đã chuyển ${payload.requestTypeIds.length} nghiệp vụ đề nghị sang phòng ban "${payload.targetDepartment}"!`,
-            severity: 'success',
-        });
+        );
         await refreshAllData();
     };
 
@@ -251,18 +220,10 @@ function Settings() {
                 targetDepartment,
                 syncWorkflowDepartment: true,
             });
-            setToast({
-                open: true,
-                message: `Đã chuyển đề nghị #${requestTypeId} sang phòng ban "${targetDepartment}" thành công!`,
-                severity: 'success',
-            });
+            toast.success(`Đã chuyển đề nghị #${requestTypeId} sang phòng ban "${targetDepartment}" thành công!`);
             await refreshAllData();
         } catch (err: any) {
-            setToast({
-                open: true,
-                message: err.response?.data?.message || err.message || 'Lỗi khi chuyển phòng ban',
-                severity: 'error',
-            });
+            toast.error(err.response?.data?.message || err.message || 'Lỗi khi chuyển phòng ban');
         }
     };
 
@@ -270,18 +231,10 @@ function Settings() {
     const handleSaveRequestType = async (payload: any) => {
         if (selectedRequestType?.id) {
             await updateRequestTypeService(selectedRequestType.id, payload);
-            setToast({
-                open: true,
-                message: `Đã cập nhật loại đề nghị "${payload.name}" thành công!`,
-                severity: 'success',
-            });
+            toast.success(`Đã cập nhật loại đề nghị "${payload.name}" thành công!`);
         } else {
             await createRequestTypeService(payload);
-            setToast({
-                open: true,
-                message: `Đã tạo mới loại đề nghị "${payload.name}" thành công!`,
-                severity: 'success',
-            });
+            toast.success(`Đã tạo mới loại đề nghị "${payload.name}" thành công!`);
         }
         await refreshAllData();
         dispatch(fetchDepartments() as any);
@@ -291,21 +244,13 @@ function Settings() {
         if (!requestTypeToDelete) return;
         try {
             await deleteRequestTypeService(requestTypeToDelete.id);
-            setToast({
-                open: true,
-                message: `Đã xóa loại đề nghị "${requestTypeToDelete.name}" thành công!`,
-                severity: 'success',
-            });
+            toast.success(`Đã xóa loại đề nghị "${requestTypeToDelete.name}" thành công!`);
             setDeleteRequestTypeConfirmOpen(false);
             setRequestTypeToDelete(null);
             await refreshAllData();
             dispatch(fetchDepartments() as any);
         } catch (err: any) {
-            setToast({
-                open: true,
-                message: err.response?.data?.message || err.message || 'Lỗi khi xóa loại đề nghị',
-                severity: 'error',
-            });
+            toast.error(err.response?.data?.message || err.message || 'Lỗi khi xóa loại đề nghị');
         }
     };
 
@@ -313,18 +258,10 @@ function Settings() {
     const handleSaveRole = async (roleData: any) => {
         if (roleData.id) {
             await updateRole(roleData.id, roleData);
-            setToast({
-                open: true,
-                message: `Đã cập nhật vai trò "${roleData.name}" thành công!`,
-                severity: 'success',
-            });
+            toast.success(`Đã cập nhật vai trò "${roleData.name}" thành công!`);
         } else {
             await createRole(roleData);
-            setToast({
-                open: true,
-                message: `Đã tạo mới vai trò "${roleData.name}" thành công!`,
-                severity: 'success',
-            });
+            toast.success(`Đã tạo mới vai trò "${roleData.name}" thành công!`);
         }
         await fetchRbacAndUsers();
     };
@@ -333,20 +270,12 @@ function Settings() {
         if (!roleToDelete) return;
         try {
             await deleteRole(roleToDelete.id);
-            setToast({
-                open: true,
-                message: `Đã xóa vai trò "${roleToDelete.name}" thành công!`,
-                severity: 'success',
-            });
+            toast.success(`Đã xóa vai trò "${roleToDelete.name}" thành công!`);
             setDeleteConfirmOpen(false);
             setRoleToDelete(null);
             await fetchRbacAndUsers();
         } catch (err: any) {
-            setToast({
-                open: true,
-                message: err.response?.data?.error || err.message || 'Lỗi khi xóa vai trò',
-                severity: 'error',
-            });
+            toast.error(err.response?.data?.error || err.message || 'Lỗi khi xóa vai trò');
         }
     };
 
@@ -356,351 +285,307 @@ function Settings() {
             assignRolesToUser(userId, roleIds),
             assignPermissionsToUser(userId, permissions),
         ]);
-        setToast({
-            open: true,
-            message: 'Đã lưu cấu hình phân quyền cho nhân viên thành công!',
-            severity: 'success',
-        });
+        toast.success('Đã lưu cấu hình phân quyền cho nhân viên thành công!');
         await fetchRbacAndUsers();
     };
 
     // --- Xử lý Workflow ---
     const handleSaveWorkflow = async (requestTypeId: any, data: any) => {
         await updateWorkflowService(requestTypeId, data);
-        setToast({
-            open: true,
-            message: 'Đã cập nhật quy trình phê duyệt thành công!',
-            severity: 'success',
-        });
+        toast.success('Đã cập nhật quy trình phê duyệt thành công!');
         await refreshAllData();
     };
 
     const handleResetWorkflow = async (requestTypeId: any) => {
         await resetWorkflowToDefaultService(requestTypeId);
-        setToast({
-            open: true,
-            message: 'Đã khôi phục quy trình phê duyệt về mặc định!',
-            severity: 'success',
-        });
+        toast.success('Đã khôi phục quy trình phê duyệt về mặc định!');
         await refreshAllData();
+    };
+
+    const handleNotify = (message: string, severity: 'success' | 'error' | 'info' | 'warning' = 'success') => {
+        if (severity === 'error') toast.error(message);
+        else if (severity === 'warning') toast.warning(message);
+        else if (severity === 'info') toast.info(message);
+        else toast.success(message);
     };
 
     const loading = loadingRbac || isLoadingTypes || isLoadingWorkflows;
 
     return (
-        <Box sx={{ p: { xs: 1.5, sm: 3 }, maxWidth: 1400, mx: 'auto', minHeight: '100vh', backgroundColor: '#f8fafc' }}>
+        <div className="mx-auto min-h-screen max-w-[1400px] bg-slate-50 p-3 sm:p-6">
             {/* Banner Header */}
-            <Paper
-                elevation={0}
-                sx={{
-                    p: 3,
-                    mb: 3,
-                    borderRadius: 3,
-                    background: 'linear-gradient(135deg, #1e3a8a 0%, #2563eb 50%, #3b82f6 100%)',
-                    color: '#fff',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    flexWrap: 'wrap',
-                    gap: 2,
-                }}
-            >
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-                    <Avatar sx={{ width: 54, height: 54, bgcolor: 'rgba(255,255,255,0.2)' }}>
-                        <AdminPanelSettingsIcon sx={{ fontSize: 32, color: '#fff' }} aria-hidden="true" />
-                    </Avatar>
-                    <Box>
-                        <Typography variant="h5" fontWeight="bold">
-                            Cài Đặt Hệ Thống & Quản Trị Động
-                        </Typography>
-                        <Typography variant="body2" sx={{ opacity: 0.9, mt: 0.5 }}>
+            <div className="mb-6 flex flex-wrap items-center justify-between gap-4 rounded-xl bg-gradient-to-br from-[#1e3a8a] via-[#2563eb] to-[#3b82f6] p-6 text-white shadow-sm">
+                <div className="flex items-center gap-4">
+                    <div className="flex size-[54px] shrink-0 items-center justify-center rounded-full bg-white/20">
+                        <ShieldCheck className="size-8 text-white" aria-hidden="true" />
+                    </div>
+                    <div>
+                        <h1 className="text-2xl font-bold text-white">Cài Đặt Hệ Thống &amp; Quản Trị Động</h1>
+                        <p className="mt-1 text-sm text-white/90">
                             Cấu hình loại đề nghị động, biểu mẫu form, luồng phê duyệt và phân quyền nhân sự
-                        </Typography>
-                    </Box>
-                </Box>
+                        </p>
+                    </div>
+                </div>
 
-                <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap' }}>
+                <div className="flex flex-wrap gap-3">
                     <Button
-                        variant="contained"
-                        startIcon={<AddIcon aria-hidden="true" />}
                         onClick={() => {
                             setSelectedRequestType(null);
                             setRequestTypeModalOpen(true);
                         }}
-                        sx={{
-                            backgroundColor: '#fff',
-                            color: '#1e3a8a',
-                            fontWeight: '600',
-                            textTransform: 'none',
-                            '&:hover': { backgroundColor: '#f1f5f9' },
-                        }}
+                        className="bg-white font-semibold text-[#1e3a8a] hover:bg-slate-100"
                     >
+                        <Plus className="size-4" aria-hidden="true" />
                         Thêm Loại Đề Nghị Mới
                     </Button>
                     <Button
-                        variant="outlined"
-                        startIcon={<AddIcon aria-hidden="true" />}
+                        variant="outline"
                         onClick={() => {
                             setSelectedRole(null);
                             setRoleModalOpen(true);
                         }}
-                        sx={{
-                            backgroundColor: 'rgba(255,255,255,0.15)',
-                            borderColor: 'rgba(255,255,255,0.6)',
-                            color: '#fff',
-                            fontWeight: '600',
-                            textTransform: 'none',
-                            '&:hover': {
-                                backgroundColor: 'rgba(255,255,255,0.25)',
-                                borderColor: '#fff',
-                            },
-                        }}
+                        className="border-white/60 bg-white/15 font-semibold text-white hover:border-white hover:bg-white/25 hover:text-white"
                     >
+                        <Plus className="size-4" aria-hidden="true" />
                         Tạo Vai Trò Mới
                     </Button>
-                </Box>
-            </Paper>
+                </div>
+            </div>
 
             {/* Thống kê nhanh */}
-            <Grid container spacing={2} sx={{ mb: 3 }}>
-                <Grid item xs={6} sm={3}>
-                    <Card elevation={0} sx={{ borderRadius: 2, border: '1px solid #e2e8f0' }}>
-                        <CardContent sx={{ display: 'flex', alignItems: 'center', gap: 2, py: 2 }}>
-                            <Avatar sx={{ bgcolor: '#e0f2fe', color: '#0284c7' }}>
-                                <TuneIcon aria-hidden="true" />
-                            </Avatar>
-                            <Box>
-                                <Typography variant="h6" fontWeight="bold">
-                                    {requestTypes.length}
-                                </Typography>
-                                <Typography variant="body2" color="text.secondary">
-                                    Loại đề nghị động
-                                </Typography>
-                            </Box>
-                        </CardContent>
-                    </Card>
-                </Grid>
-                <Grid item xs={6} sm={3}>
-                    <Card elevation={0} sx={{ borderRadius: 2, border: '1px solid #e2e8f0' }}>
-                        <CardContent sx={{ display: 'flex', alignItems: 'center', gap: 2, py: 2 }}>
-                            <Avatar sx={{ bgcolor: '#f3e8ff', color: '#7e22ce' }}>
-                                <AccountTreeIcon aria-hidden="true" />
-                            </Avatar>
-                            <Box>
-                                <Typography variant="h6" fontWeight="bold">
-                                    {workflows.length}
-                                </Typography>
-                                <Typography variant="body2" color="text.secondary">
-                                    Luồng duyệt cấu hình
-                                </Typography>
-                            </Box>
-                        </CardContent>
-                    </Card>
-                </Grid>
-                <Grid item xs={6} sm={3}>
-                    <Card elevation={0} sx={{ borderRadius: 2, border: '1px solid #e2e8f0' }}>
-                        <CardContent sx={{ display: 'flex', alignItems: 'center', gap: 2, py: 2 }}>
-                            <Avatar sx={{ bgcolor: '#dbeafe', color: '#1d4ed8' }}>
-                                <ShieldIcon aria-hidden="true" />
-                            </Avatar>
-                            <Box>
-                                <Typography variant="h6" fontWeight="bold">
-                                    {roles.length}
-                                </Typography>
-                                <Typography variant="body2" color="text.secondary">
-                                    Vai trò hệ thống
-                                </Typography>
-                            </Box>
-                        </CardContent>
-                    </Card>
-                </Grid>
-                <Grid item xs={6} sm={3}>
-                    <Card elevation={0} sx={{ borderRadius: 2, border: '1px solid #e2e8f0' }}>
-                        <CardContent sx={{ display: 'flex', alignItems: 'center', gap: 2, py: 2 }}>
-                            <Avatar sx={{ bgcolor: '#fef3c7', color: '#b45309' }}>
-                                <PeopleIcon aria-hidden="true" />
-                            </Avatar>
-                            <Box>
-                                <Typography variant="h6" fontWeight="bold">
-                                    {users.length}
-                                </Typography>
-                                <Typography variant="body2" color="text.secondary">
-                                    Nhân sự hệ thống
-                                </Typography>
-                            </Box>
-                        </CardContent>
-                    </Card>
-                </Grid>
-            </Grid>
+            <div className="mb-6 grid grid-cols-2 gap-4 sm:grid-cols-4">
+                <Card className="gap-0 rounded-lg border-slate-200 py-0 shadow-none">
+                    <CardContent className="flex items-center gap-4 p-4">
+                        <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-sky-100 text-sky-600">
+                            <SlidersHorizontal className="size-5" aria-hidden="true" />
+                        </div>
+                        <div className="min-w-0">
+                            <div className="text-xl font-bold leading-tight text-slate-900">{requestTypes.length}</div>
+                            <div className="text-sm text-muted-foreground">Loại đề nghị động</div>
+                        </div>
+                    </CardContent>
+                </Card>
 
-            {/* Khung nội dung chính với 6 Tabs Modular */}
-            <Paper elevation={0} sx={{ borderRadius: 3, border: '1px solid #e2e8f0', overflow: 'hidden' }}>
-                {loading && <LinearProgress />}
+                <Card className="gap-0 rounded-lg border-slate-200 py-0 shadow-none">
+                    <CardContent className="flex items-center gap-4 p-4">
+                        <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-purple-100 text-purple-700">
+                            <GitBranch className="size-5" aria-hidden="true" />
+                        </div>
+                        <div className="min-w-0">
+                            <div className="text-xl font-bold leading-tight text-slate-900">{workflows.length}</div>
+                            <div className="text-sm text-muted-foreground">Luồng duyệt cấu hình</div>
+                        </div>
+                    </CardContent>
+                </Card>
+
+                <Card className="gap-0 rounded-lg border-slate-200 py-0 shadow-none">
+                    <CardContent className="flex items-center gap-4 p-4">
+                        <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-blue-100 text-blue-700">
+                            <Shield className="size-5" aria-hidden="true" />
+                        </div>
+                        <div className="min-w-0">
+                            <div className="text-xl font-bold leading-tight text-slate-900">{roles.length}</div>
+                            <div className="text-sm text-muted-foreground">Vai trò hệ thống</div>
+                        </div>
+                    </CardContent>
+                </Card>
+
+                <Card className="gap-0 rounded-lg border-slate-200 py-0 shadow-none">
+                    <CardContent className="flex items-center gap-4 p-4">
+                        <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-amber-100 text-amber-700">
+                            <Users className="size-5" aria-hidden="true" />
+                        </div>
+                        <div className="min-w-0">
+                            <div className="text-xl font-bold leading-tight text-slate-900">{users.length}</div>
+                            <div className="text-sm text-muted-foreground">Nhân sự hệ thống</div>
+                        </div>
+                    </CardContent>
+                </Card>
+            </div>
+
+            {/* Khung nội dung chính với 8 Tabs Modular */}
+            <div className="overflow-hidden rounded-xl border border-slate-200 bg-card shadow-xs">
+                {loading && (
+                    <div className="h-1 w-full overflow-hidden bg-primary/20">
+                        <div className="h-full w-1/2 animate-pulse bg-primary" />
+                    </div>
+                )}
+
                 <Tabs
-                    value={currentTab}
-                    onChange={(_e, val) => setCurrentTab(val)}
-                    variant="scrollable"
-                    scrollButtons="auto"
-                    sx={{
-                        px: 3,
-                        pt: 1,
-                        borderBottom: 1,
-                        borderColor: 'divider',
-                        backgroundColor: '#fff',
-                    }}
+                    value={String(currentTab)}
+                    onValueChange={(val) => setCurrentTab(Number(val))}
+                    className="gap-0"
                 >
-                    <Tab
-                        icon={<TuneIcon aria-hidden="true" />}
-                        iconPosition="start"
-                        label="1. Loại Đề Nghị & Biểu Mẫu"
-                        sx={{ fontWeight: '600' }}
-                    />
-                    <Tab
-                        icon={<BusinessIcon aria-hidden="true" />}
-                        iconPosition="start"
-                        label="2. Phòng Ban & Phân Bổ Nghiệp Vụ"
-                        sx={{ fontWeight: '600' }}
-                    />
-                    <Tab
-                        icon={<AccountTreeIcon aria-hidden="true" />}
-                        iconPosition="start"
-                        label="3. Cấu hình Luồng Duyệt (Workflows)"
-                        sx={{ fontWeight: '600' }}
-                    />
-                    <Tab
-                        icon={<Inventory2OutlinedIcon aria-hidden="true" />}
-                        iconPosition="start"
-                        label="4. Danh Mục Văn Phòng Phẩm"
-                        sx={{ fontWeight: '600' }}
-                    />
-                    <Tab
-                        icon={<ShieldIcon aria-hidden="true" />}
-                        iconPosition="start"
-                        label="5. Vai trò & Nhóm quyền"
-                        sx={{ fontWeight: '600' }}
-                    />
-                    <Tab
-                        icon={<ManageAccountsIcon aria-hidden="true" />}
-                        iconPosition="start"
-                        label="6. Phân quyền Nhân sự"
-                        sx={{ fontWeight: '600' }}
-                    />
-                    <Tab
-                        icon={<ListAltIcon aria-hidden="true" />}
-                        iconPosition="start"
-                        label="7. Ma trận Quyền chức năng"
-                        sx={{ fontWeight: '600' }}
-                    />
-                    <Tab
-                        icon={<HistoryEduIcon aria-hidden="true" />}
-                        iconPosition="start"
-                        label="8. Nhật ký Kiểm toán"
-                        sx={{ fontWeight: '600' }}
-                    />
+                    <div className="overflow-x-auto border-b border-border bg-white px-4 pt-2">
+                        <TabsList variant="line" className="h-auto w-max justify-start gap-1 bg-transparent p-0">
+                            <TabsTrigger
+                                value="0"
+                                className="flex-none gap-2 px-3 py-2.5 text-sm font-semibold after:bottom-0 data-[state=active]:text-primary data-[state=active]:after:bg-primary"
+                            >
+                                <SlidersHorizontal className="size-4" aria-hidden="true" />
+                                1. Loại Đề Nghị &amp; Biểu Mẫu
+                            </TabsTrigger>
+                            <TabsTrigger
+                                value="1"
+                                className="flex-none gap-2 px-3 py-2.5 text-sm font-semibold after:bottom-0 data-[state=active]:text-primary data-[state=active]:after:bg-primary"
+                            >
+                                <Building2 className="size-4" aria-hidden="true" />
+                                2. Phòng Ban &amp; Phân Bổ Nghiệp Vụ
+                            </TabsTrigger>
+                            <TabsTrigger
+                                value="2"
+                                className="flex-none gap-2 px-3 py-2.5 text-sm font-semibold after:bottom-0 data-[state=active]:text-primary data-[state=active]:after:bg-primary"
+                            >
+                                <GitBranch className="size-4" aria-hidden="true" />
+                                3. Cấu hình Luồng Duyệt (Workflows)
+                            </TabsTrigger>
+                            <TabsTrigger
+                                value="3"
+                                className="flex-none gap-2 px-3 py-2.5 text-sm font-semibold after:bottom-0 data-[state=active]:text-primary data-[state=active]:after:bg-primary"
+                            >
+                                <Package className="size-4" aria-hidden="true" />
+                                4. Danh Mục Văn Phòng Phẩm
+                            </TabsTrigger>
+                            <TabsTrigger
+                                value="4"
+                                className="flex-none gap-2 px-3 py-2.5 text-sm font-semibold after:bottom-0 data-[state=active]:text-primary data-[state=active]:after:bg-primary"
+                            >
+                                <Shield className="size-4" aria-hidden="true" />
+                                5. Vai trò &amp; Nhóm quyền
+                            </TabsTrigger>
+                            <TabsTrigger
+                                value="5"
+                                className="flex-none gap-2 px-3 py-2.5 text-sm font-semibold after:bottom-0 data-[state=active]:text-primary data-[state=active]:after:bg-primary"
+                            >
+                                <UserCog className="size-4" aria-hidden="true" />
+                                6. Phân quyền Nhân sự
+                            </TabsTrigger>
+                            <TabsTrigger
+                                value="6"
+                                className="flex-none gap-2 px-3 py-2.5 text-sm font-semibold after:bottom-0 data-[state=active]:text-primary data-[state=active]:after:bg-primary"
+                            >
+                                <ListChecks className="size-4" aria-hidden="true" />
+                                7. Ma trận Quyền chức năng
+                            </TabsTrigger>
+                            <TabsTrigger
+                                value="7"
+                                className="flex-none gap-2 px-3 py-2.5 text-sm font-semibold after:bottom-0 data-[state=active]:text-primary data-[state=active]:after:bg-primary"
+                            >
+                                <History className="size-4" aria-hidden="true" />
+                                8. Nhật ký Kiểm toán
+                            </TabsTrigger>
+                        </TabsList>
+                    </div>
+
+                    <TabsContent value="0" className="mt-0">
+                        {currentTab === 0 && (
+                            <RequestTypesTab
+                                requestTypes={requestTypes}
+                                workflows={workflows}
+                                departmentsList={departmentsList}
+                                onCreateRequestType={() => {
+                                    setSelectedRequestType(null);
+                                    setInitialDepartmentForModal('');
+                                    setRequestTypeModalOpen(true);
+                                }}
+                                onEditRequestType={(rt) => {
+                                    setSelectedRequestType(rt);
+                                    setInitialDepartmentForModal('');
+                                    setRequestTypeModalOpen(true);
+                                }}
+                                onConfigureWorkflow={(wf) => {
+                                    setSelectedWorkflow(wf);
+                                    setWorkflowModalOpen(true);
+                                }}
+                                onDeleteRequestType={(rt) => {
+                                    setRequestTypeToDelete(rt);
+                                    setDeleteRequestTypeConfirmOpen(true);
+                                }}
+                                onQuickChangeDepartment={handleQuickChangeDepartment}
+                            />
+                        )}
+                    </TabsContent>
+
+                    <TabsContent value="1" className="mt-0">
+                        {currentTab === 1 && (
+                            <DepartmentsTab
+                                departments={departmentsData}
+                                requestTypes={requestTypes}
+                                users={users}
+                                onCreateDepartment={handleCreateDepartment}
+                                onUpdateDepartment={handleUpdateDepartment}
+                                onDeleteDepartment={handleDeleteDepartment}
+                                onTransferRequestTypes={handleTransferRequestTypes}
+                                onCreateRequestTypeForDepartment={(deptName) => {
+                                    setSelectedRequestType(null);
+                                    setInitialDepartmentForModal(deptName);
+                                    setRequestTypeModalOpen(true);
+                                }}
+                                onEditRequestType={(rt) => {
+                                    setSelectedRequestType(rt);
+                                    setInitialDepartmentForModal('');
+                                    setRequestTypeModalOpen(true);
+                                }}
+                            />
+                        )}
+                    </TabsContent>
+
+                    <TabsContent value="2" className="mt-0">
+                        {currentTab === 2 && (
+                            <WorkflowsTab
+                                workflows={workflows}
+                                departmentsList={departmentsList}
+                                onConfigureWorkflow={(wf) => {
+                                    setSelectedWorkflow(wf);
+                                    setWorkflowModalOpen(true);
+                                }}
+                                onResetWorkflow={handleResetWorkflow}
+                            />
+                        )}
+                    </TabsContent>
+
+                    <TabsContent value="3" className="mt-0">
+                        {currentTab === 3 && <StationeryItemsTab onNotify={handleNotify} />}
+                    </TabsContent>
+
+                    <TabsContent value="4" className="mt-0">
+                        {currentTab === 4 && (
+                            <RolesTab
+                                roles={roles}
+                                onEditRole={(role) => {
+                                    setSelectedRole(role);
+                                    setRoleModalOpen(true);
+                                }}
+                                onDeleteRole={(role) => {
+                                    setRoleToDelete(role);
+                                    setDeleteConfirmOpen(true);
+                                }}
+                            />
+                        )}
+                    </TabsContent>
+
+                    <TabsContent value="5" className="mt-0">
+                        {currentTab === 5 && (
+                            <UsersRbacTab
+                                users={users}
+                                departmentsList={departmentsList}
+                                onAssignPermissions={(u) => {
+                                    setSelectedUser(u);
+                                    setUserModalOpen(true);
+                                }}
+                            />
+                        )}
+                    </TabsContent>
+
+                    <TabsContent value="6" className="mt-0">
+                        {currentTab === 6 && <PermissionMatrixTab permissionsGrouped={permissionsGrouped} />}
+                    </TabsContent>
+
+                    <TabsContent value="7" className="mt-0">
+                        {currentTab === 7 && <AuditLogsTab />}
+                    </TabsContent>
                 </Tabs>
-
-                {currentTab === 0 && (
-                    <RequestTypesTab
-                        requestTypes={requestTypes}
-                        workflows={workflows}
-                        departmentsList={departmentsList}
-                        onCreateRequestType={() => {
-                            setSelectedRequestType(null);
-                            setInitialDepartmentForModal('');
-                            setRequestTypeModalOpen(true);
-                        }}
-                        onEditRequestType={(rt) => {
-                            setSelectedRequestType(rt);
-                            setInitialDepartmentForModal('');
-                            setRequestTypeModalOpen(true);
-                        }}
-                        onConfigureWorkflow={(wf) => {
-                            setSelectedWorkflow(wf);
-                            setWorkflowModalOpen(true);
-                        }}
-                        onDeleteRequestType={(rt) => {
-                            setRequestTypeToDelete(rt);
-                            setDeleteRequestTypeConfirmOpen(true);
-                        }}
-                        onQuickChangeDepartment={handleQuickChangeDepartment}
-                    />
-                )}
-
-                {currentTab === 1 && (
-                    <DepartmentsTab
-                        departments={departmentsData}
-                        requestTypes={requestTypes}
-                        users={users}
-                        onCreateDepartment={handleCreateDepartment}
-                        onUpdateDepartment={handleUpdateDepartment}
-                        onDeleteDepartment={handleDeleteDepartment}
-                        onTransferRequestTypes={handleTransferRequestTypes}
-                        onCreateRequestTypeForDepartment={(deptName) => {
-                            setSelectedRequestType(null);
-                            setInitialDepartmentForModal(deptName);
-                            setRequestTypeModalOpen(true);
-                        }}
-                        onEditRequestType={(rt) => {
-                            setSelectedRequestType(rt);
-                            setInitialDepartmentForModal('');
-                            setRequestTypeModalOpen(true);
-                        }}
-                    />
-                )}
-
-                {currentTab === 2 && (
-                    <WorkflowsTab
-                        workflows={workflows}
-                        departmentsList={departmentsList}
-                        onConfigureWorkflow={(wf) => {
-                            setSelectedWorkflow(wf);
-                            setWorkflowModalOpen(true);
-                        }}
-                        onResetWorkflow={handleResetWorkflow}
-                    />
-                )}
-
-                {currentTab === 3 && (
-                    <StationeryItemsTab
-                        onNotify={(message, severity = 'success') =>
-                            setToast({
-                                open: true,
-                                message,
-                                severity,
-                            })
-                        }
-                    />
-                )}
-
-                {currentTab === 4 && (
-                    <RolesTab
-                        roles={roles}
-                        onEditRole={(role) => {
-                            setSelectedRole(role);
-                            setRoleModalOpen(true);
-                        }}
-                        onDeleteRole={(role) => {
-                            setRoleToDelete(role);
-                            setDeleteConfirmOpen(true);
-                        }}
-                    />
-                )}
-
-                {currentTab === 5 && (
-                    <UsersRbacTab
-                        users={users}
-                        departmentsList={departmentsList}
-                        onAssignPermissions={(u) => {
-                            setSelectedUser(u);
-                            setUserModalOpen(true);
-                        }}
-                    />
-                )}
-
-                {currentTab === 6 && <PermissionMatrixTab permissionsGrouped={permissionsGrouped} />}
-
-                {currentTab === 7 && <AuditLogsTab />}
-            </Paper>
+            </div>
 
             {/* Modal tạo & sửa Loại đề nghị + Form builder */}
             <RequestTypeModal
@@ -747,62 +632,52 @@ function Settings() {
             />
 
             {/* Dialog xác nhận xóa loại đề nghị */}
-            <Dialog open={deleteRequestTypeConfirmOpen} onClose={() => setDeleteRequestTypeConfirmOpen(false)}>
-                <DialogTitle>Xác nhận xóa loại đề nghị?</DialogTitle>
-                <DialogContent>
-                    <Typography>
-                        Bạn có chắc chắn muốn xóa loại đề nghị <strong>{requestTypeToDelete?.name}</strong> (#
-                        {requestTypeToDelete?.id})?
-                    </Typography>
-                    <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
-                        Lưu ý: Chỉ có thể xóa nếu chưa có phiếu đề xuất nào phát sinh từ loại đề nghị này.
-                    </Typography>
+            <Dialog open={deleteRequestTypeConfirmOpen} onOpenChange={setDeleteRequestTypeConfirmOpen}>
+                <DialogContent className="sm:max-w-[460px]">
+                    <DialogHeader>
+                        <DialogTitle>Xác nhận xóa loại đề nghị?</DialogTitle>
+                    </DialogHeader>
+                    <div className="space-y-2 text-sm">
+                        <p className="text-foreground">
+                            Bạn có chắc chắn muốn xóa loại đề nghị <strong>{requestTypeToDelete?.name}</strong> (#
+                            {requestTypeToDelete?.id})?
+                        </p>
+                        <p className="text-muted-foreground">
+                            Lưu ý: Chỉ có thể xóa nếu chưa có phiếu đề xuất nào phát sinh từ loại đề nghị này.
+                        </p>
+                    </div>
+                    <DialogFooter>
+                        <Button variant="outline" onClick={() => setDeleteRequestTypeConfirmOpen(false)}>
+                            Hủy bỏ
+                        </Button>
+                        <Button variant="destructive" onClick={handleConfirmDeleteRequestType}>
+                            Xóa loại đề nghị
+                        </Button>
+                    </DialogFooter>
                 </DialogContent>
-                <DialogActions>
-                    <Button onClick={() => setDeleteRequestTypeConfirmOpen(false)} color="inherit">
-                        Hủy bỏ
-                    </Button>
-                    <Button onClick={handleConfirmDeleteRequestType} color="error" variant="contained">
-                        Xóa loại đề nghị
-                    </Button>
-                </DialogActions>
             </Dialog>
 
             {/* Dialog xác nhận xóa vai trò */}
-            <Dialog open={deleteConfirmOpen} onClose={() => setDeleteConfirmOpen(false)}>
-                <DialogTitle>Xác nhận xóa vai trò?</DialogTitle>
-                <DialogContent>
-                    <Typography>
+            <Dialog open={deleteConfirmOpen} onOpenChange={setDeleteConfirmOpen}>
+                <DialogContent className="sm:max-w-[460px]">
+                    <DialogHeader>
+                        <DialogTitle>Xác nhận xóa vai trò?</DialogTitle>
+                    </DialogHeader>
+                    <div className="text-sm text-foreground">
                         Bạn có chắc chắn muốn xóa vai trò <strong>{roleToDelete?.name}</strong> ({roleToDelete?.code})?
                         Nhân sự đang được gán vai trò này sẽ bị thu hồi quyền tương ứng.
-                    </Typography>
+                    </div>
+                    <DialogFooter>
+                        <Button variant="outline" onClick={() => setDeleteConfirmOpen(false)}>
+                            Hủy bỏ
+                        </Button>
+                        <Button variant="destructive" onClick={handleConfirmDeleteRole}>
+                            Xóa vai trò
+                        </Button>
+                    </DialogFooter>
                 </DialogContent>
-                <DialogActions>
-                    <Button onClick={() => setDeleteConfirmOpen(false)} color="inherit">
-                        Hủy bỏ
-                    </Button>
-                    <Button onClick={handleConfirmDeleteRole} color="error" variant="contained">
-                        Xóa vai trò
-                    </Button>
-                </DialogActions>
             </Dialog>
-
-            {/* Thông báo Snackbar */}
-            <Snackbar
-                open={toast.open}
-                autoHideDuration={4000}
-                onClose={() => setToast((prev) => ({ ...prev, open: false }))}
-                anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
-            >
-                <Alert
-                    onClose={() => setToast((prev) => ({ ...prev, open: false }))}
-                    severity={toast.severity}
-                    sx={{ width: '100%', boxShadow: 3 }}
-                >
-                    {toast.message}
-                </Alert>
-            </Snackbar>
-        </Box>
+        </div>
     );
 }
 

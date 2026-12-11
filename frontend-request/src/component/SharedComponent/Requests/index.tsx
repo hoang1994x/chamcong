@@ -1,28 +1,32 @@
-import { Tabs, Tab, Box, Typography, Stack, Avatar, Chip, AvatarGroup, Dialog, Divider, Badge } from '@mui/material';
 import { useState, useEffect, useRef, useMemo } from 'react';
-import AddIcon from '@mui/icons-material/Add';
-import TaskAltIcon from '@mui/icons-material/TaskAlt';
-import CheckCircleIcon from '@mui/icons-material/CheckCircle';
-import CancelIcon from '@mui/icons-material/Cancel';
-import MarkAsUnreadIcon from '@mui/icons-material/MarkAsUnread';
-import Button from '@mui/material/Button';
+import {
+    CheckCircle2,
+    ChevronLeft,
+    ChevronRight,
+    MailWarning,
+    Plus,
+    SlidersHorizontal,
+    XCircle,
+} from 'lucide-react';
 import { format, isSameDay } from 'date-fns';
-import AddRequestForm from '../../Form/AddRequestForm';
 import { useSelector, useDispatch } from 'react-redux';
-import { fetchRequests } from '../../../redux/slice/requestSlice';
 import { useNavigate } from 'react-router-dom';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
+import { Pagination, PaginationContent, PaginationItem } from '@/components/ui/pagination';
+import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
+import { Separator } from '@/components/ui/separator';
+import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { cn } from '@/lib/utils';
+import AddRequestForm from '../../Form/AddRequestForm';
 import { useElementWidth } from '../../../hooks/useElementWidth';
 import { clearRequestFormData, clearErrors } from '../../../redux/slice/requestFormDataSlice';
-import { setRequestData } from '../../../redux/slice/requestSlice';
+import { setPage } from '../../../redux/slice/requestSlice';
 import LoadingPage from '../LoadingPage';
-import useMediaQuery from '@mui/material/useMediaQuery';
 import ExportReport from '../Button/ExportReport';
 import StationeryItems from '../Button/StationeryItems';
-import ChevronLeftIcon from '@mui/icons-material/ChevronLeft';
-import ChevronRightIcon from '@mui/icons-material/ChevronRight';
-import { setPage } from '../../../redux/slice/requestSlice';
-import FilterListTwoToneIcon from '@mui/icons-material/FilterListTwoTone';
-import Drawer from '@mui/material/Drawer';
 import Filter from '../Filter';
 import { isApprovalExpiredForApprover, isApprovalLimitedRequestType } from '../../../utils/approvalDeadline';
 import { REQUEST_TYPE_CODES } from '../../../constants/requestTypes.constants';
@@ -79,13 +83,13 @@ const getLastPendingApprover = (pendingApprovers: any[]) => {
     return last;
 };
 
-const isApproverDeadlineExpired = (approver) => {
+const isApproverDeadlineExpired = (approver: any) => {
     if (!approver?.deadline) return false;
 
     return new Date(approver.deadline) < new Date();
 };
 
-const isRequestOverdue = (request, userId, activeRequestTypeId) => {
+const isRequestOverdue = (request: any, userId: any, activeRequestTypeId: any) => {
     if (request.status !== 'pending') return false;
 
     const pendingApprovers = getPendingApprovers(request);
@@ -103,22 +107,33 @@ const isRequestOverdue = (request, userId, activeRequestTypeId) => {
 };
 
 export default function Requests() {
-    const isMobile = useMediaQuery((theme: any) => theme.breakpoints.down('sm'));
+    const [isMobile, setIsMobile] = useState(() =>
+        typeof window !== 'undefined' ? window.matchMedia('(max-width: 639px)').matches : false,
+    );
+
+    useEffect(() => {
+        if (typeof window === 'undefined') return;
+        const mql = window.matchMedia('(max-width: 639px)');
+        const onChange = (e: MediaQueryListEvent) => setIsMobile(e.matches);
+        setIsMobile(mql.matches);
+        mql.addEventListener('change', onChange);
+        return () => mql.removeEventListener('change', onChange);
+    }, []);
 
     const navigate = useNavigate();
     const [tab, setTab] = useState(0);
     const [openForm, setOpenForm] = useState(false);
     const [openFilter, setOpenFilter] = useState(false);
     const dispatch = useDispatch();
-    const reduxOriginalData = useSelector((state) => state.request.originalData);
-    const reduxLoading = useSelector((state) => state.request.loading);
-    const totalPages = useSelector((state) => state.request.totalPages);
-    const total = useSelector((state) => state.request.total);
-    const page = useSelector((state) => state.request.page);
-    const requestTypeId = useSelector((state) => state.requestId.requestTypeId);
-    const requestId = useSelector((state) => state.requestId.requestId);
-    const user = useSelector((state) => state.user.userInfo);
-    const pageSize = useSelector((state) => state.request.pageSize);
+    const reduxOriginalData = useSelector((state: any) => state.request.originalData);
+    const reduxLoading = useSelector((state: any) => state.request.loading);
+    const totalPages = useSelector((state: any) => state.request.totalPages);
+    const total = useSelector((state: any) => state.request.total);
+    const page = useSelector((state: any) => state.request.page);
+    const requestTypeId = useSelector((state: any) => state.requestId.requestTypeId);
+    const requestId = useSelector((state: any) => state.requestId.requestId);
+    const user = useSelector((state: any) => state.user.userInfo);
+    const pageSize = useSelector((state: any) => state.request.pageSize);
 
     // TanStack Query v5 with 1-min stale cache and window focus refetch
     const { data: queryData, isLoading: queryLoading } = useRequestsQuery({
@@ -141,7 +156,8 @@ export default function Requests() {
 
     // Hàm để mở/đóng form
     const handleToggleForm = () => {
-        setOpenForm(!openForm);
+        const nextOpen = !openForm;
+        setOpenForm(nextOpen);
         if (!openForm) {
             dispatch(clearRequestFormData());
             dispatch(clearErrors());
@@ -150,7 +166,7 @@ export default function Requests() {
 
     // đóng mở bộ lọc
     const handleToggleFilter = () => {
-        setOpenFilter(!openFilter);
+        setOpenFilter((prev) => !prev);
     };
 
     // Thêm hàm getStatusConfig để xử lý style và label theo requestStatus
@@ -158,63 +174,50 @@ export default function Requests() {
         if (requestStatus?.isBlocked) {
             return {
                 label: 'Đã khóa',
-                bgcolor: '#F1F5F9',
-                color: '#475569',
+                className: 'bg-slate-100 text-slate-600 border-slate-200',
             };
         }
         if (requestStatus?.isCanceled || status === 'canceled') {
             return {
                 label: 'Đã hủy',
-                bgcolor: '#F1F5F9',
-                color: '#64748B',
+                className: 'bg-slate-100 text-slate-500 border-slate-200',
             };
         }
         switch (status) {
             case 'approved':
                 return {
                     label: 'Chấp nhận',
-                    bgcolor: '#DCFCE7',
-                    color: '#15803D',
+                    className: 'bg-success-soft text-success border-success/20',
                 };
             case 'rejected':
                 return {
                     label: 'Từ chối',
-                    bgcolor: '#FEE2E2',
-                    color: '#B91C1C',
+                    className: 'bg-danger-soft text-destructive border-destructive/20',
                 };
             case 'pending':
             default:
                 return {
                     label: 'Chờ duyệt',
-                    bgcolor: '#FEF3C7',
-                    color: '#B45309',
+                    className: 'bg-warning-soft text-warning border-warning/20',
                 };
         }
     };
 
     // Hàm tạo badge icon cho trạng thái approver
-    const getApproverBadgeIcon = (status) => {
+    const getApproverBadgeIcon = (status: string) => {
         switch (status) {
             case 'approved':
                 return (
-                    <CheckCircleIcon
-                        sx={{
-                            fontSize: 14,
-                            color: '#4caf50',
-                            bgcolor: 'white',
-                            borderRadius: '50%',
-                        }}
+                    <CheckCircle2
+                        className="size-3.5 rounded-full bg-background text-emerald-600"
+                        aria-hidden="true"
                     />
                 );
             case 'rejected':
                 return (
-                    <CancelIcon
-                        sx={{
-                            fontSize: 14,
-                            color: '#f44336',
-                            bgcolor: 'white',
-                            borderRadius: '50%',
-                        }}
+                    <XCircle
+                        className="size-3.5 rounded-full bg-background text-destructive"
+                        aria-hidden="true"
                     />
                 );
             default:
@@ -223,34 +226,33 @@ export default function Requests() {
     };
 
     // Hàm lấy trạng thái tiếp nhận - Cập nhật để bỏ icon và hiển thị cho cả trường hợp
-    const getReceiveStatus = (request) => {
+    const getReceiveStatus = (request: any) => {
         if (!request.isReceived) {
             return {
-                icon: <MarkAsUnreadIcon sx={{ fontSize: 16, color: 'warning.main' }} />,
+                icon: <MailWarning className="size-4 text-warning" aria-hidden="true" />,
                 label: 'Chưa tiếp nhận',
-                color: 'warning.main',
-            };
-        } else {
-            return {
-                icon: null, // Bỏ icon
-                label: 'Đã tiếp nhận',
-                color: 'success.main',
+                colorClass: 'text-warning',
             };
         }
+        return {
+            icon: null, // Bỏ icon
+            label: 'Đã tiếp nhận',
+            colorClass: 'text-success',
+        };
     };
 
     // Hàm nhóm requests theo ngày
-    const groupRequestsByDate = (requests) => {
-        const groups = [];
-        let currentDate = null;
-        let currentGroup = [];
+    const groupRequestsByDate = (items: any[]) => {
+        const groups: { date: Date; requests: any[] }[] = [];
+        let currentDate: Date | null = null;
+        let currentGroup: any[] = [];
 
-        requests.forEach((request) => {
+        items.forEach((request) => {
             const requestDate = new Date(request.createAt);
 
             if (!currentDate || !isSameDay(currentDate, requestDate)) {
                 // Nếu có group trước đó, push vào groups
-                if (currentGroup.length > 0) {
+                if (currentGroup.length > 0 && currentDate) {
                     groups.push({
                         date: currentDate,
                         requests: currentGroup,
@@ -266,7 +268,7 @@ export default function Requests() {
         });
 
         // Đừng quên group cuối cùng
-        if (currentGroup.length > 0) {
+        if (currentGroup.length > 0 && currentDate) {
             groups.push({
                 date: currentDate,
                 requests: currentGroup,
@@ -282,43 +284,15 @@ export default function Requests() {
 
     // Component Date Separator
     const DateSeparator = ({ date }: { date: Date }) => (
-        <Box
-            sx={{
-                bgcolor: '#F8FAFC',
-                borderTop: '1px solid #E2E8F0',
-                borderBottom: '1px solid #E2E8F0',
-                py: 0.9,
-                px: 2.5,
-                position: 'sticky',
-                top: 0,
-                zIndex: 1,
-                display: 'flex',
-                alignItems: 'center',
-                gap: 1,
-            }}
-        >
-            <Box
-                sx={{
-                    width: 6,
-                    height: 6,
-                    borderRadius: '50%',
-                    bgcolor: '#2563EB',
-                }}
-            />
-            <Typography
-                sx={{
-                    fontSize: '1.25rem',
-                    fontWeight: 700,
-                    color: '#334155',
-                    letterSpacing: '0.02em',
-                }}
-            >
+        <div className="sticky top-0 z-10 flex items-center gap-2 border-y border-border bg-muted px-5 py-2">
+            <span className="size-1.5 rounded-full bg-primary" aria-hidden="true" />
+            <span className="text-xs font-bold tracking-wide text-foreground/80">
                 Ngày {format(date, 'dd/MM/yyyy')}
-            </Typography>
-        </Box>
+            </span>
+        </div>
     );
 
-    const containerRef = useRef(null);
+    const containerRef = useRef<HTMLDivElement | null>(null);
     const containerWidth = useElementWidth(containerRef);
 
     // Định nghĩa ngưỡng hiển thị
@@ -328,228 +302,182 @@ export default function Requests() {
     const showExportButton = containerWidth > 600; // Ngưỡng cho nút xuất báo cáo
 
     // Đếm số lượng cho từng tab
-    const tabCounts = {
+    const tabCounts: Record<string, number> = {
         'Tất cả': originalData.length,
-        'Đang chờ duyệt': originalData.filter((r) => r.status === 'pending').length,
-        'Đã chấp nhận': originalData.filter((r) => r.status === 'approved' && r.isReceived && !r.isCompleted)
+        'Đang chờ duyệt': originalData.filter((r: any) => r.status === 'pending').length,
+        'Đã chấp nhận': originalData.filter((r: any) => r.status === 'approved' && r.isReceived && !r.isCompleted)
             .length,
-        'Đã hoàn thành': originalData.filter((r) => r.status === 'approved' && r.isCompleted).length,
-        'Đã từ chối': originalData.filter((r) => r.status === 'rejected').length,
-        'Đến lượt duyệt': originalData.filter((request) => {
+        'Đã hoàn thành': originalData.filter((r: any) => r.status === 'approved' && r.isCompleted).length,
+        'Đã từ chối': originalData.filter((r: any) => r.status === 'rejected').length,
+        'Đến lượt duyệt': originalData.filter((request: any) => {
             if (request.status !== 'pending') return false;
             const nextApprover = getNextPendingApprover(getPendingApprovers(request));
-            return nextApprover && nextApprover.user_id === user.id;
+            return nextApprover && nextApprover.user_id === user?.id;
         }).length,
-        'Quá hạn': originalData.filter((request) => isRequestOverdue(request, user.id, requestTypeId)).length,
-        'Đến lượt tiếp nhận': originalData.filter((request) => request.status === 'approved' && !request.isReceived)
+        'Quá hạn': originalData.filter((request: any) => isRequestOverdue(request, user?.id, requestTypeId)).length,
+        'Đến lượt tiếp nhận': originalData.filter((request: any) => request.status === 'approved' && !request.isReceived)
             .length,
     };
 
+    const isWideForm =
+        requestTypeId === REQUEST_TYPE_CODES.STATIONERY ||
+        requestTypeId === REQUEST_TYPE_CODES.ADVANCE_CLEARANCE ||
+        requestTypeId === REQUEST_TYPE_CODES.BUSINESS_ADVANCE_CLEARANCE ||
+        requestTypeId === REQUEST_TYPE_CODES.OFFICE_EQUIPMENT ||
+        requestTypeId === REQUEST_TYPE_CODES.DOCUMENT_EDIT ||
+        requestTypeId === REQUEST_TYPE_CODES.INVOICE ||
+        requestTypeId === REQUEST_TYPE_CODES.RECRUITMENT ||
+        requestTypeId === REQUEST_TYPE_CODES.TRAINING;
+
     return (
-        <Stack
-            ref={containerRef}
-            sx={{
-                height: '100%',
-                overflow: 'auto',
-                bgcolor: '#FFFFFF',
-            }}
-            spacing={0}
-        >
-            <Box
-                sx={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    flexWrap: 'nowrap',
-                    gap: 1,
-                    px: 1.5,
-                    pt: 0.5,
-                    bgcolor: '#FFFFFF',
-                }}
-            >
-                <Box
-                    sx={{
-                        flex: 1,
-                        minWidth: 0,
-                        overflow: 'hidden',
-                        display: 'flex',
-                        justifyContent: 'space-between',
-                        alignItems: 'center',
-                    }}
-                >
+        <div ref={containerRef} className="flex h-full flex-col overflow-auto bg-card">
+            <div className="flex flex-nowrap items-center justify-between gap-2 bg-card px-3 pt-1">
+                <div className="flex min-w-0 flex-1 items-center justify-between overflow-hidden">
                     <Tabs
-                        value={tab}
-                        onChange={(_e, newValue) => setTab(newValue)}
-                        variant="scrollable"
-                        scrollButtons="auto"
-                        allowScrollButtonsMobile
-                        sx={{
-                            minHeight: 46,
-                            '& .MuiTab-root': {
-                                minHeight: 46,
-                                py: 1,
-                                px: 1.5,
-                                fontSize: '1.3rem',
-                                fontWeight: 600,
-                                color: '#64748B',
-                                '&.Mui-selected': {
-                                    color: '#2563EB',
-                                    fontWeight: 700,
-                                },
-                            },
-                        }}
+                        value={String(tab)}
+                        onValueChange={(value) => setTab(Number(value))}
+                        className="min-w-0 flex-1"
                     >
-                        {tabList.map((label, index) => {
-                            const count = tabCounts[label] || 0;
-                            const isSelectedTab = tab === index;
-                            return (
-                                <Tab
-                                    key={index}
-                                    label={
-                                        <Stack direction="row" spacing={0.8} alignItems="center">
+                        <ScrollArea className="w-full">
+                            <TabsList
+                                variant="line"
+                                className="h-auto w-max justify-start gap-1 rounded-none bg-transparent p-0"
+                            >
+                                {tabList.map((label, index) => {
+                                    const count = tabCounts[label] || 0;
+                                    const isSelectedTab = tab === index;
+                                    return (
+                                        <TabsTrigger
+                                            key={label}
+                                            value={String(index)}
+                                            className="h-11 shrink-0 gap-1.5 rounded-none border-b-2 border-transparent px-3 py-2 text-xs font-semibold text-muted-foreground after:hidden data-[state=active]:border-b-primary data-[state=active]:bg-transparent data-[state=active]:font-bold data-[state=active]:text-primary data-[state=active]:shadow-none"
+                                        >
                                             <span>{label}</span>
-                                            <Box
-                                                component="span"
-                                                sx={{
-                                                    px: 0.8,
-                                                    py: 0.15,
-                                                    borderRadius: '999px',
-                                                    fontSize: '1.1rem',
-                                                    fontWeight: 700,
-                                                    bgcolor: isSelectedTab ? '#DBEAFE' : '#F1F5F9',
-                                                    color: isSelectedTab ? '#1D4ED8' : '#64748B',
-                                                }}
+                                            <Badge
+                                                variant="secondary"
+                                                className={cn(
+                                                    'h-5 min-w-5 rounded-full px-1.5 text-[11px] font-bold',
+                                                    isSelectedTab
+                                                        ? 'bg-accent text-primary'
+                                                        : 'bg-muted text-muted-foreground',
+                                                )}
                                             >
                                                 {count}
-                                            </Box>
-                                        </Stack>
-                                    }
-                                />
-                            );
-                        })}
+                                            </Badge>
+                                        </TabsTrigger>
+                                    );
+                                })}
+                            </TabsList>
+                            <ScrollBar orientation="horizontal" />
+                        </ScrollArea>
                     </Tabs>
+
                     {/* Phân trang bên phải */}
-                    <Box sx={{ ml: 2, display: 'flex', alignItems: 'center', minWidth: 170 }}>
-                        <Typography sx={{ fontSize: '1.25rem', fontWeight: 600, color: '#64748B', mr: 1 }}>
+                    <Pagination className="mx-0 ml-3 w-auto shrink-0 items-center justify-end gap-2">
+                        <span className="text-xs font-semibold whitespace-nowrap text-muted-foreground">
                             {total > 0
                                 ? `${(page - 1) * pageSize + 1}-${Math.min(
                                       page * pageSize,
                                       total,
                                   )} / ${total.toLocaleString('vi-VN')}`
                                 : '0 bản ghi'}
-                        </Typography>
-                        <Button
-                            size="small"
-                            disabled={page <= 1}
-                            onClick={() => dispatch(setPage(page - 1))}
-                            aria-label="Trang trước"
-                            sx={{ minWidth: 32, p: 0.5, borderRadius: 1.5 }}
-                        >
-                            <ChevronLeftIcon sx={{ fontSize: 20 }} />
-                        </Button>
-                        <Button
-                            size="small"
-                            disabled={page >= totalPages || total === 0}
-                            onClick={() => dispatch(setPage(page + 1))}
-                            aria-label="Trang tiếp"
-                            sx={{ minWidth: 32, p: 0.5, borderRadius: 1.5 }}
-                        >
-                            <ChevronRightIcon sx={{ fontSize: 20 }} />
-                        </Button>
-                    </Box>
-                </Box>
+                        </span>
+                        <PaginationContent className="gap-1">
+                            <PaginationItem>
+                                <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="icon-sm"
+                                    disabled={page <= 1}
+                                    onClick={() => dispatch(setPage(page - 1) as any)}
+                                    aria-label="Trang trước"
+                                >
+                                    <ChevronLeft className="size-4" aria-hidden="true" />
+                                </Button>
+                            </PaginationItem>
+                            <PaginationItem>
+                                <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="icon-sm"
+                                    disabled={page >= totalPages || total === 0}
+                                    onClick={() => dispatch(setPage(page + 1) as any)}
+                                    aria-label="Trang tiếp"
+                                >
+                                    <ChevronRight className="size-4" aria-hidden="true" />
+                                </Button>
+                            </PaginationItem>
+                        </PaginationContent>
+                    </Pagination>
+                </div>
 
-                <Stack
-                    direction="row"
-                    spacing={1}
-                    alignItems="center"
-                    sx={{
-                        flexShrink: 0,
-                        minWidth: 'fit-content',
-                    }}
-                >
+                <div className="flex min-w-fit shrink-0 items-center gap-2 pb-1">
                     {showExportButton && <StationeryItems />}
                     {showExportButton && <ExportReport />}
 
                     {typeof requestTypeId === 'number' && requestTypeId > 0 && (
                         <Button
-                            variant="contained"
-                            color="primary"
-                            startIcon={<AddIcon aria-hidden="true" />}
+                            type="button"
                             onClick={handleToggleForm}
-                            sx={{
-                                fontSize: '1.3rem',
-                                fontWeight: 600,
-                                whiteSpace: 'nowrap',
-                                px: 2,
-                                py: 0.8,
-                                borderRadius: 2,
-                            }}
+                            className="rounded-lg font-semibold whitespace-nowrap"
                         >
+                            <Plus className="size-4" aria-hidden="true" />
                             {isMobile ? 'Thêm' : 'Tạo đề nghị'}
                         </Button>
                     )}
                     <Button
-                        variant="outlined"
+                        type="button"
+                        variant="outline"
+                        size="icon"
                         aria-label="Mở bộ lọc nâng cao"
-                        sx={{
-                            minWidth: 'auto',
-                            p: 0.8,
-                            borderRadius: 2,
-                            borderColor: '#E2E8F0',
-                            color: '#475569',
-                            '&:hover': { bgcolor: '#F8FAFC', borderColor: '#CBD5E1' },
-                        }}
                         onClick={handleToggleFilter}
+                        className="rounded-lg text-muted-foreground hover:text-foreground"
                     >
-                        <FilterListTwoToneIcon sx={{ fontSize: 20 }} />
+                        <SlidersHorizontal className="size-4" aria-hidden="true" />
                     </Button>
-                </Stack>
-            </Box>
+                </div>
+            </div>
 
-            <Divider sx={{ borderColor: '#E2E8F0' }} />
+            <Separator />
 
             <Dialog
                 open={openForm}
-                onClose={handleToggleForm}
-                fullWidth
-                fullScreen={isMobile}
-                maxWidth={
-                    requestTypeId === REQUEST_TYPE_CODES.STATIONERY ||
-                    requestTypeId === REQUEST_TYPE_CODES.ADVANCE_CLEARANCE ||
-                    requestTypeId === REQUEST_TYPE_CODES.BUSINESS_ADVANCE_CLEARANCE ||
-                    requestTypeId === REQUEST_TYPE_CODES.OFFICE_EQUIPMENT ||
-                    requestTypeId === REQUEST_TYPE_CODES.DOCUMENT_EDIT ||
-                    requestTypeId === REQUEST_TYPE_CODES.INVOICE ||
-                    requestTypeId === REQUEST_TYPE_CODES.RECRUITMENT ||
-                    requestTypeId === REQUEST_TYPE_CODES.TRAINING
-                        ? 'lg'
-                        : 'md'
-                }
-                PaperProps={{
-                    sx: {
-                        borderRadius: isMobile ? 0 : 3,
-                        overflow: 'hidden',
-                        maxHeight: isMobile ? '100%' : '92vh',
-                    },
+                onOpenChange={(nextOpen) => {
+                    if (nextOpen !== openForm) {
+                        handleToggleForm();
+                    }
                 }}
             >
-                <AddRequestForm onClose={handleToggleForm} />
+                <DialogContent
+                    showCloseButton={false}
+                    className={cn(
+                        'gap-0 overflow-hidden p-0',
+                        isMobile
+                            ? 'h-dvh max-h-dvh w-screen max-w-none rounded-none border-0'
+                            : isWideForm
+                            ? 'max-h-[92vh] w-[calc(100%-2rem)] sm:max-w-[1200px]'
+                            : 'max-h-[92vh] w-[calc(100%-2rem)] sm:max-w-[900px]',
+                    )}
+                >
+                    <DialogTitle className="sr-only">Tạo đề nghị mới</DialogTitle>
+                    <AddRequestForm onClose={handleToggleForm} />
+                </DialogContent>
             </Dialog>
 
-            <Drawer anchor="right" open={openFilter} onClose={handleToggleFilter}>
-                <Box sx={{ width: isMobile ? 250 : 300, p: 2 }} role="presentation">
+            <Sheet open={openFilter} onOpenChange={setOpenFilter}>
+                <SheetContent side="right" className="w-[260px] p-4 sm:w-[320px]">
+                    <SheetTitle className="sr-only">Bộ lọc nâng cao</SheetTitle>
                     <Filter />
-                </Box>
-            </Drawer>
+                </SheetContent>
+            </Sheet>
 
             {loading ? (
                 <LoadingPage />
             ) : (
-                <Box overflow="auto">
+                <div className="flex-1 overflow-auto">
                     {/* Render requests grouped by date */}
                     {groupedRequests.map((group) => (
-                        <Box key={group.date.toISOString()}>
+                        <div key={group.date.toISOString()}>
                             {/* Date Separator */}
                             <DateSeparator date={group.date} />
 
@@ -568,10 +496,10 @@ export default function Requests() {
                                     getApproverBadgeIcon={getApproverBadgeIcon}
                                 />
                             ))}
-                        </Box>
+                        </div>
                     ))}
-                </Box>
+                </div>
             )}
-        </Stack>
+        </div>
     );
 }

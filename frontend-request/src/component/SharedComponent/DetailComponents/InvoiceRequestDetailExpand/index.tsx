@@ -1,20 +1,10 @@
-import {
-    Stack,
-    Typography,
-    Table,
-    TableBody,
-    TableCell,
-    TableContainer,
-    TableHead,
-    TableRow,
-    Paper,
-    Fab,
-    Dialog,
-} from '@mui/material';
-import { useSelector } from 'react-redux';
-import EditInvoice from '../../../Form/EditInvoice';
 import { useState } from 'react';
-import { Edit } from '@mui/icons-material';
+import { useSelector } from 'react-redux';
+import { Pencil } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
+import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import EditInvoice from '../../../Form/EditInvoice';
 
 export default function InvoiceRequestDetailExpand() {
     const [openDialog, setOpenDialog] = useState(false);
@@ -24,18 +14,18 @@ export default function InvoiceRequestDetailExpand() {
     const handleCloseDialog = () => {
         setOpenDialog(false);
     };
-    const requestDetail = useSelector((state) => state.requestDetail.requestDetailvalue);
-    const userInfo = useSelector((state) => state.user.userInfo);
+    const requestDetail = useSelector((state: any) => state.requestDetail.requestDetailvalue);
+    const userInfo = useSelector((state: any) => state.user.userInfo);
 
     // Lấy danh sách hàng hóa hóa đơn
     const invoiceRequest = requestDetail?.invoiceRequest?.items;
 
     if (!invoiceRequest || invoiceRequest.length === 0) {
-        return <Typography sx={{ fontSize: '1.4rem', color: 'text.secondary' }}>Thông tin xuất hóa đơn</Typography>;
+        return <p className="text-sm text-muted-foreground">Thông tin xuất hóa đơn</p>;
     }
 
     // Hàm tính thành tiền cho từng dòng
-    const calcAmount = (item) => {
+    const calcAmount = (item: any) => {
         const quantity = Number(item.quantity) || 0;
         const unit_price = Number(item.unit_price) || 0;
         const tax_rate = Number(item.tax_rate) || 0;
@@ -43,138 +33,119 @@ export default function InvoiceRequestDetailExpand() {
     };
 
     // Tổng giá trị
-    const totalAmount = invoiceRequest.reduce((sum, item) => sum + calcAmount(item), 0);
+    const totalAmount = invoiceRequest.reduce((sum: number, item: any) => sum + calcAmount(item), 0);
 
     // Hàm tính thành tiền cho từng dòng
-    const calcAmountWithoutTax = (item) => {
+    const calcAmountWithoutTax = (item: any) => {
         const quantity = Number(item.quantity) || 0;
         const unit_price = Number(item.unit_price) || 0;
         return quantity * unit_price;
     };
-    const totalAmountWithoutTax = invoiceRequest.reduce((sum, item) => sum + calcAmountWithoutTax(item), 0);
+    const totalAmountWithoutTax = invoiceRequest.reduce(
+        (sum: number, item: any) => sum + calcAmountWithoutTax(item),
+        0,
+    );
 
     return (
-        <Stack sx={{ position: 'relative', mt: 2, p: 1, minHeight: '300px' }}>
-            <Typography variant="h6" sx={{ fontWeight: 'bold', mb: 1, fontSize: '1.4rem', textAlign: 'center' }}>
+        <div className="relative mt-2 flex min-h-[300px] flex-col p-2">
+            <h3 className="mb-3 text-center text-sm font-bold text-foreground">
                 DANH SÁCH HÀNG HÓA XUẤT HÓA ĐƠN
-            </Typography>
-            <TableContainer
-                component={Paper}
-                sx={{
-                    boxShadow: 2,
-                    position: 'relative',
-                }}
-            >
-                <Table
-                    size="small"
-                    sx={{
-                        border: '1px solid #bdbdbd',
-                        '& th, & td': {
-                            border: '1px solid #bdbdbd',
-                        },
-                        borderCollapse: 'collapse',
-                    }}
-                >
-                    <TableHead>
-                        <TableRow>
-                            <TableCell sx={{ fontWeight: 'bold', fontSize: '14px' }}>STT</TableCell>
-                            <TableCell sx={{ fontWeight: 'bold', fontSize: '14px' }}>Mã hàng</TableCell>
-                            <TableCell sx={{ fontWeight: 'bold', fontSize: '14px' }}>Tên hàng</TableCell>
-                            <TableCell sx={{ fontWeight: 'bold', fontSize: '14px' }}>Số lượng</TableCell>
-                            <TableCell sx={{ fontWeight: 'bold', fontSize: '14px' }}>Đơn vị tính</TableCell>
-                            <TableCell sx={{ fontWeight: 'bold', fontSize: '14px' }}>Đơn giá(Chưa VAT)</TableCell>
-                            <TableCell sx={{ fontWeight: 'bold', fontSize: '14px' }}>Thuế suất(%)</TableCell>
-                            <TableCell sx={{ fontWeight: 'bold', fontSize: '14px' }}>Thành tiền</TableCell>
-                            <TableCell sx={{ fontWeight: 'bold', fontSize: '14px' }}>Ghi chú</TableCell>
+            </h3>
+            <div className="relative overflow-hidden rounded-lg border bg-card shadow-sm">
+                <Table className="border-collapse [&_td]:border [&_th]:border">
+                    <TableHeader>
+                        <TableRow className="bg-muted/50">
+                            <TableHead className="font-bold">STT</TableHead>
+                            <TableHead className="font-bold">Mã hàng</TableHead>
+                            <TableHead className="font-bold">Tên hàng</TableHead>
+                            <TableHead className="font-bold">Số lượng</TableHead>
+                            <TableHead className="font-bold">Đơn vị tính</TableHead>
+                            <TableHead className="font-bold">Đơn giá(Chưa VAT)</TableHead>
+                            <TableHead className="font-bold">Thuế suất(%)</TableHead>
+                            <TableHead className="font-bold">Thành tiền</TableHead>
+                            <TableHead className="font-bold">Ghi chú</TableHead>
                         </TableRow>
-                    </TableHead>
+                    </TableHeader>
                     <TableBody>
-                        {invoiceRequest.map((item, idx) => (
+                        {invoiceRequest.map((item: any, idx: number) => (
                             <TableRow key={item.id}>
-                                <TableCell sx={{ fontSize: '14px' }}>{idx + 1}</TableCell>
-                                <TableCell sx={{ fontSize: '14px' }}>{item.product_code}</TableCell>
-                                <TableCell sx={{ fontSize: '14px' }}>{item.product_name}</TableCell>
-                                <TableCell sx={{ fontSize: '14px' }}>
+                                <TableCell>{idx + 1}</TableCell>
+                                <TableCell>{item.product_code}</TableCell>
+                                <TableCell className="whitespace-normal">{item.product_name}</TableCell>
+                                <TableCell>
                                     {Number(item.quantity).toLocaleString('vi-VN', {
                                         minimumFractionDigits: 0,
                                         maximumFractionDigits: 3,
                                     })}
                                 </TableCell>
-                                <TableCell sx={{ fontSize: '14px' }}>{item.unit}</TableCell>
-                                <TableCell sx={{ fontSize: '14px' }}>
+                                <TableCell>{item.unit}</TableCell>
+                                <TableCell>
                                     {Number(item.unit_price).toLocaleString('vi-VN', {
                                         minimumFractionDigits: 0,
                                         maximumFractionDigits: 3,
                                     })}
                                 </TableCell>
-                                <TableCell sx={{ fontSize: '14px' }}>
+                                <TableCell>
                                     {Number(item.tax_rate).toLocaleString('vi-VN', {
                                         minimumFractionDigits: 0,
                                         maximumFractionDigits: 3,
                                     })}
                                 </TableCell>
-                                <TableCell sx={{ fontSize: '14px' }}>
+                                <TableCell>
                                     {calcAmount(item).toLocaleString('vi-VN', {
                                         minimumFractionDigits: 0,
                                         maximumFractionDigits: 3,
                                     })}
                                 </TableCell>
-                                <TableCell sx={{ fontSize: '14px' }}>{item.note}</TableCell>
+                                <TableCell className="whitespace-normal">{item.note}</TableCell>
                             </TableRow>
                         ))}
                     </TableBody>
                     {/* Tổng giá trị */}
-                    <tfoot>
+                    <TableFooter>
                         <TableRow>
-                            <TableCell colSpan={3} sx={{ fontWeight: 'bold', fontSize: '14px', textAlign: 'right' }}>
+                            <TableCell colSpan={3} className="text-right font-bold">
                                 Tổng giá trị (Chưa VAT)
                             </TableCell>
-                            <TableCell sx={{ fontWeight: 'bold', fontSize: '14px', color: 'red' }}>
+                            <TableCell className="font-bold text-destructive">
                                 {totalAmountWithoutTax.toLocaleString('vi-VN', {
                                     minimumFractionDigits: 0,
                                     maximumFractionDigits: 3,
                                 }) + ' đ'}
                             </TableCell>
                             <TableCell />
-
-                            <TableCell colSpan={3} sx={{ fontWeight: 'bold', fontSize: '14px', textAlign: 'right' }}>
+                            <TableCell colSpan={3} className="text-right font-bold">
                                 Tổng giá trị (cả VAT)
                             </TableCell>
-                            <TableCell sx={{ fontWeight: 'bold', fontSize: '14px', color: 'red' }}>
+                            <TableCell className="font-bold text-destructive">
                                 {totalAmount.toLocaleString('vi-VN', {
                                     minimumFractionDigits: 0,
                                     maximumFractionDigits: 3,
                                 }) + ' đ'}
                             </TableCell>
                         </TableRow>
-                    </tfoot>
+                    </TableFooter>
                 </Table>
-            </TableContainer>
+            </div>
 
             {requestDetail?.status === 'pending' && userInfo?.id === requestDetail.requestor_id ? (
-                <Fab
-                    color="primary"
+                <Button
+                    type="button"
+                    size="icon"
                     onClick={handleOpenDialog}
-                    sx={{
-                        position: 'absolute',
-                        bottom: 32,
-                        right: 32,
-                        zIndex: 10,
-                        boxShadow: '0 6px 16px rgba(25, 118, 210, 0.4)',
-                        '&:hover': {
-                            boxShadow: '0 8px 20px rgba(25, 118, 210, 0.6)',
-                            transform: 'scale(1.1)',
-                        },
-                        transition: 'all 0.3s ease-in-out',
-                    }}
+                    aria-label="Chỉnh sửa danh sách hàng hóa"
+                    className="absolute right-6 bottom-6 z-10 size-12 rounded-full shadow-lg transition-transform hover:scale-110"
                 >
-                    <Edit />
-                </Fab>
+                    <Pencil className="size-5" />
+                </Button>
             ) : null}
 
-            <Dialog open={openDialog} maxWidth="xl" fullWidth onClose={handleCloseDialog}>
-                <EditInvoice onClose={handleCloseDialog} />
+            <Dialog open={openDialog} onOpenChange={(open) => !open && handleCloseDialog()}>
+                <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-6xl">
+                    <DialogTitle className="sr-only">Chỉnh sửa danh sách hàng hóa xuất hóa đơn</DialogTitle>
+                    <EditInvoice onClose={handleCloseDialog} />
+                </DialogContent>
             </Dialog>
-        </Stack>
+        </div>
     );
 }

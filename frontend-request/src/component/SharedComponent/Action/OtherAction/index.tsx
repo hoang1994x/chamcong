@@ -1,12 +1,12 @@
-import { Box, Stack } from '@mui/material';
 import ExportFile from '../../Button/ExportFile';
 import MarkCompleted from '../../Button/MarkCompleted';
 import MarkReceived from '../../Button/MarkReceived';
 import MarkCancel from '../../Button/MarkCancel';
-function OtherAction({ onClose }) {
+
+function OtherAction({ onClose }: { onClose?: () => void }) {
     return (
-        <Box sx={{ minWidth: 200 }}>
-            <Stack direction="column" spacing={0}>
+        <div className="min-w-[200px]">
+            <div className="flex flex-col">
                 {/* Mark Received Component */}
                 <MarkReceived onClose={onClose} />
                 {/* Mark Completed Component */}
@@ -16,8 +16,8 @@ function OtherAction({ onClose }) {
                 {/* Export File Component */}
                 <ExportFile onClose={onClose} />
                 {/* Make A Copy Component */}
-            </Stack>
-        </Box>
+            </div>
+        </div>
     );
 }
 

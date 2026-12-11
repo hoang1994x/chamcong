@@ -1,22 +1,12 @@
-import { Box, Typography } from '@mui/material';
-import ErrorOutlineIcon from '@mui/icons-material/ErrorOutline';
+import { AlertCircle } from 'lucide-react';
+import { Alert, AlertDescription } from '@/components/ui/alert';
 
-function ErrorMessage({ message = 'Đã xảy ra lỗi. Vui lòng thử lại!' }) {
+function ErrorMessage({ message = 'Đã xảy ra lỗi. Vui lòng thử lại!' }: { message?: string }) {
     return (
-        <Box
-            sx={{
-                display: 'flex',
-                alignItems: 'center',
-                bgcolor: 'error.lighter',
-                color: 'error.main',
-                p: 2,
-                borderRadius: 2,
-                gap: 1.5,
-            }}
-        >
-            <ErrorOutlineIcon sx={{ fontSize: 28 }} />
-            <Typography sx={{ fontWeight: 500, fontSize: '1.1rem' }}>{message}</Typography>
-        </Box>
+        <Alert variant="destructive" className="items-center border-destructive/20 bg-danger-soft text-destructive">
+            <AlertCircle className="size-5" aria-hidden="true" />
+            <AlertDescription className="text-sm font-medium text-destructive">{message}</AlertDescription>
+        </Alert>
     );
 }
 

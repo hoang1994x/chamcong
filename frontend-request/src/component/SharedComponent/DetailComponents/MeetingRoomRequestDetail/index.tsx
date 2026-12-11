@@ -1,59 +1,39 @@
-import { Stack, Typography, Chip, Box } from '@mui/material';
 import { useSelector } from 'react-redux';
 import { format } from 'date-fns';
+import { Badge } from '@/components/ui/badge';
 
-const DetailItem = ({ label, value }) => (
-    <Stack direction="row" spacing={2} sx={{ py: 1 }}>
-        <Typography
-            sx={{
-                minWidth: 120,
-                color: 'text.secondary',
-                fontSize: '1.4rem',
-            }}
-        >
-            {label}
-        </Typography>
-        <Typography sx={{ fontSize: '1.4rem' }}>{value}</Typography>
-    </Stack>
+const DetailItem = ({ label, value }: { label: string; value: React.ReactNode }) => (
+    <div className="grid min-w-0 items-start gap-1 py-2 text-sm sm:grid-cols-[150px_minmax(0,1fr)] sm:gap-4">
+        <span className="text-muted-foreground">{label}</span>
+        <span className="wrap-break-word text-foreground">{value}</span>
+    </div>
 );
 
-const DetailItemWithChips = ({ label, value }) => (
-    <Stack direction="row" spacing={2} sx={{ py: 1 }}>
-        <Typography
-            sx={{
-                minWidth: 150,
-                color: 'text.secondary',
-                fontSize: '1.4rem',
-            }}
-        >
-            {label}
-        </Typography>
-        <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5 }}>
+const DetailItemWithChips = ({ label, value }: { label: string; value: string }) => (
+    <div className="grid min-w-0 items-start gap-1 py-2 text-sm sm:grid-cols-[150px_minmax(0,1fr)] sm:gap-4">
+        <span className="text-muted-foreground">{label}</span>
+        <div className="flex flex-wrap gap-1.5">
             {value.split(', ').map((item, index) => (
-                <Chip
+                <Badge
                     key={index}
-                    label={item.trim()}
-                    size="small"
-                    sx={{
-                        fontSize: '1.2rem',
-                        height: '24px',
-                        backgroundColor: '#e3f2fd',
-                        color: '#1976d2',
-                    }}
-                />
+                    variant="secondary"
+                    className="bg-info-soft text-info"
+                >
+                    {item.trim()}
+                </Badge>
             ))}
-        </Box>
-    </Stack>
+        </div>
+    </div>
 );
 
 export default function MeetingRoomRequestDetail() {
-    const requestDetail = useSelector((state) => state.requestDetail.requestDetailvalue);
+    const requestDetail = useSelector((state: any) => state.requestDetail.requestDetailvalue);
 
-    const formatDate = (dateString) => {
+    const formatDate = (dateString?: string) => {
         return dateString ? format(new Date(dateString), 'dd/MM/yyyy') : '-';
     };
 
-    const formatTime = (timeString) => {
+    const formatTime = (timeString?: string) => {
         if (!timeString) return '-';
         return timeString.slice(0, 5); // "20:00:00" -> "20:00"
     };

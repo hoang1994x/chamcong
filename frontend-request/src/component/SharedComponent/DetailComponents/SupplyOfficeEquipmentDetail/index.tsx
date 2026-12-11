@@ -1,105 +1,69 @@
-import {
-    Stack,
-    Typography,
-    Table,
-    TableBody,
-    TableCell,
-    TableContainer,
-    TableHead,
-    TableRow,
-    Paper,
-    IconButton,
-    Dialog,
-} from '@mui/material';
-import OpenInFullIcon from '@mui/icons-material/OpenInFull';
-import { useSelector } from 'react-redux';
 import { useState } from 'react';
+import { useSelector } from 'react-redux';
+import { Maximize2 } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import SupplyOfficeEquipmentDetailExpand from '../SupplyOfficeEquipmentDetailExpand';
 
 export default function SupplyOfficeEquipmentDetail() {
-    const requestDetail = useSelector((state) => state.requestDetail.requestDetailvalue);
+    const requestDetail = useSelector((state: any) => state.requestDetail.requestDetailvalue);
     const [openExpand, setOpenExpand] = useState(false);
 
     // Lấy danh sách thiết bị văn phòng
     const officeEquipmentRequest = requestDetail?.officeEquipmentRequest;
 
     if (!officeEquipmentRequest || officeEquipmentRequest.length === 0) {
-        return (
-            <Typography sx={{ fontSize: '1.4rem', color: 'text.secondary' }}>
-                Không có thông tin thiết bị văn phòng
-            </Typography>
-        );
+        return <p className="text-sm text-muted-foreground">Không có thông tin thiết bị văn phòng</p>;
     }
 
     const handleExpand = () => setOpenExpand(true);
     const handleCloseExpand = () => setOpenExpand(false);
 
     return (
-        <Stack sx={{ position: 'relative', mt: 2 }}>
-            <Typography variant="h6" sx={{ fontWeight: 'bold', mb: 1, fontSize: '1.4rem' }}>
-                DANH SÁCH THIẾT BỊ VĂN PHÒNG
-            </Typography>
-            <TableContainer
-                component={Paper}
-                sx={{
-                    boxShadow: 2,
-                    position: 'relative',
-                }}
-            >
-                <Table
-                    size="small"
-                    sx={{
-                        border: '1px solid #bdbdbd',
-                        '& th, & td': {
-                            border: '1px solid #bdbdbd',
-                        },
-                        borderCollapse: 'collapse',
-                    }}
-                >
-                    <TableHead>
-                        <TableRow>
-                            <TableCell sx={{ fontWeight: 'bold', fontSize: '14px' }}>STT</TableCell>
-                            <TableCell sx={{ fontWeight: 'bold', fontSize: '14px' }}>Tên thiết bị</TableCell>
-                            <TableCell sx={{ fontWeight: 'bold', fontSize: '14px' }}>Lý do cung ứng</TableCell>
-                            <TableCell sx={{ fontWeight: 'bold', fontSize: '14px' }}>Số lượng</TableCell>
-                            <TableCell sx={{ fontWeight: 'bold', fontSize: '14px' }}>Đơn vị</TableCell>
+        <div className="relative mt-2 flex flex-col">
+            <h3 className="mb-2 text-sm font-bold text-foreground">DANH SÁCH THIẾT BỊ VĂN PHÒNG</h3>
+            <div className="relative overflow-hidden rounded-lg border bg-card shadow-sm">
+                <Table className="border-collapse [&_td]:border [&_th]:border">
+                    <TableHeader>
+                        <TableRow className="bg-muted/50">
+                            <TableHead className="font-bold">STT</TableHead>
+                            <TableHead className="font-bold">Tên thiết bị</TableHead>
+                            <TableHead className="font-bold">Lý do cung ứng</TableHead>
+                            <TableHead className="font-bold">Số lượng</TableHead>
+                            <TableHead className="font-bold">Đơn vị</TableHead>
                         </TableRow>
-                    </TableHead>
+                    </TableHeader>
                     <TableBody>
-                        {officeEquipmentRequest.map((item, idx) => (
+                        {officeEquipmentRequest.map((item: any, idx: number) => (
                             <TableRow key={item.id}>
-                                <TableCell sx={{ fontSize: '14px' }}>{idx + 1}</TableCell>
-                                <TableCell sx={{ fontSize: '14px' }}>{item.name}</TableCell>
-                                <TableCell sx={{ fontSize: '14px' }}>{item.reason}</TableCell>
-                                <TableCell sx={{ fontSize: '14px' }}>{item.quantity}</TableCell>
-                                <TableCell sx={{ fontSize: '14px' }}>{item.unit}</TableCell>
+                                <TableCell>{idx + 1}</TableCell>
+                                <TableCell className="whitespace-normal">{item.name}</TableCell>
+                                <TableCell className="whitespace-normal">{item.reason}</TableCell>
+                                <TableCell>{item.quantity}</TableCell>
+                                <TableCell>{item.unit}</TableCell>
                             </TableRow>
                         ))}
                     </TableBody>
                 </Table>
                 {/* Nút mở rộng ở góc dưới phải */}
-                <IconButton
-                    size="small"
+                <Button
+                    type="button"
+                    variant="outline"
+                    size="icon"
                     onClick={handleExpand}
-                    sx={{
-                        position: 'absolute',
-                        bottom: 8,
-                        right: 8,
-                        background: '#fff',
-                        border: '1px solid #1976d2',
-                        boxShadow: 1,
-                        zIndex: 2,
-                        '&:hover': {
-                            background: '#e3f2fd',
-                        },
-                    }}
+                    aria-label="Mở rộng danh sách thiết bị văn phòng"
+                    className="absolute right-2 bottom-2 z-10 size-8 border-primary bg-background text-primary shadow-sm hover:bg-accent"
                 >
-                    <OpenInFullIcon fontSize="small" color="primary" />
-                </IconButton>
-            </TableContainer>
-            <Dialog open={openExpand} onClose={handleCloseExpand} maxWidth="lg" fullWidth>
-                <SupplyOfficeEquipmentDetailExpand />
+                    <Maximize2 className="size-4" />
+                </Button>
+            </div>
+            <Dialog open={openExpand} onOpenChange={(open) => !open && handleCloseExpand()}>
+                <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-5xl">
+                    <DialogTitle className="sr-only">DANH SÁCH THIẾT BỊ VĂN PHÒNG</DialogTitle>
+                    <SupplyOfficeEquipmentDetailExpand />
+                </DialogContent>
             </Dialog>
-        </Stack>
+        </div>
     );
 }

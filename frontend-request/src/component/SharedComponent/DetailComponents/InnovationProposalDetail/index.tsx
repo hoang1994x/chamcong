@@ -1,22 +1,13 @@
-import { Stack, Typography } from '@mui/material';
 import { useSelector } from 'react-redux';
 
-const DetailItem = ({ label, value }) => (
-    <Stack direction="row" spacing={2} sx={{ py: 1 }}>
-        <Typography
-            sx={{
-                width: 140,
-                color: 'text.secondary',
-                fontSize: '1.4rem',
-            }}
-        >
-            {label}
-        </Typography>
-        <Typography sx={{ fontSize: '1.4rem' }}>{value || '-'}</Typography>
-    </Stack>
+const DetailItem = ({ label, value }: { label: string; value: React.ReactNode }) => (
+    <div className="grid min-w-0 items-start gap-1 py-2 text-sm sm:grid-cols-[140px_minmax(0,1fr)] sm:gap-4">
+        <span className="text-muted-foreground">{label}</span>
+        <span className="wrap-break-word text-foreground">{value || '-'}</span>
+    </div>
 );
 
-const getDetails = (requestDetail) => {
+const getDetails = (requestDetail: any) => {
     return (
         requestDetail?.InnovationProposal ||
         requestDetail?.innovationProposal ||
@@ -27,7 +18,7 @@ const getDetails = (requestDetail) => {
 };
 
 export default function InnovationProposalDetail() {
-    const requestDetail = useSelector((state) => state.requestDetail.requestDetailvalue);
+    const requestDetail = useSelector((state: any) => state.requestDetail.requestDetailvalue);
     const innovation = getDetails(requestDetail);
 
     return (

@@ -1,5 +1,5 @@
 import React from 'react';
-import { Box, Typography, Paper, Chip, Stack, Grid } from '@mui/material';
+import { Badge } from '@/components/ui/badge';
 
 interface PermissionMatrixTabProps {
     permissionsGrouped: Record<string, any[]>;
@@ -7,68 +7,46 @@ interface PermissionMatrixTabProps {
 
 const PermissionMatrixTab: React.FC<PermissionMatrixTabProps> = ({ permissionsGrouped }) => {
     return (
-        <Box sx={{ p: 3 }}>
-            <Grid container spacing={3}>
+        <div className="p-6">
+            <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
                 {Object.entries(permissionsGrouped).map(([moduleName, perms]) => (
-                    <Grid item xs={12} md={6} key={moduleName}>
-                        <Paper
-                            elevation={0}
-                            sx={{
-                                p: 2.5,
-                                border: '1px solid #e2e8f0',
-                                borderRadius: 2,
-                                height: '100%',
-                            }}
-                        >
-                            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 2 }}>
-                                <Chip
-                                    label={moduleName}
-                                    color="primary"
-                                    size="small"
-                                    sx={{ fontWeight: 'bold' }}
-                                />
-                                <Typography variant="subtitle1" fontWeight="bold">
-                                    Phân hệ {moduleName}
-                                </Typography>
-                            </Box>
-                            <Stack spacing={1}>
-                                {(perms as any[]).map((p: any) => (
-                                    <Box
-                                        key={p.code}
-                                        sx={{
-                                            p: 1.5,
-                                            borderRadius: 1.5,
-                                            backgroundColor: '#f8fafc',
-                                            display: 'flex',
-                                            alignItems: 'center',
-                                            justifyContent: 'space-between',
-                                        }}
+                    <div
+                        key={moduleName}
+                        className="h-full rounded-xl border border-border bg-card p-5 shadow-xs"
+                    >
+                        <div className="mb-4 flex items-center gap-3">
+                            <Badge className="font-bold">{moduleName}</Badge>
+                            <h3 className="text-base font-bold text-foreground">
+                                Phân hệ {moduleName}
+                            </h3>
+                        </div>
+                        <div className="space-y-2">
+                            {(perms as any[]).map((p: any) => (
+                                <div
+                                    key={p.code}
+                                    className="flex items-center justify-between gap-3 rounded-lg bg-muted p-3"
+                                >
+                                    <div className="min-w-0">
+                                        <p className="text-sm font-semibold text-foreground">
+                                            {p.name}
+                                        </p>
+                                        <p className="block text-xs text-muted-foreground">
+                                            {p.description}
+                                        </p>
+                                    </div>
+                                    <Badge
+                                        variant="secondary"
+                                        className="shrink-0 font-mono text-xs"
                                     >
-                                        <Box>
-                                            <Typography variant="body2" fontWeight="600">
-                                                {p.name}
-                                            </Typography>
-                                            <Typography
-                                                variant="caption"
-                                                color="text.secondary"
-                                                sx={{ display: 'block' }}
-                                            >
-                                                {p.description}
-                                            </Typography>
-                                        </Box>
-                                        <Chip
-                                            label={p.code}
-                                            size="small"
-                                            sx={{ fontFamily: 'monospace', fontSize: '0.75rem' }}
-                                        />
-                                    </Box>
-                                ))}
-                            </Stack>
-                        </Paper>
-                    </Grid>
+                                        {p.code}
+                                    </Badge>
+                                </div>
+                            ))}
+                        </div>
+                    </div>
                 ))}
-            </Grid>
-        </Box>
+            </div>
+        </div>
     );
 };
 

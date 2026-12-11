@@ -1,29 +1,39 @@
-import { Stack, Typography, Autocomplete, TextField } from '@mui/material';
+import { useState, useEffect, useMemo, useId } from 'react';
+import { X } from 'lucide-react';
 import { useSelector, useDispatch } from 'react-redux';
-import { useState, useEffect } from 'react';
+import { Badge } from '@/components/ui/badge';
+import { Label } from '@/components/ui/label';
+import SearchableSelect, { type SearchableSelectOption } from '@/component/SharedComponent/SearchableSelect';
 import { fetchUsers } from '../../../redux/slice/usersSlice';
 import { setRequestFormData } from '../../../redux/slice/requestFormDataSlice';
 import { fetchRequestFollowers } from '../../../redux/slice/requestFollowerSlice';
 
 function RequestFollowers() {
+    const selectId = useId();
     const dispatch = useDispatch();
     const [followers, setFollowers] = useState<any[]>([]);
     const rawUsers = useSelector((state: any) => state.users.users);
-    const users = Array.isArray(rawUsers) ? rawUsers : rawUsers?.result || rawUsers?.data || [];
+    const users = useMemo(
+        () => (Array.isArray(rawUsers) ? rawUsers : rawUsers?.result || rawUsers?.data || []),
+        [rawUsers],
+    );
     const requestTypeId = useSelector((state: any) => state.requestId.requestTypeId);
     const user = useSelector((state: any) => state.user.userInfo);
     const requestFormData = useSelector((state: any) => state.requestFormData.value);
     const rawRequestFollowers = useSelector((state: any) => state.requestFollower.followerData);
-    const requestFollowers = Array.isArray(rawRequestFollowers) ? rawRequestFollowers : [];
+    const requestFollowers = useMemo(
+        () => (Array.isArray(rawRequestFollowers) ? rawRequestFollowers : []),
+        [rawRequestFollowers],
+    );
 
     useEffect(() => {
-        if (requestTypeId && user.id) {
-            dispatch(fetchRequestFollowers({ requestTypeId, userId: user.id }));
+        if (requestTypeId && user?.id) {
+            dispatch(fetchRequestFollowers({ requestTypeId, userId: user.id }) as any);
         }
         if (users.length === 0) {
-            dispatch(fetchUsers());
+            dispatch(fetchUsers() as any);
         }
-    }, [dispatch, requestTypeId, user.id, users.length]);
+    }, [dispatch, requestTypeId, user?.id, users.length]);
 
     // Khởi tạo followers khi có dữ liệu
     useEffect(() => {
@@ -41,58 +51,86 @@ function RequestFollowers() {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [requestFollowers, dispatch]);
 
-    const handleFollowersChange = (event, newValue) => {
-        setFollowers(newValue);
+    const syncFollowers = (nextFollowers: any[]) => {
+        setFollowers(nextFollowers);
         dispatch(
             setRequestFormData({
                 ...requestFormData,
-                followers: newValue.map((follower) => {
+                followers: nextFollowers.map((follower) => {
                     return { user_id: follower.id };
                 }),
             }),
         );
     };
 
+    const selectedIds = useMemo(
+        () => new Set(followers.map((f) => String(f.id))),
+        [followers],
+    );
+
+    const availableOptions: SearchableSelectOption<any>[] = useMemo(
+        () =>
+            users
+                .filter((u: any) => u?.id != null && !selectedIds.has(String(u.id)))
+                .map((u: any) => ({
+                    value: String(u.id),
+                    label: u.name || '',
+                    description: u.department || u.email || undefined,
+                    raw: u,
+                })),
+        [users, selectedIds],
+    );
+
+    const handleAddFollower = (selectedValue: string, option?: SearchableSelectOption<any>) => {
+        if (!selectedValue) return;
+        const pickedUser =
+            option?.raw || users.find((u: any) => String(u.id) === String(selectedValue));
+        if (!pickedUser || selectedIds.has(String(pickedUser.id))) return;
+        syncFollowers([...followers, pickedUser]);
+    };
+
+    const handleRemoveFollower = (followerId: any) => {
+        syncFollowers(followers.filter((f) => String(f.id) !== String(followerId)));
+    };
+
     return (
-        <Stack direction="row" alignItems="center" spacing={2}>
-            <Typography sx={{ minWidth: 120, fontSize: '1.4rem' }}>Người theo dõi:</Typography>
-            <Autocomplete
-                multiple
-                fullWidth
-                options={users}
-                getOptionLabel={(option) => option.name}
-                value={followers}
-                onChange={handleFollowersChange}
-                renderInput={(params) => (
-                    <TextField
-                        {...params}
-                        size="medium"
-                        required
-                        inputProps={{
-                            ...params.inputProps,
-                            style: { fontSize: '1.4rem' },
-                        }}
-                    />
+        <div className="grid items-start gap-2 sm:grid-cols-[130px_minmax(0,1fr)]">
+            <Label htmlFor={selectId} className="text-sm sm:min-h-9">
+                Người theo dõi:
+            </Label>
+            <div className="space-y-2">
+                <SearchableSelect
+                    id={selectId}
+                    options={availableOptions}
+                    value=""
+                    onChange={handleAddFollower}
+                    placeholder="Chọn người theo dõi..."
+                    searchPlaceholder="Tìm kiếm người dùng..."
+                    emptyText="Không tìm thấy người dùng."
+                />
+                {followers.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5">
+                        {followers.map((follower) => (
+                            <Badge
+                                key={follower.id}
+                                variant="secondary"
+                                className="gap-1 border border-success/20 bg-success-soft px-2.5 py-1 text-xs font-medium text-success"
+                            >
+                                <span>{follower.name}</span>
+                                <button
+                                    type="button"
+                                    onClick={() => handleRemoveFollower(follower.id)}
+                                    aria-label={`Xóa ${follower.name}`}
+                                    className="ml-0.5 rounded-full p-0.5 transition-colors hover:bg-success/15 focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none"
+                                >
+                                    <X className="size-3" aria-hidden="true" />
+                                </button>
+                            </Badge>
+                        ))}
+                    </div>
                 )}
-                sx={{
-                    '& .MuiChip-root': {
-                        height: '24px',
-                        backgroundColor: '#e8f5e9',
-                        '& .MuiChip-label': {
-                            fontSize: '1.2rem',
-                            color: '#2e7d32',
-                        },
-                    },
-                    '& .MuiAutocomplete-option': {
-                        fontSize: '1.6rem', // Changed from 8.8rem to 1.6rem for better readability
-                        padding: '18px 18px', // Increased padding for better touch targets
-                        '&:hover': {
-                            backgroundColor: '#f5f5f5',
-                        },
-                    },
-                }}
-            />
-        </Stack>
+            </div>
+        </div>
     );
 }
 

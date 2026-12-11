@@ -1,16 +1,14 @@
-import { Box, TextField, IconButton, Typography, Stack, Paper } from '@mui/material';
-import AttachFileIcon from '@mui/icons-material/AttachFile';
-import SendIcon from '@mui/icons-material/Send';
-import CloseIcon from '@mui/icons-material/Close';
-import TextSnippetIcon from '@mui/icons-material/TextSnippet';
-import { useSelector, useDispatch } from 'react-redux';
 import { useState, useRef } from 'react';
+import { Paperclip, Send, X, FileText } from 'lucide-react';
+import { useSelector, useDispatch } from 'react-redux';
+import { Button } from '@/components/ui/button';
+import { Textarea } from '@/components/ui/textarea';
 import { createComment } from '../../../redux/slice/commentSlice';
 
 function CommentForm() {
     const dispatch: any = useDispatch();
-    const requestId: any = useSelector((state) => state.requestId.requestId);
-    const user: any = useSelector((state) => state.user.userInfo);
+    const requestId: any = useSelector((state: any) => state.requestId.requestId);
+    const user: any = useSelector((state: any) => state.user.userInfo);
     const [value, setValue] = useState('');
     const [attachments, setAttachments] = useState<any[]>([]);
     const [atMention, setAtMention] = useState(false);
@@ -19,6 +17,7 @@ function CommentForm() {
     const handleFileSelect = (event: any) => {
         const files = Array.from(event.target.files || []);
         setAttachments((prev) => [...prev, ...files]);
+        event.target.value = '';
     };
 
     const handleRemoveFile = (index: number) => {
@@ -61,121 +60,78 @@ function CommentForm() {
     };
 
     return (
-        <Box sx={{ mb: 2 }}>
+        <div className="mb-4">
             {/* File Preview Area */}
             {attachments.length > 0 && (
-                <Stack spacing={2} sx={{ mt: 2 }}>
+                <div className="mb-3 flex flex-col gap-2">
                     {attachments.map((file, idx) => (
-                        <Paper
+                        <div
                             key={idx}
-                            elevation={0}
-                            sx={{
-                                display: 'flex',
-                                alignItems: 'center',
-                                p: 1.5,
-                                borderRadius: 2,
-                                bgcolor: 'grey.50',
-                            }}
+                            className="flex items-center gap-3 rounded-lg border border-border bg-muted/60 p-2.5"
                         >
-                            <TextSnippetIcon sx={{ color: 'primary.main', fontSize: 36, mr: 2 }} />
-                            <Typography
-                                variant="subtitle1"
-                                sx={{
-                                    flex: 1,
-                                    fontWeight: 500,
-                                    fontSize: '1.1rem',
-                                    color: 'text.primary',
-                                    whiteSpace: 'nowrap',
-                                    overflow: 'hidden',
-                                    textOverflow: 'ellipsis',
-                                }}
+                            <FileText className="size-7 shrink-0 text-primary" aria-hidden="true" />
+                            <span
+                                className="min-w-0 flex-1 truncate text-sm font-medium text-foreground"
                                 title={file.name}
                             >
                                 {file.name}
-                            </Typography>
-                            <IconButton size="small" color="error" onClick={() => handleRemoveFile(idx)} sx={{ ml: 2 }}>
-                                <CloseIcon fontSize="small" />
-                            </IconButton>
-                        </Paper>
+                            </span>
+                            <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon-sm"
+                                className="shrink-0 text-destructive hover:bg-danger-soft hover:text-destructive"
+                                aria-label={`Xóa ${file.name}`}
+                                onClick={() => handleRemoveFile(idx)}
+                            >
+                                <X className="size-4" aria-hidden="true" />
+                            </Button>
+                        </div>
                     ))}
-                </Stack>
+                </div>
             )}
 
             {/* Comment Input Area */}
-            <Box
-                sx={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    p: 1,
-                    border: '1px solid #e0e0e0',
-                    borderRadius: '50px',
-                }}
-            >
+            <div className="flex items-center gap-1.5 rounded-3xl border border-input bg-card px-2 py-1.5 shadow-xs focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50">
                 <input
                     type="file"
                     ref={fileInputRef}
                     onChange={handleFileSelect}
                     multiple
-                    style={{ display: 'none' }}
+                    className="hidden"
                 />
 
-                <IconButton
-                    size="small"
+                <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-sm"
                     onClick={() => fileInputRef.current?.click()}
-                    sx={{
-                        mx: 1,
-                        transform: 'rotate(45deg)',
-                    }}
+                    aria-label="Đính kèm tệp"
+                    className="shrink-0 rounded-full text-muted-foreground hover:text-foreground"
                 >
-                    <AttachFileIcon />
-                </IconButton>
+                    <Paperclip className="size-4 rotate-45" aria-hidden="true" />
+                </Button>
 
-                <TextField
-                    fullWidth
-                    multiline
-                    minRows={1}
+                <Textarea
+                    rows={1}
                     value={value}
                     onChange={handleChange}
                     placeholder="Nhập nội dung..."
-                    variant="standard"
-                    InputProps={{
-                        disableUnderline: true,
-                        sx: {
-                            fontSize: '1.4rem',
-                            bgcolor: 'background.paper',
-                            borderRadius: 1,
-                            boxShadow: 0,
-                        },
-                    }}
-                    sx={{
-                        '& .MuiInputBase-root': {
-                            border: 'none',
-                            boxShadow: 'none',
-                        },
-                    }}
+                    className="min-h-9 flex-1 resize-none border-0 bg-transparent px-2 py-1.5 text-sm shadow-none focus-visible:ring-0"
                 />
 
-                <IconButton
-                    size="small"
+                <Button
+                    type="button"
+                    size="icon-sm"
                     onClick={handleSubmit}
                     disabled={!value.trim() && attachments.length === 0}
-                    sx={{
-                        mx: 1,
-                        bgcolor: 'primary.main',
-                        color: 'white',
-                        '&:hover': {
-                            bgcolor: 'primary.dark',
-                        },
-                        '&.Mui-disabled': {
-                            bgcolor: 'grey.300',
-                            color: 'grey.500',
-                        },
-                    }}
+                    aria-label="Gửi bình luận"
+                    className="shrink-0 rounded-full"
                 >
-                    <SendIcon fontSize="small" />
-                </IconButton>
-            </Box>
-        </Box>
+                    <Send className="size-4" aria-hidden="true" />
+                </Button>
+            </div>
+        </div>
     );
 }
 

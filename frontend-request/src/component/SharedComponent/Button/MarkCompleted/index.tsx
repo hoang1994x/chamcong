@@ -1,21 +1,25 @@
 import { useState } from 'react';
-import { MenuItem, ListItemIcon, ListItemText, Dialog, DialogContent } from '@mui/material';
-import DoneAllIcon from '@mui/icons-material/DoneAll';
-import ConfirmForm from '../../../Form/ConfirmForm';
+import { CheckCheck } from 'lucide-react';
 import { useSelector, useDispatch } from 'react-redux';
+import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
+import ConfirmForm from '../../../Form/ConfirmForm';
 import { fetchRequestDetail } from '../../../../redux/slice/requestDetailSlice';
 import { fetchRequests } from '../../../../redux/slice/requestSlice';
 import { markCompleted } from '../../../../services/requestService';
 import { hasPermission } from '../../../../utils/rbac';
 
-function MarkCompleted({ onClose }) {
-    const dispatch = useDispatch();
+interface MarkCompletedProps {
+    onClose?: () => void;
+}
+
+function MarkCompleted({ onClose }: MarkCompletedProps) {
+    const dispatch = useDispatch<any>();
     const [open, setOpen] = useState(false);
-    const user = useSelector((state) => state.user.userInfo);
-    const requestId = useSelector((state) => state.requestId.requestId);
-    const requestDetail = useSelector((state) => state.requestDetail.requestDetailvalue);
-    const page = useSelector((state) => state.request.page);
-    const pageSize = useSelector((state) => state.request.pageSize);
+    const user = useSelector((state: any) => state.user.userInfo);
+    const requestId = useSelector((state: any) => state.requestId.requestId);
+    const requestDetail = useSelector((state: any) => state.requestDetail.requestDetailvalue);
+    const page = useSelector((state: any) => state.request.page);
+    const pageSize = useSelector((state: any) => state.request.pageSize);
 
     // Check if request is completed
     const isCompleted = requestDetail?.isCompleted;
@@ -72,31 +76,18 @@ function MarkCompleted({ onClose }) {
 
     return (
         <>
-            <MenuItem
+            <button
+                type="button"
                 onClick={handleComplete}
-                sx={{
-                    py: 1.5,
-                    px: 2,
-                    '&:hover': {
-                        backgroundColor: 'success.light',
-                        color: 'success.contrastText',
-                    },
-                }}
+                className="flex w-full cursor-pointer items-center gap-3 rounded-md px-3 py-2 text-left text-sm font-medium text-foreground transition-colors hover:bg-success hover:text-white"
             >
-                <ListItemIcon sx={{ color: 'inherit' }}>
-                    <DoneAllIcon />
-                </ListItemIcon>
-                <ListItemText
-                    primary="Đánh dấu hoàn thành"
-                    primaryTypographyProps={{
-                        fontSize: '14px',
-                        fontWeight: 500,
-                    }}
-                />
-            </MenuItem>
+                <CheckCheck className="size-4 shrink-0" aria-hidden="true" />
+                <span>Đánh dấu hoàn thành</span>
+            </button>
 
-            <Dialog open={open} onClose={handleClose} maxWidth="sm" fullWidth>
-                <DialogContent>
+            <Dialog open={open} onOpenChange={setOpen}>
+                <DialogContent showCloseButton={false} aria-describedby={undefined} className="sm:max-w-[540px]">
+                    <DialogTitle className="sr-only">Xác nhận hoàn thành yêu cầu</DialogTitle>
                     <ConfirmForm question={question} onCancel={handleClose} onSubmit={handleSubmitConfirm} />
                 </DialogContent>
             </Dialog>

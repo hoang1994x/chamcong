@@ -1,16 +1,15 @@
-import { Box, Paper, Stack } from '@mui/material';
+import { useEffect } from 'react';
+import { useDispatch, useSelector } from 'react-redux';
 import RequestDetail from '../RequestDetail';
 import Comment from '../Comment';
 import Approver from '../Approver';
 import Follower from '../Follower';
 import Progress from '../Progress';
-import { useEffect } from 'react';
-import { useDispatch, useSelector } from 'react-redux';
 import { fetchRequestDetail } from '../../../redux/slice/requestDetailSlice';
 
 export default function DetailWrap() {
-    const dispatch = useDispatch();
-    const requestId = useSelector((state) => state.requestId.requestId);
+    const dispatch = useDispatch<any>();
+    const requestId = useSelector((state: any) => state.requestId.requestId);
 
     useEffect(() => {
         if (requestId) {
@@ -22,60 +21,23 @@ export default function DetailWrap() {
     }, [requestId, dispatch]);
 
     return (
-        <Stack direction={{ xs: 'column', md: 'row' }} spacing={2} sx={{ flex: 1 }}>
-            <Box
-                sx={{
-                    flex: 1,
-                    minWidth: { md: '300px' },
-                    height: '100%',
-                    bgcolor: '#ffffff',
-                    borderRadius: 4,
-                }}
-            >
-                <Paper
-                    elevation={2}
-                    sx={{
-                        height: '100%',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        gap: 3,
-                        p: 3,
-                        overflow: 'auto',
-                    }}
-                >
+        <div className="flex flex-1 flex-col gap-4 md:flex-row">
+            <div className="h-full flex-1 rounded-2xl bg-card md:min-w-[300px]">
+                <div className="flex h-full flex-col gap-6 overflow-auto rounded-2xl border border-border bg-card p-6 shadow-sm">
                     <RequestDetail />
                     <Comment />
-                </Paper>
-            </Box>
+                </div>
+            </div>
 
-            <Box
-                sx={{
-                    flex: 1,
-                    minWidth: { md: '300px' },
-                    height: '100%',
-                    bgcolor: '#ffffff',
-                    maxWidth: '400px',
-                    borderRadius: 4,
-                }}
-            >
-                <Paper
-                    elevation={2}
-                    sx={{
-                        height: '100%',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        gap: 3,
-                        p: 3,
-                        overflow: 'auto',
-                    }}
-                >
+            <div className="h-full w-full max-w-[400px] flex-1 rounded-2xl bg-card md:min-w-[300px]">
+                <div className="flex h-full flex-col gap-6 overflow-auto rounded-2xl border border-border bg-card p-6 shadow-sm">
                     <Approver />
                     <Follower />
-                    <Box>
+                    <div>
                         <Progress />
-                    </Box>
-                </Paper>
-            </Box>
-        </Stack>
+                    </div>
+                </div>
+            </div>
+        </div>
     );
 }

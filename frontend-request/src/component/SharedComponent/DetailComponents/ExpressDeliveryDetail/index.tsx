@@ -1,42 +1,21 @@
-import { Stack, Typography } from '@mui/material';
 import { useSelector } from 'react-redux';
 import { format } from 'date-fns';
 
-const DetailItem = ({ label, value }) => (
-    <Stack direction="row" spacing={2} sx={{ py: 1 }}>
-        <Typography
-            sx={{
-                minWidth: 120,
-                maxWidth: 120,
-                color: 'text.secondary',
-                fontSize: '1.4rem',
-                wordWrap: 'break-word',
-                whiteSpace: 'normal',
-                flexShrink: 1,
-            }}
-        >
-            {label}:
-        </Typography>
-        <Typography
-            sx={{
-                fontSize: '1.4rem',
-                flex: 1,
-                wordWrap: 'break-word',
-            }}
-        >
-            {value}
-        </Typography>
-    </Stack>
+const DetailItem = ({ label, value }: { label: string; value: React.ReactNode }) => (
+    <div className="grid min-w-0 items-start gap-1 py-2 text-sm sm:grid-cols-[120px_minmax(0,1fr)] sm:gap-4">
+        <span className="wrap-break-word text-muted-foreground">{label}:</span>
+        <span className="wrap-break-word text-foreground">{value}</span>
+    </div>
 );
 
 export default function ExpressDeliveryDetail() {
-    const requestDetail = useSelector((state) => state.requestDetail.requestDetailvalue);
+    const requestDetail = useSelector((state: any) => state.requestDetail.requestDetailvalue);
 
     // Safe access to express delivery data
     const expressData = requestDetail?.expressDeliveryRequest;
 
     // Format functions
-    const formatDate = (dateString) => {
+    const formatDate = (dateString?: string) => {
         if (!dateString) return '-';
         try {
             return format(new Date(dateString), 'dd/MM/yyyy');
@@ -45,41 +24,37 @@ export default function ExpressDeliveryDetail() {
         }
     };
 
-    const getDeliveryMethodLabel = (method) => {
-        const methodLabels = {
+    const getDeliveryMethodLabel = (method?: string) => {
+        const methodLabels: Record<string, string> = {
             'Gửi thông thường': '📮 Gửi thông thường',
             'Gửi hỏa tốc': '⚡ Gửi hỏa tốc',
             'Gửi đảm bảo': '🛡️ Gửi đảm bảo',
             'Gửi đi nước ngoài': '🌍 Gửi đi nước ngoài',
         };
-        return methodLabels[method] || method || '-';
+        return (method && methodLabels[method]) || method || '-';
     };
 
-    const getItemTypeLabel = (type) => {
-        const typeLabels = {
+    const getItemTypeLabel = (type?: string) => {
+        const typeLabels: Record<string, string> = {
             'Giấy tờ': '📄 Giấy tờ',
             'Hàng hoá không phải chất lỏng': '📦 Hàng hoá không phải chất lỏng',
             'Hàng Hoá là chất lỏng': '🧴 Hàng Hoá là chất lỏng',
         };
-        return typeLabels[type] || type || '-';
+        return (type && typeLabels[type]) || type || '-';
     };
 
-    const getWeightLabel = (weight) => {
-        const weightLabels = {
+    const getWeightLabel = (weight?: string) => {
+        const weightLabels: Record<string, string> = {
             'Dưới 1kg': '⚖️ Dưới 1kg',
             'Từ 1kg - dưới 3kg': '⚖️ Từ 1kg - dưới 3kg',
             'Từ 3kg - dưới 5kg': '⚖️ Từ 3kg - dưới 5kg',
             'Trên 5kg': '⚖️ Trên 5kg',
         };
-        return weightLabels[weight] || weight || '-';
+        return (weight && weightLabels[weight]) || weight || '-';
     };
 
     if (!expressData) {
-        return (
-            <Typography sx={{ fontSize: '1.4rem', color: 'text.secondary' }}>
-                Không có thông tin chuyển phát nhanh
-            </Typography>
-        );
+        return <p className="text-sm text-muted-foreground">Không có thông tin chuyển phát nhanh</p>;
     }
 
     return (

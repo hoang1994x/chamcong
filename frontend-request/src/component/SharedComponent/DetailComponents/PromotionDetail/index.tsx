@@ -1,23 +1,8 @@
-import { Stack, Typography } from '@mui/material';
 import { useSelector } from 'react-redux';
 import { format } from 'date-fns';
+import DetailItem from '../common/DetailItem';
 
-const DetailItem = ({ label, value }) => (
-    <Stack direction="row" spacing={2} sx={{ py: 1 }}>
-        <Typography
-            sx={{
-                width: 140,
-                color: 'text.secondary',
-                fontSize: '1.4rem',
-            }}
-        >
-            {label}
-        </Typography>
-        <Typography sx={{ fontSize: '1.4rem' }}>{value}</Typography>
-    </Stack>
-);
-
-const getDetails = (requestDetail) => {
+const getDetails = (requestDetail: any) => {
     const details = requestDetail?.promotionRequest?.details;
     if (!details) return requestDetail?.promotionRequest || {};
     if (typeof details === 'string') {
@@ -31,11 +16,16 @@ const getDetails = (requestDetail) => {
 };
 
 export default function PromotionDetail() {
-    const requestDetail = useSelector((state) => state.requestDetail.requestDetailvalue);
+    const requestDetail = useSelector((state: any) => state.requestDetail.requestDetailvalue);
     const promotion = getDetails(requestDetail);
 
-    const formatDate = (dateString) => {
-        return dateString ? format(new Date(dateString), 'dd/MM/yyyy') : '-';
+    const formatDate = (dateString?: string) => {
+        if (!dateString) return '-';
+        try {
+            return format(new Date(dateString), 'dd/MM/yyyy');
+        } catch {
+            return dateString;
+        }
     };
 
     return (

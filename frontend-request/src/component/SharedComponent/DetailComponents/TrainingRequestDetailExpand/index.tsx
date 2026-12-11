@@ -1,74 +1,48 @@
-import {
-    Stack,
-    Typography,
-    Table,
-    TableBody,
-    TableCell,
-    TableContainer,
-    TableHead,
-    TableRow,
-    Paper,
-} from '@mui/material';
 import { useSelector } from 'react-redux';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 
 export default function TrainingRequestDetailExpand() {
-    const requestDetail = useSelector((state) => state.requestDetail.requestDetailvalue);
+    const requestDetail = useSelector((state: any) => state.requestDetail.requestDetailvalue);
     const trainingRequest = requestDetail?.trainingRequest;
 
     if (!trainingRequest) {
-        return <Typography sx={{ fontSize: '1.4rem', color: 'text.secondary' }}>Không có thông tin đào tạo</Typography>;
+        return <p className="text-sm text-muted-foreground">Không có thông tin đào tạo</p>;
     }
 
     return (
-        <Stack sx={{ position: 'relative', p: 3 }}>
-            <Typography variant="h6" sx={{ fontWeight: 'bold', mb: 2, fontSize: '1.6rem', textAlign: 'center', color: 'primary.main' }}>
+        <div className="relative flex flex-col p-4">
+            <h3 className="mb-4 text-center text-base font-bold text-primary">
                 Danh sách người tham gia đào tạo ({trainingRequest.participants?.length || 0} người)
-            </Typography>
-            
-            <TableContainer
-                component={Paper}
-                sx={{
-                    boxShadow: 2,
-                }}
-            >
-                <Table
-                    size="small"
-                    sx={{
-                        border: '1px solid #bdbdbd',
-                        '& th, & td': {
-                            border: '1px solid #bdbdbd',
-                        },
-                        borderCollapse: 'collapse',
-                    }}
-                >
-                    <TableHead>
-                        <TableRow>
-                            <TableCell sx={{ fontWeight: 'bold', fontSize: '14px', backgroundColor: '#f0f0f0' }}>STT</TableCell>
-                            <TableCell sx={{ fontWeight: 'bold', fontSize: '14px', backgroundColor: '#f0f0f0' }}>Mã nhân viên</TableCell>
-                            <TableCell sx={{ fontWeight: 'bold', fontSize: '14px', backgroundColor: '#f0f0f0' }}>Họ và tên</TableCell>
-                            <TableCell sx={{ fontWeight: 'bold', fontSize: '14px', backgroundColor: '#f0f0f0' }}>Chức vụ</TableCell>
-                            <TableCell sx={{ fontWeight: 'bold', fontSize: '14px', backgroundColor: '#f0f0f0' }}>Bộ phận</TableCell>
-                            <TableCell sx={{ fontWeight: 'bold', fontSize: '14px', backgroundColor: '#f0f0f0' }}>Số điện thoại</TableCell>
-                            <TableCell sx={{ fontWeight: 'bold', fontSize: '14px', backgroundColor: '#f0f0f0' }}>Email</TableCell>
+            </h3>
+
+            <div className="overflow-hidden rounded-lg border bg-card shadow-sm">
+                <Table className="border-collapse [&_td]:border [&_th]:border">
+                    <TableHeader>
+                        <TableRow className="bg-muted/70">
+                            <TableHead className="font-bold">STT</TableHead>
+                            <TableHead className="font-bold">Mã nhân viên</TableHead>
+                            <TableHead className="font-bold">Họ và tên</TableHead>
+                            <TableHead className="font-bold">Chức vụ</TableHead>
+                            <TableHead className="font-bold">Bộ phận</TableHead>
+                            <TableHead className="font-bold">Số điện thoại</TableHead>
+                            <TableHead className="font-bold">Email</TableHead>
                         </TableRow>
-                    </TableHead>
+                    </TableHeader>
                     <TableBody>
-                        {trainingRequest.participants?.map((participant, index) => (
-                            <TableRow key={participant.id} sx={{ '&:nth-of-type(even)': { backgroundColor: '#f9f9f9' } }}>
-                                <TableCell sx={{ fontSize: '14px', textAlign: 'center' }}>{index + 1}</TableCell>
-                                <TableCell sx={{ fontSize: '14px', fontWeight: 'bold', color: 'primary.main' }}>
-                                    {participant.employee_code}
-                                </TableCell>
-                                <TableCell sx={{ fontSize: '14px' }}>{participant.employee_name}</TableCell>
-                                <TableCell sx={{ fontSize: '14px' }}>{participant.position}</TableCell>
-                                <TableCell sx={{ fontSize: '14px' }}>{participant.department || '-'}</TableCell>
-                                <TableCell sx={{ fontSize: '14px' }}>{participant.phone_number || '-'}</TableCell>
-                                <TableCell sx={{ fontSize: '14px' }}>{participant.email || '-'}</TableCell>
+                        {trainingRequest.participants?.map((participant: any, index: number) => (
+                            <TableRow key={participant.id} className="even:bg-muted/30">
+                                <TableCell className="text-center">{index + 1}</TableCell>
+                                <TableCell className="font-bold text-primary">{participant.employee_code}</TableCell>
+                                <TableCell className="whitespace-normal">{participant.employee_name}</TableCell>
+                                <TableCell className="whitespace-normal">{participant.position}</TableCell>
+                                <TableCell className="whitespace-normal">{participant.department || '-'}</TableCell>
+                                <TableCell>{participant.phone_number || '-'}</TableCell>
+                                <TableCell>{participant.email || '-'}</TableCell>
                             </TableRow>
                         ))}
                     </TableBody>
                 </Table>
-            </TableContainer>
-        </Stack>
+            </div>
+        </div>
     );
 }

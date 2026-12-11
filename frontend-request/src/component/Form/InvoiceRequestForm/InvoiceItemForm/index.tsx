@@ -1,28 +1,38 @@
-import { useEffect, useState } from 'react';
-import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
-import Tooltip from '@mui/material/Tooltip';
-import AddIcon from '@mui/icons-material/Add';
-import EditIcon from '@mui/icons-material/Edit';
-import DeleteIcon from '@mui/icons-material/DeleteOutlined';
-import SaveIcon from '@mui/icons-material/Save';
-import CancelIcon from '@mui/icons-material/Close';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSelector, useDispatch } from 'react-redux';
+import { Plus, Trash2 } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { cn } from '@/lib/utils';
 import { setRequestFormData, clearErrors } from '../../../../redux/slice/requestFormDataSlice';
-import {
-    GridRowModes,
-    DataGrid,
-    GridActionsCellItem,
-    GridRowEditStopReasons,
-    GridToolbarContainer,
-} from '@mui/x-data-grid';
 import { getSapItems } from '../../../../services/sapitemService';
-import Autocomplete from '@mui/material/Autocomplete';
-import TextField from '@mui/material/TextField';
+
+interface SapItem {
+    ItemCode?: string;
+    ItemName?: string;
+    SalesUnit?: string;
+}
+
+interface InvoiceItemRow {
+    id: number;
+    product_code: string;
+    product_name: string;
+    batch_number?: string;
+    quantity: string | number;
+    unit_price: string | number;
+    unit: string;
+    tax_rate: string | number;
+    vat_rate?: string | number;
+    note: string;
+    isNew: boolean;
+}
 
 const createRandomId = () => Math.floor(Math.random() * 100000);
 
-const initialRows = [
+const initialRows: InvoiceItemRow[] = [
     {
         id: createRandomId(),
         product_code: '',
@@ -37,60 +47,127 @@ const initialRows = [
     },
 ];
 
-function EditToolbar(props) {
-    const { setRows, setRowModesModel } = props;
-    const handleClick = () => {
-        const id = createRandomId();
-        setRows((oldRows) => [
-            ...oldRows,
-            {
-                id,
-                product_code: '',
-                product_name: '',
-                batch_number: '',
-                quantity: '',
-                unit_price: '',
-                unit: '',
-                tax_rate: '',
-                note: '',
-                isNew: true,
-            },
-        ]);
-        setRowModesModel((oldModel) => ({
-            ...oldModel,
-            [id]: { mode: GridRowModes.Edit, fieldToFocus: 'product_code' },
-        }));
+interface SapAutocompleteInputProps {
+    value: string;
+    options: string[];
+    onChange: (value: string) => void;
+    onPaste?: React.ClipboardEventHandler<HTMLInputElement>;
+    placeholder?: string;
+    ariaLabel: string;
+    className?: string;
+}
+
+function SapAutocompleteInput({
+    value,
+    options,
+    onChange,
+    onPaste,
+    placeholder,
+    ariaLabel,
+    className,
+}: SapAutocompleteInputProps) {
+    const [open, setOpen] = useState(false);
+    const [activeIndex, setActiveIndex] = useState(-1);
+    const inputRef = useRef<HTMLInputElement>(null);
+
+    const filteredOptions = useMemo(() => {
+        const keyword = value.trim().toLowerCase();
+        const matches = keyword
+            ? options.filter((opt) => opt.toLowerCase().includes(keyword))
+            : options;
+        return matches.slice(0, 60);
+    }, [options, value]);
+
+    const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+        if (!open && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+            setOpen(true);
+            setActiveIndex(0);
+            return;
+        }
+        if (!open || filteredOptions.length === 0) return;
+
+        if (e.key === 'ArrowDown') {
+            e.preventDefault();
+            setActiveIndex((prev) => (prev + 1) % filteredOptions.length);
+        } else if (e.key === 'ArrowUp') {
+            e.preventDefault();
+            setActiveIndex((prev) => (prev <= 0 ? filteredOptions.length - 1 : prev - 1));
+        } else if (e.key === 'Enter' && activeIndex >= 0 && filteredOptions[activeIndex]) {
+            e.preventDefault();
+            onChange(filteredOptions[activeIndex]);
+            setOpen(false);
+            setActiveIndex(-1);
+        } else if (e.key === 'Escape') {
+            setOpen(false);
+            setActiveIndex(-1);
+        }
     };
 
     return (
-        <GridToolbarContainer>
-            <Tooltip title="Thêm dòng mới">
-                <Button
-                    color="primary"
-                    startIcon={<AddIcon sx={{ fontSize: 20 }} />}
-                    onClick={handleClick}
-                    size="medium"
-                    sx={{
-                        textTransform: 'none',
-                        fontSize: '14px',
-                        padding: '8px 16px',
-                        minHeight: '40px',
+        <Popover open={open && filteredOptions.length > 0} onOpenChange={setOpen}>
+            <PopoverAnchor asChild>
+                <Input
+                    ref={inputRef}
+                    type="text"
+                    value={value}
+                    onFocus={() => {
+                        setOpen(true);
+                        setActiveIndex(-1);
                     }}
-                >
-                    Thêm dòng
-                </Button>
-            </Tooltip>
-        </GridToolbarContainer>
+                    onBlur={() => {
+                        setOpen(false);
+                        setActiveIndex(-1);
+                    }}
+                    onChange={(e) => {
+                        onChange(e.target.value);
+                        setOpen(true);
+                        setActiveIndex(-1);
+                    }}
+                    onKeyDown={handleKeyDown}
+                    onPaste={onPaste}
+                    placeholder={placeholder}
+                    aria-label={ariaLabel}
+                    className={cn('h-8 text-sm', className)}
+                />
+            </PopoverAnchor>
+            <PopoverContent
+                container={inputRef.current?.closest<HTMLElement>('[role="dialog"]')}
+                onOpenAutoFocus={(e) => e.preventDefault()}
+                onCloseAutoFocus={(e) => e.preventDefault()}
+                align="start"
+                className="w-[var(--radix-popover-trigger-width)] min-w-[220px] max-w-[380px] p-1"
+            >
+                <div className="max-h-56 overflow-y-auto">
+                    {filteredOptions.map((option, idx) => (
+                        <button
+                            key={`${option}-${idx}`}
+                            type="button"
+                            onMouseDown={(e) => {
+                                e.preventDefault();
+                                onChange(option);
+                                setOpen(false);
+                                setActiveIndex(-1);
+                            }}
+                            className={cn(
+                                'w-full rounded-sm px-2 py-1.5 text-left text-sm transition-colors hover:bg-accent hover:text-accent-foreground',
+                                idx === activeIndex && 'bg-accent text-accent-foreground',
+                            )}
+                        >
+                            <span className="block truncate">{option}</span>
+                        </button>
+                    ))}
+                </div>
+            </PopoverContent>
+        </Popover>
     );
 }
 
 export default function InvoiceItemForm() {
     const dispatch = useDispatch();
-    const requestFormData = useSelector((state) => state.requestFormData.value);
+    const requestFormData = useSelector((state: any) => state.requestFormData.value);
 
-    const [rows, setRows] = useState(initialRows);
-    const [items, setItems] = useState([]);
-    const [rowModesModel, setRowModesModel] = useState({});
+    const [rows, setRows] = useState<InvoiceItemRow[]>(initialRows);
+    const [items, setItems] = useState<SapItem[]>([]);
 
     useEffect(() => {
         const fetchData = async () => {
@@ -114,279 +191,67 @@ export default function InvoiceItemForm() {
         dispatch(clearErrors());
     }, [rows]);
 
-    const handleRowEditStop = (params, event) => {
-        if (params.reason === GridRowEditStopReasons.rowFocusOut) {
-            event.defaultMuiPrevented = true;
-        }
-    };
-
-    const handleEditClick = (id) => () => {
-        setRowModesModel({ ...rowModesModel, [id]: { mode: GridRowModes.Edit } });
-    };
-
-    const handleSaveClick = (id) => () => {
-        setRowModesModel({ ...rowModesModel, [id]: { mode: GridRowModes.View } });
-    };
-
-    const handleDeleteClick = (id) => () => {
-        setRows(rows.filter((row) => row.id !== id));
-    };
-
-    const handleCancelClick = (id) => () => {
-        setRowModesModel({
-            ...rowModesModel,
-            [id]: { mode: GridRowModes.View, ignoreModifications: true },
-        });
-
-        const editedRow = rows.find((row) => row.id === id);
-        if (editedRow.isNew) {
-            setRows(rows.filter((row) => row.id !== id));
-        }
-    };
-
-    const processRowUpdate = (newRow) => {
-        const updatedRow = {
-            ...newRow,
-            isNew: false,
-        };
-        setRows((prevRows) => prevRows.map((row) => (row.id === newRow.id ? updatedRow : row)));
-        return updatedRow;
-    };
-
-    const handleRowModesModelChange = (newRowModesModel) => {
-        setRowModesModel(newRowModesModel);
-    };
-
-    const columns: any[] = [
-        {
-            field: 'product_code',
-            headerName: 'Mã hàng',
-            width: 120,
-            editable: true,
-            renderEditCell: (params) => (
-                <ItemAutoCompleteEditCell {...params} items={items} field="product_code" setRows={setRows} />
-            ),
-        },
-        {
-            field: 'product_name',
-            headerName: 'Tên hàng',
-            width: 340,
-            editable: true,
-            renderEditCell: (params) => <ItemAutoCompleteEditCell {...params} items={items} field="product_name" />,
-        },
-        {
-            field: 'unit',
-            headerName: 'ĐVT',
-            width: 100,
-            editable: true,
-            renderEditCell: (params) => (
-                <ItemAutoCompleteEditCell {...params} items={items} field="unit" setRows={setRows} />
-            ),
-        },
-        {
-            field: 'quantity',
-            headerName: 'Số lượng',
-            width: 120,
-            type: 'number',
-            editable: true,
-        },
-        {
-            field: 'unit_price',
-            headerName: 'Đơn giá(Chưa VAT) (đ)',
-            width: 150,
-            type: 'number',
-            editable: true,
-        },
-        {
-            field: 'tax_rate',
-            headerName: 'Thuế suất (%)',
-            type: 'number',
-            width: 140,
-            editable: true,
-        },
-        {
-            field: 'total_amount',
-            headerName: 'Thành tiền(đ)',
-            width: 120,
-            editable: false,
-            type: 'number',
-            align: 'right',
-            headerAlign: 'right',
-            valueGetter: (params) => {
-                const quantity = parseFloat(params.row.quantity) || 0;
-                const unitPrice = parseFloat(params.row.unit_price) || 0;
-                const taxRate = parseFloat(params.row.tax_rate || params.row.vat_rate) || 0;
-                const total = quantity * unitPrice + quantity * unitPrice * (taxRate / 100);
-                return total;
-            },
-            valueFormatter: (params) => {
-                if (!params.value || isNaN(params.value)) return '';
-                return new Intl.NumberFormat('vi-VN').format(params.value);
-            },
-            cellClassName: 'total-amount-cell',
-        },
-        {
-            field: 'note',
-            headerName: 'Ghi chú',
-            width: 180,
-            editable: true,
-        },
-        {
-            field: 'actions',
-            type: 'actions',
-            headerName: 'Hành động',
-            width: 130,
-            cellClassName: 'actions',
-            getActions: ({ id }) => {
-                const isInEditMode = rowModesModel[id]?.mode === GridRowModes.Edit;
-
-                if (isInEditMode) {
-                    return [
-                        <GridActionsCellItem
-                            key="save"
-                            icon={<SaveIcon sx={{ fontSize: 20 }} />}
-                            label="Lưu"
-                            sx={{ color: 'primary.main' }}
-                            onClick={handleSaveClick(id)}
-                        />,
-                        <GridActionsCellItem
-                            key="cancel"
-                            icon={<CancelIcon sx={{ fontSize: 20 }} />}
-                            label="Hủy"
-                            className="textPrimary"
-                            onClick={handleCancelClick(id)}
-                            color="inherit"
-                        />,
-                    ];
-                }
-
-                return [
-                    <GridActionsCellItem
-                        key="edit"
-                        icon={<EditIcon sx={{ fontSize: 20 }} />}
-                        label="Sửa"
-                        className="textPrimary"
-                        onClick={handleEditClick(id)}
-                        color="inherit"
-                    />,
-                    <GridActionsCellItem
-                        key="delete"
-                        icon={<DeleteIcon sx={{ fontSize: 20 }} />}
-                        label="Xóa"
-                        onClick={handleDeleteClick(id)}
-                        color="inherit"
-                    />,
-                ];
-            },
-        },
-    ];
-
-    return (
-        <Box
-            sx={{
-                height: 300,
-                width: '100%',
-                '& .actions': {
-                    color: 'text.secondary',
-                },
-                '& .textPrimary': {
-                    color: 'text.primary',
-                },
-                '& .MuiDataGrid-cell': {
-                    fontSize: '14px',
-                    borderRight: '1px solid rgba(224, 224, 224, 1)',
-                    borderBottom: '1px solid rgba(224, 224, 224, 1)',
-                    whiteSpace: 'pre-line',
-                    wordBreak: 'break-word',
-                    lineHeight: 1.4,
-                    maxHeight: 'none',
-                },
-                '& .MuiDataGrid-columnHeader': {
-                    fontSize: '14px',
-                    fontWeight: 600,
-                    borderRight: '1px solid rgba(224, 224, 224, 1)',
-                    borderBottom: '1px solid rgba(224, 224, 224, 1)',
-                    borderTop: '1px solid rgba(224, 224, 224, 1)',
-                    whiteSpace: 'pre-line',
-                    wordBreak: 'break-word',
-                    lineHeight: 1.4,
-                },
-                '& .MuiDataGrid-columnHeaders': {
-                    borderTop: '1px solid rgba(224, 224, 224, 1)',
-                },
-                '& .MuiDataGrid-cell--editing': {
-                    fontSize: '14px',
-                },
-                '& .MuiDataGrid-cell--editing .MuiInputBase-root': {
-                    fontSize: '14px',
-                },
-                '& .MuiDataGrid-cell--editing .MuiInputBase-input': {
-                    fontSize: '14px',
-                },
-                '& .MuiDataGrid-cell--editing .MuiSelect-select': {
-                    fontSize: '14px',
-                },
-                '& .MuiDataGrid-root': {
-                    border: '1px solid rgba(224, 224, 224, 1)',
-                },
-                '& .MuiDataGrid-row': {
-                    borderBottom: '1px solid rgba(224, 224, 224, 1)',
-                },
-                '& .MuiDataGrid-cell:last-child': {
-                    borderRight: 'none',
-                },
-                '& .MuiDataGrid-columnHeader:last-child': {
-                    borderRight: 'none',
-                },
-            }}
-        >
-            <DataGrid
-                rows={rows}
-                columns={columns}
-                editMode="row"
-                rowModesModel={rowModesModel}
-                onRowModesModelChange={handleRowModesModelChange}
-                onRowEditStop={handleRowEditStop}
-                processRowUpdate={processRowUpdate}
-                slots={{ toolbar: EditToolbar }}
-                slotProps={{
-                    toolbar: { setRows, setRowModesModel },
-                }}
-                hideFooter
-            />
-        </Box>
+    const productCodeOptions = useMemo(
+        () => Array.from(new Set(items.map((i) => i.ItemCode).filter((v): v is string => Boolean(v)))),
+        [items],
     );
-}
+    const productNameOptions = useMemo(
+        () => Array.from(new Set(items.map((i) => i.ItemName).filter((v): v is string => Boolean(v)))),
+        [items],
+    );
+    const unitOptions = useMemo(
+        () => Array.from(new Set(items.map((i) => i.SalesUnit).filter((v): v is string => Boolean(v)))),
+        [items],
+    );
 
-// Custom cell editor for Autocomplete fields
-function ItemAutoCompleteEditCell({ id, value, field, api, items, setRows }) {
-    let options = [];
-    if (field === 'product_code') options = Array.from(new Set(items.map((i) => i.ItemCode))).filter(Boolean);
-    if (field === 'product_name') options = Array.from(new Set(items.map((i) => i.ItemName))).filter(Boolean);
-    if (field === 'unit') options = Array.from(new Set(items.map((i) => i.SalesUnit))).filter(Boolean);
-
-    const handleChange = (event, newValue) => {
-        let matchedItem = null;
-        if (field === 'product_code') matchedItem = items.find((i) => i.ItemCode === newValue);
-        if (field === 'product_name') matchedItem = items.find((i) => i.ItemName === newValue);
-
-        if (matchedItem) {
-            api.setEditCellValue({ id, field: 'product_code', value: matchedItem.ItemCode }, event);
-            api.setEditCellValue({ id, field: 'product_name', value: matchedItem.ItemName }, event);
-            api.setEditCellValue({ id, field: 'unit', value: matchedItem.SalesUnit }, event);
-        } else {
-            // Nếu đang sửa đơn vị tính thì chỉ cập nhật đơn vị tính
-            api.setEditCellValue({ id, field, value: newValue }, event);
-        }
+    const handleAddRow = () => {
+        setRows((oldRows) => [
+            ...oldRows,
+            {
+                id: createRandomId(),
+                product_code: '',
+                product_name: '',
+                batch_number: '',
+                quantity: '',
+                unit_price: '',
+                unit: '',
+                tax_rate: '',
+                note: '',
+                isNew: true,
+            },
+        ]);
     };
-    const handlePaste = (event: any) => {
+
+    const handleDeleteRow = (id: number) => {
+        setRows((prevRows) => prevRows.filter((row) => row.id !== id));
+    };
+
+    const handleFieldChange = (id: number, field: keyof InvoiceItemRow, value: string) => {
+        let matchedItem: SapItem | undefined;
+        if (field === 'product_code') matchedItem = items.find((i) => i.ItemCode === value);
+        if (field === 'product_name') matchedItem = items.find((i) => i.ItemName === value);
+
+        setRows((prevRows) =>
+            prevRows.map((row) => {
+                if (row.id !== id) return row;
+                if (matchedItem) {
+                    return {
+                        ...row,
+                        product_code: matchedItem.ItemCode || '',
+                        product_name: matchedItem.ItemName || '',
+                        unit: matchedItem.SalesUnit || '',
+                    };
+                }
+                return { ...row, [field]: value };
+            }),
+        );
+    };
+
+    const handlePaste = (event: React.ClipboardEvent<HTMLInputElement>) => {
         const pasteData = (event.clipboardData || (window as any).clipboardData)?.getData('text') || '';
         // Kiểm tra có phải bảng không (có tab hoặc nhiều dòng)
         const isTable = pasteData.includes('\t') || pasteData.includes('\n');
         if (!isTable) {
-            // Không phải bảng: điền giá trị vào ô hiện tại
-            api.setEditCellValue({ id, field, value: pasteData }, event);
-            event.preventDefault();
             return;
         }
         // Nếu là bảng: parse và push từng dòng vào items (rows)
@@ -394,8 +259,7 @@ function ItemAutoCompleteEditCell({ id, value, field, api, items, setRows }) {
             .trim()
             .split('\n')
             .map((row) => row.split('\t'));
-        // Giả sử columns: [product_code, product_name, batch_number, quantity, unit_price, unit, tax_rate, note]
-        const newRows = rowsData.map((cols) => ({
+        const newRows: InvoiceItemRow[] = rowsData.map((cols) => ({
             id: createRandomId(),
             product_code: cols[0] || '',
             product_name: cols[1] || '',
@@ -406,29 +270,153 @@ function ItemAutoCompleteEditCell({ id, value, field, api, items, setRows }) {
             note: cols[6] || '',
             isNew: false,
         }));
-        // Push vào items (rows)
         setRows((prev) => [...prev, ...newRows]);
         event.preventDefault();
     };
 
+    const getRowTotalFormatted = (row: InvoiceItemRow) => {
+        const quantity = parseFloat(String(row.quantity)) || 0;
+        const unitPrice = parseFloat(String(row.unit_price)) || 0;
+        const taxRate = parseFloat(String(row.tax_rate || row.vat_rate || '')) || 0;
+        const total = quantity * unitPrice + quantity * unitPrice * (taxRate / 100);
+        if (!total || Number.isNaN(total)) return '';
+        return new Intl.NumberFormat('vi-VN').format(total);
+    };
+
     return (
-        <Autocomplete
-            freeSolo
-            options={options}
-            value={value || ''}
-            getOptionLabel={(option) => (typeof option === 'string' ? option : '')}
-            renderOption={(props, option, { index }) => (
-                <li {...props} key={option + '-' + index}>
-                    {option}
-                </li>
-            )}
-            onInputChange={(event, newInputValue) => handleChange(event, newInputValue)}
-            onChange={(event, newValue) => handleChange(event, newValue)}
-            renderInput={(params) => <TextField {...params} autoFocus fullWidth sx={{ width: '100%' }} />}
-            size="small"
-            fullWidth
-            sx={{ width: '100%' }}
-            onPaste={handlePaste}
-        />
+        <div className="w-full space-y-2">
+            <div className="flex items-center justify-between">
+                <Tooltip>
+                    <TooltipTrigger asChild>
+                        <Button type="button" variant="outline" size="sm" onClick={handleAddRow}>
+                            <Plus className="size-4" aria-hidden="true" />
+                            Thêm dòng
+                        </Button>
+                    </TooltipTrigger>
+                    <TooltipContent>Thêm dòng mới</TooltipContent>
+                </Tooltip>
+            </div>
+
+            <div className="max-h-80 overflow-auto rounded-md border bg-card">
+                <Table>
+                    <TableHeader>
+                        <TableRow className="bg-muted/50 hover:bg-muted/50">
+                            <TableHead className="min-w-[130px] border-r font-semibold">Mã hàng</TableHead>
+                            <TableHead className="min-w-[260px] border-r font-semibold">Tên hàng</TableHead>
+                            <TableHead className="min-w-[100px] border-r font-semibold">ĐVT</TableHead>
+                            <TableHead className="min-w-[105px] border-r font-semibold">Số lượng</TableHead>
+                            <TableHead className="min-w-[160px] border-r font-semibold">
+                                Đơn giá(Chưa VAT) (đ)
+                            </TableHead>
+                            <TableHead className="min-w-[120px] border-r font-semibold">Thuế suất (%)</TableHead>
+                            <TableHead className="min-w-[130px] border-r text-right font-semibold">
+                                Thành tiền(đ)
+                            </TableHead>
+                            <TableHead className="min-w-[160px] border-r font-semibold">Ghi chú</TableHead>
+                            <TableHead className="w-[84px] text-center font-semibold">Hành động</TableHead>
+                        </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                        {rows.length === 0 ? (
+                            <TableRow>
+                                <TableCell colSpan={9} className="h-20 text-center text-sm text-muted-foreground">
+                                    Chưa có dữ liệu. Nhấn &quot;Thêm dòng&quot; để thêm mới.
+                                </TableCell>
+                            </TableRow>
+                        ) : (
+                            rows.map((row) => (
+                                <TableRow key={row.id}>
+                                    <TableCell className="border-r p-1.5">
+                                        <SapAutocompleteInput
+                                            value={row.product_code}
+                                            options={productCodeOptions}
+                                            onChange={(val) => handleFieldChange(row.id, 'product_code', val)}
+                                            onPaste={handlePaste}
+                                            placeholder="Mã hàng"
+                                            ariaLabel="Mã hàng"
+                                        />
+                                    </TableCell>
+                                    <TableCell className="border-r p-1.5">
+                                        <SapAutocompleteInput
+                                            value={row.product_name}
+                                            options={productNameOptions}
+                                            onChange={(val) => handleFieldChange(row.id, 'product_name', val)}
+                                            onPaste={handlePaste}
+                                            placeholder="Tên hàng"
+                                            ariaLabel="Tên hàng"
+                                        />
+                                    </TableCell>
+                                    <TableCell className="border-r p-1.5">
+                                        <SapAutocompleteInput
+                                            value={row.unit}
+                                            options={unitOptions}
+                                            onChange={(val) => handleFieldChange(row.id, 'unit', val)}
+                                            onPaste={handlePaste}
+                                            placeholder="ĐVT"
+                                            ariaLabel="ĐVT"
+                                        />
+                                    </TableCell>
+                                    <TableCell className="border-r p-1.5">
+                                        <Input
+                                            type="number"
+                                            value={row.quantity}
+                                            onChange={(e) => handleFieldChange(row.id, 'quantity', e.target.value)}
+                                            placeholder="0"
+                                            aria-label="Số lượng"
+                                            className="h-8 text-right text-sm"
+                                        />
+                                    </TableCell>
+                                    <TableCell className="border-r p-1.5">
+                                        <Input
+                                            type="number"
+                                            value={row.unit_price}
+                                            onChange={(e) => handleFieldChange(row.id, 'unit_price', e.target.value)}
+                                            placeholder="0"
+                                            aria-label="Đơn giá(Chưa VAT) (đ)"
+                                            className="h-8 text-right text-sm"
+                                        />
+                                    </TableCell>
+                                    <TableCell className="border-r p-1.5">
+                                        <Input
+                                            type="number"
+                                            value={row.tax_rate}
+                                            onChange={(e) => handleFieldChange(row.id, 'tax_rate', e.target.value)}
+                                            placeholder="0"
+                                            aria-label="Thuế suất (%)"
+                                            className="h-8 text-right text-sm"
+                                        />
+                                    </TableCell>
+                                    <TableCell className="border-r px-2 py-1.5 text-right text-sm font-medium">
+                                        {getRowTotalFormatted(row)}
+                                    </TableCell>
+                                    <TableCell className="border-r p-1.5">
+                                        <Input
+                                            type="text"
+                                            value={row.note}
+                                            onChange={(e) => handleFieldChange(row.id, 'note', e.target.value)}
+                                            placeholder="Ghi chú"
+                                            aria-label="Ghi chú"
+                                            className="h-8 text-sm"
+                                        />
+                                    </TableCell>
+                                    <TableCell className="p-1.5 text-center">
+                                        <Button
+                                            type="button"
+                                            variant="ghost"
+                                            size="icon-sm"
+                                            onClick={() => handleDeleteRow(row.id)}
+                                            aria-label="Xóa dòng"
+                                            className="text-muted-foreground hover:text-destructive"
+                                        >
+                                            <Trash2 className="size-4" aria-hidden="true" />
+                                        </Button>
+                                    </TableCell>
+                                </TableRow>
+                            ))
+                        )}
+                    </TableBody>
+                </Table>
+            </div>
+        </div>
     );
 }

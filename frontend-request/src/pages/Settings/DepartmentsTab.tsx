@@ -1,41 +1,43 @@
 import React, { useState, useMemo } from 'react';
 import {
-    Box,
-    Typography,
-    Paper,
-    Button,
-    Grid,
-    Chip,
-    IconButton,
-    TextField,
-    InputAdornment,
-    Tooltip,
-    MenuItem,
+    Plus,
+    Pencil,
+    Trash2,
+    Search,
+    ArrowLeftRight,
+    Building2,
+    User,
+    SlidersHorizontal,
+    ListPlus,
+    X,
+    AlertCircle,
+    AlertTriangle,
+} from 'lucide-react';
+
+import { cn } from '@/lib/utils';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
+import { Label } from '@/components/ui/label';
+import { Badge } from '@/components/ui/badge';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Tooltip, TooltipTrigger, TooltipContent } from '@/components/ui/tooltip';
+import {
     Select,
-    FormControl,
-    InputLabel,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from '@/components/ui/select';
+import {
     Dialog,
-    DialogTitle,
     DialogContent,
-    DialogActions,
-    Stack,
-    Avatar,
-    Divider,
-    Checkbox,
-    FormControlLabel,
-    Alert,
-    Autocomplete,
-} from '@mui/material';
-import AddIcon from '@mui/icons-material/Add';
-import EditIcon from '@mui/icons-material/Edit';
-import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
-import SearchIcon from '@mui/icons-material/Search';
-import SwapHorizIcon from '@mui/icons-material/SwapHoriz';
-import BusinessIcon from '@mui/icons-material/Business';
-import PersonIcon from '@mui/icons-material/Person';
-import TuneIcon from '@mui/icons-material/Tune';
-import PlaylistAddIcon from '@mui/icons-material/PlaylistAdd';
-import CloseIcon from '@mui/icons-material/Close';
+    DialogHeader,
+    DialogTitle,
+    DialogFooter,
+} from '@/components/ui/dialog';
+import { SearchableSelect, SearchableSelectOption } from '@/component/SharedComponent/SearchableSelect';
 
 interface DepartmentsTabProps {
     departments: any[];
@@ -98,6 +100,15 @@ const DepartmentsTab: React.FC<DepartmentsTabProps> = ({
 
     const safeUsers = Array.isArray(users) ? users : [];
     const safeRequestTypes = Array.isArray(requestTypes) ? requestTypes : [];
+
+    const userLeaderOptions = useMemo<SearchableSelectOption[]>(
+        () =>
+            safeUsers.map((u: any) => ({
+                value: String(u.id),
+                label: `${u.name} (${u.department || 'Chưa phân PB'} - ${u.position || 'NV'})`,
+            })),
+        [safeUsers],
+    );
 
     // Tổng hợp danh sách phòng ban đầy đủ (từ API teams + từ requestTypes/users nếu chưa có trong teams)
     const enrichedDepartments = useMemo(() => {
@@ -314,45 +325,35 @@ const DepartmentsTab: React.FC<DepartmentsTabProps> = ({
     };
 
     return (
-        <Box sx={{ p: { xs: 1.5, sm: 2.5, md: 3 } }}>
+        <div className="p-3 sm:p-5 md:p-6">
             {/* Thanh công cụ tìm kiếm & tạo phòng ban */}
-            <Box
-                sx={{
-                    display: 'flex',
-                    gap: 2,
-                    mb: 3,
-                    flexWrap: 'wrap',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                }}
-            >
-                <Box sx={{ display: 'flex', gap: 1.5, alignItems: 'center', flex: 1, flexWrap: 'wrap' }}>
-                    <TextField
-                        size="small"
-                        placeholder="Tìm phòng ban, trưởng phòng hoặc tên nghiệp vụ đề nghị..."
-                        value={searchTerm}
-                        onChange={(e) => setSearchTerm(e.target.value)}
-                        InputProps={{
-                            startAdornment: (
-                                <InputAdornment position="start">
-                                    <SearchIcon fontSize="small" />
-                                </InputAdornment>
-                            ),
-                        }}
-                        sx={{ minWidth: { xs: '100%', sm: 280, md: 340 }, flex: { xs: '1 1 100%', sm: '0 1 auto' }, bgcolor: '#FFFFFF' }}
-                    />
-                    <Chip
-                        icon={<BusinessIcon sx={{ fontSize: '16px !important' }} />}
-                        label={`${enrichedDepartments.length} phòng ban • ${safeRequestTypes.length} nghiệp vụ`}
-                        variant="outlined"
-                        sx={{ fontWeight: 600, bgcolor: '#F8FAFC', borderColor: '#CBD5E1' }}
-                    />
-                </Box>
+            <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
+                <div className="flex flex-1 flex-wrap items-center gap-3">
+                    <div className="relative w-full sm:w-auto sm:min-w-[280px] md:min-w-[340px]">
+                        <Search
+                            className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+                            aria-hidden="true"
+                        />
+                        <Input
+                            placeholder="Tìm phòng ban, trưởng phòng hoặc tên nghiệp vụ đề nghị..."
+                            value={searchTerm}
+                            onChange={(e) => setSearchTerm(e.target.value)}
+                            className="bg-white pl-9"
+                        />
+                    </div>
+                    <Badge
+                        variant="outline"
+                        className="gap-1.5 border-slate-300 bg-slate-50 px-3 py-1 text-xs font-semibold text-slate-700"
+                    >
+                        <Building2 className="size-3.5" aria-hidden="true" />
+                        {enrichedDepartments.length} phòng ban • {safeRequestTypes.length} nghiệp vụ
+                    </Badge>
+                </div>
 
-                <Stack direction="row" spacing={1.5}>
+                <div className="flex flex-wrap items-center gap-3">
                     <Button
-                        variant="outlined"
-                        startIcon={<SwapHorizIcon />}
+                        variant="outline"
+                        className="font-semibold"
                         onClick={() => {
                             setTransferMode('MOVE_OUT');
                             setSourceDeptName('');
@@ -363,425 +364,357 @@ const DepartmentsTab: React.FC<DepartmentsTabProps> = ({
                             setTransferError('');
                             setTransferModalOpen(true);
                         }}
-                        sx={{ textTransform: 'none', fontWeight: 600 }}
                     >
+                        <ArrowLeftRight className="size-4" aria-hidden="true" />
                         Chuyển Nghiệp Vụ Hàng Loạt
                     </Button>
-                    <Button
-                        variant="contained"
-                        startIcon={<AddIcon />}
-                        onClick={handleOpenCreateDept}
-                        sx={{ textTransform: 'none', fontWeight: 600 }}
-                    >
+                    <Button className="font-semibold" onClick={handleOpenCreateDept}>
+                        <Plus className="size-4" aria-hidden="true" />
                         Thêm Phòng Ban Mới
                     </Button>
-                </Stack>
-            </Box>
+                </div>
+            </div>
 
             {/* Lưới các thẻ Phòng ban & Danh sách Nghiệp vụ trực thuộc */}
-            <Grid container spacing={2.5}>
+            <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
                 {enrichedDepartments.map((dept) => {
                     const deptRts: any[] = dept.requestTypes || [];
                     return (
-                        <Grid item xs={12} md={6} key={dept.name}>
-                            <Paper
-                                elevation={0}
-                                sx={{
-                                    border: '1px solid #E2E8F0',
-                                    borderRadius: 3,
-                                    overflow: 'hidden',
-                                    height: '100%',
-                                    display: 'flex',
-                                    flexDirection: 'column',
-                                    transition: 'box-shadow 0.2s ease, border-color 0.2s ease',
-                                    '&:hover': {
-                                        borderColor: '#93C5FD',
-                                        boxShadow: '0 6px 18px rgba(37, 99, 235, 0.06)',
-                                    },
-                                }}
-                            >
-                                {/* Header của Phòng ban */}
-                                <Box
-                                    sx={{
-                                        p: 2,
-                                        background: 'linear-gradient(180deg, #F8FAFC 0%, #F1F5F9 100%)',
-                                        borderBottom: '1px solid #E2E8F0',
-                                        display: 'flex',
-                                        alignItems: 'flex-start',
-                                        justifyContent: 'space-between',
-                                        gap: 1.5,
-                                    }}
-                                >
-                                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
-                                        <Avatar
-                                            sx={{
-                                                width: 42,
-                                                height: 42,
-                                                bgcolor: '#DBEAFE',
-                                                color: '#1D4ED8',
-                                                fontWeight: 800,
-                                                borderRadius: 2,
-                                            }}
-                                        >
-                                            <BusinessIcon />
-                                        </Avatar>
-                                        <Box>
-                                            <Stack direction="row" spacing={1} alignItems="center">
-                                                <Typography variant="subtitle1" fontWeight="800" sx={{ color: '#0F172A' }}>
-                                                    {dept.name}
-                                                </Typography>
-                                                <Chip
-                                                    label={`${deptRts.length} đề nghị`}
-                                                    size="small"
-                                                    color="primary"
-                                                    sx={{ height: 20, fontSize: '1.05rem', fontWeight: 700 }}
-                                                />
-                                                <Chip
-                                                    label={`${dept.usersCount} nhân sự`}
-                                                    size="small"
-                                                    variant="outlined"
-                                                    sx={{ height: 20, fontSize: '1.05rem', fontWeight: 600 }}
-                                                />
-                                            </Stack>
-                                            <Typography
-                                                variant="caption"
-                                                sx={{ color: '#475569', display: 'flex', alignItems: 'center', gap: 0.5, mt: 0.3 }}
-                                            >
-                                                <PersonIcon sx={{ fontSize: 14, color: '#2563EB' }} />
+                        <div
+                            key={dept.name}
+                            className="flex h-full flex-col overflow-hidden rounded-xl border border-slate-200 bg-card transition-all duration-200 hover:border-blue-300 hover:shadow-[0_6px_18px_rgba(37,99,235,0.06)]"
+                        >
+                            {/* Header của Phòng ban */}
+                            <div className="flex items-start justify-between gap-3 border-b border-slate-200 bg-gradient-to-b from-slate-50 to-slate-100 p-4">
+                                <div className="flex items-center gap-3">
+                                    <div className="flex size-[42px] shrink-0 items-center justify-center rounded-lg bg-blue-100 font-extrabold text-blue-700">
+                                        <Building2 className="size-5" aria-hidden="true" />
+                                    </div>
+                                    <div className="min-w-0">
+                                        <div className="flex flex-wrap items-center gap-2">
+                                            <h3 className="text-base font-extrabold text-slate-900">{dept.name}</h3>
+                                            <Badge className="h-5 px-2 text-xs font-bold">
+                                                {deptRts.length} đề nghị
+                                            </Badge>
+                                            <Badge variant="outline" className="h-5 px-2 text-xs font-semibold">
+                                                {dept.usersCount} nhân sự
+                                            </Badge>
+                                        </div>
+                                        <p className="mt-1 flex items-center gap-1 text-xs text-slate-600">
+                                            <User className="size-3.5 shrink-0 text-blue-600" aria-hidden="true" />
+                                            <span>
                                                 Trưởng phòng:{' '}
                                                 <strong>
                                                     {dept.teamLeader?.name
                                                         ? `${dept.teamLeader.name} (${dept.teamLeader.position || 'TP'})`
                                                         : 'Chưa gán Trưởng phòng'}
                                                 </strong>
-                                            </Typography>
-                                        </Box>
-                                    </Box>
+                                            </span>
+                                        </p>
+                                    </div>
+                                </div>
 
-                                    <Stack direction="row" spacing={0.5}>
-                                        <Tooltip title="Sửa tên phòng ban / Gán Trưởng phòng">
-                                            <IconButton size="small" onClick={() => handleOpenEditDept(dept)}>
-                                                <EditIcon fontSize="small" sx={{ color: '#0284C7' }} />
-                                            </IconButton>
-                                        </Tooltip>
-                                        <Tooltip title="Xóa phòng ban">
-                                            <IconButton size="small" color="error" onClick={() => handleOpenDeleteDept(dept)}>
-                                                <DeleteOutlineIcon fontSize="small" />
-                                            </IconButton>
-                                        </Tooltip>
-                                    </Stack>
-                                </Box>
+                                <div className="flex shrink-0 items-center gap-1">
+                                    <Tooltip>
+                                        <TooltipTrigger asChild>
+                                            <Button
+                                                variant="ghost"
+                                                size="icon-sm"
+                                                aria-label="Sửa tên phòng ban / Gán Trưởng phòng"
+                                                onClick={() => handleOpenEditDept(dept)}
+                                                className="text-sky-600 hover:bg-sky-50 hover:text-sky-700"
+                                            >
+                                                <Pencil className="size-4" aria-hidden="true" />
+                                            </Button>
+                                        </TooltipTrigger>
+                                        <TooltipContent>Sửa tên phòng ban / Gán Trưởng phòng</TooltipContent>
+                                    </Tooltip>
+                                    <Tooltip>
+                                        <TooltipTrigger asChild>
+                                            <Button
+                                                variant="ghost"
+                                                size="icon-sm"
+                                                aria-label="Xóa phòng ban"
+                                                onClick={() => handleOpenDeleteDept(dept)}
+                                                className="text-destructive hover:bg-red-50 hover:text-destructive"
+                                            >
+                                                <Trash2 className="size-4" aria-hidden="true" />
+                                            </Button>
+                                        </TooltipTrigger>
+                                        <TooltipContent>Xóa phòng ban</TooltipContent>
+                                    </Tooltip>
+                                </div>
+                            </div>
 
-                                {/* Danh sách các loại đề nghị đang thuộc phòng ban này */}
-                                <Box sx={{ p: 2, flex: 1 }}>
-                                    {deptRts.length === 0 ? (
-                                        <Box
-                                            sx={{
-                                                py: 3.5,
-                                                px: 2,
-                                                textAlign: 'center',
-                                                bgcolor: '#F8FAFC',
-                                                borderRadius: 2,
-                                                border: '1px dashed #CBD5E1',
-                                            }}
-                                        >
-                                            <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
-                                                Phòng ban <strong>{dept.name}</strong> chưa có loại đề nghị nào.
-                                            </Typography>
-                                            <Stack direction="row" spacing={1} justifyContent="center">
-                                                <Button
-                                                    size="small"
-                                                    variant="contained"
-                                                    startIcon={<AddIcon />}
-                                                    onClick={() => onCreateRequestTypeForDepartment(dept.name)}
-                                                >
-                                                    Tạo đề nghị mới
-                                                </Button>
-                                                <Button
-                                                    size="small"
-                                                    variant="outlined"
-                                                    startIcon={<PlaylistAddIcon />}
-                                                    onClick={() => handleOpenPullIntoDept(dept.name)}
-                                                >
-                                                    Lấy đề nghị có sẵn vào đây
-                                                </Button>
-                                            </Stack>
-                                        </Box>
-                                    ) : (
-                                        <Stack spacing={1}>
-                                            {deptRts.map((rt: any) => (
-                                                <Box
-                                                    key={rt.id}
-                                                    sx={{
-                                                        p: 1.2,
-                                                        px: 1.5,
-                                                        borderRadius: 2,
-                                                        border: '1px solid #E2E8F0',
-                                                        bgcolor: '#FFFFFF',
-                                                        display: 'flex',
-                                                        alignItems: 'center',
-                                                        justifyContent: 'space-between',
-                                                        gap: 1,
-                                                        '&:hover': {
-                                                            bgcolor: '#F8FAFC',
-                                                            borderColor: '#BFDBFE',
-                                                        },
-                                                    }}
-                                                >
-                                                    <Box sx={{ minWidth: 0, flex: 1 }}>
-                                                        <Stack direction="row" spacing={1} alignItems="center">
-                                                            <Chip
-                                                                label={`#${rt.id}`}
-                                                                size="small"
-                                                                sx={{
-                                                                    height: 20,
-                                                                    fontSize: '1.05rem',
-                                                                    fontWeight: 700,
-                                                                    bgcolor: '#F1F5F9',
-                                                                    color: '#475569',
-                                                                }}
-                                                            />
-                                                            <Typography
-                                                                variant="body2"
-                                                                fontWeight="700"
-                                                                sx={{
-                                                                    color: '#0F172A',
-                                                                    whiteSpace: 'nowrap',
-                                                                    overflow: 'hidden',
-                                                                    textOverflow: 'ellipsis',
-                                                                }}
-                                                            >
-                                                                {rt.name}
-                                                            </Typography>
-                                                        </Stack>
-                                                        <Typography
-                                                            variant="caption"
-                                                            sx={{ color: '#2563EB', fontFamily: 'monospace', ml: 0.5 }}
+                            {/* Danh sách các loại đề nghị đang thuộc phòng ban này */}
+                            <div className="flex-1 p-4">
+                                {deptRts.length === 0 ? (
+                                    <div className="rounded-lg border border-dashed border-slate-300 bg-slate-50 px-4 py-7 text-center">
+                                        <p className="mb-3 text-sm text-muted-foreground">
+                                            Phòng ban <strong>{dept.name}</strong> chưa có loại đề nghị nào.
+                                        </p>
+                                        <div className="flex flex-wrap justify-center gap-2">
+                                            <Button
+                                                size="sm"
+                                                onClick={() => onCreateRequestTypeForDepartment(dept.name)}
+                                            >
+                                                <Plus className="size-4" aria-hidden="true" />
+                                                Tạo đề nghị mới
+                                            </Button>
+                                            <Button
+                                                size="sm"
+                                                variant="outline"
+                                                onClick={() => handleOpenPullIntoDept(dept.name)}
+                                            >
+                                                <ListPlus className="size-4" aria-hidden="true" />
+                                                Lấy đề nghị có sẵn vào đây
+                                            </Button>
+                                        </div>
+                                    </div>
+                                ) : (
+                                    <div className="flex flex-col gap-2">
+                                        {deptRts.map((rt: any) => (
+                                            <div
+                                                key={rt.id}
+                                                className="flex items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2.5 transition-colors hover:border-blue-200 hover:bg-slate-50"
+                                            >
+                                                <div className="min-w-0 flex-1">
+                                                    <div className="flex items-center gap-2">
+                                                        <Badge
+                                                            variant="secondary"
+                                                            className="h-5 bg-slate-100 px-1.5 text-xs font-bold text-slate-600"
                                                         >
-                                                            {rt.path}
-                                                        </Typography>
-                                                    </Box>
+                                                            #{rt.id}
+                                                        </Badge>
+                                                        <span className="truncate text-sm font-bold text-slate-900">
+                                                            {rt.name}
+                                                        </span>
+                                                    </div>
+                                                    <div className="ml-1 mt-0.5 font-mono text-xs text-blue-600">
+                                                        {rt.path}
+                                                    </div>
+                                                </div>
 
-                                                    <Stack direction="row" spacing={0.5} alignItems="center">
-                                                        <Tooltip title="Sửa biểu mẫu & luồng duyệt của đề nghị này">
-                                                            <IconButton
-                                                                size="small"
-                                                                onClick={() => onEditRequestType(rt)}
-                                                                sx={{ color: '#0284C7' }}
-                                                            >
-                                                                <TuneIcon fontSize="small" />
-                                                            </IconButton>
-                                                        </Tooltip>
-                                                        <Tooltip title="Chuyển đề nghị này sang phòng ban khác">
+                                                <div className="flex shrink-0 items-center gap-1">
+                                                    <Tooltip>
+                                                        <TooltipTrigger asChild>
                                                             <Button
-                                                                size="small"
-                                                                variant="outlined"
-                                                                startIcon={<SwapHorizIcon />}
-                                                                onClick={() => handleOpenMoveSingleRt(rt, dept.name)}
-                                                                sx={{
-                                                                    textTransform: 'none',
-                                                                    fontSize: '1.1rem',
-                                                                    py: 0.3,
-                                                                    px: 1,
-                                                                    borderRadius: 1.5,
-                                                                    whiteSpace: 'nowrap',
-                                                                }}
+                                                                variant="ghost"
+                                                                size="icon-sm"
+                                                                aria-label="Sửa biểu mẫu & luồng duyệt của đề nghị này"
+                                                                onClick={() => onEditRequestType(rt)}
+                                                                className="text-sky-600 hover:bg-sky-50 hover:text-sky-700"
                                                             >
+                                                                <SlidersHorizontal className="size-4" aria-hidden="true" />
+                                                            </Button>
+                                                        </TooltipTrigger>
+                                                        <TooltipContent>
+                                                            Sửa biểu mẫu &amp; luồng duyệt của đề nghị này
+                                                        </TooltipContent>
+                                                    </Tooltip>
+                                                    <Tooltip>
+                                                        <TooltipTrigger asChild>
+                                                            <Button
+                                                                size="xs"
+                                                                variant="outline"
+                                                                onClick={() => handleOpenMoveSingleRt(rt, dept.name)}
+                                                                className="h-7 px-2.5 text-xs font-medium whitespace-nowrap"
+                                                            >
+                                                                <ArrowLeftRight className="size-3.5" aria-hidden="true" />
                                                                 Chuyển PB
                                                             </Button>
-                                                        </Tooltip>
-                                                    </Stack>
-                                                </Box>
-                                            ))}
-                                        </Stack>
-                                    )}
-                                </Box>
+                                                        </TooltipTrigger>
+                                                        <TooltipContent>
+                                                            Chuyển đề nghị này sang phòng ban khác
+                                                        </TooltipContent>
+                                                    </Tooltip>
+                                                </div>
+                                            </div>
+                                        ))}
+                                    </div>
+                                )}
+                            </div>
 
-                                <Divider sx={{ borderColor: '#F1F5F9' }} />
+                            <div className="border-t border-slate-100" />
 
-                                {/* Footer Thao tác nhanh trên từng Phòng ban */}
-                                <Box
-                                    sx={{
-                                        px: 2,
-                                        py: 1.2,
-                                        bgcolor: '#F8FAFC',
-                                        display: 'flex',
-                                        alignItems: 'center',
-                                        justifyContent: 'space-between',
-                                        gap: 1,
-                                        flexWrap: 'wrap',
-                                    }}
+                            {/* Footer Thao tác nhanh trên từng Phòng ban */}
+                            <div className="flex flex-wrap items-center justify-between gap-2 bg-slate-50 px-4 py-2.5">
+                                <Button
+                                    size="sm"
+                                    variant="ghost"
+                                    onClick={() => onCreateRequestTypeForDepartment(dept.name)}
+                                    className="font-bold text-primary hover:bg-primary/10 hover:text-primary"
                                 >
-                                    <Button
-                                        size="small"
-                                        variant="text"
-                                        startIcon={<AddIcon />}
-                                        onClick={() => onCreateRequestTypeForDepartment(dept.name)}
-                                        sx={{ textTransform: 'none', fontWeight: 700 }}
-                                    >
-                                        Thêm đề nghị mới cho {dept.name}
-                                    </Button>
-                                    <Button
-                                        size="small"
-                                        variant="text"
-                                        color="secondary"
-                                        startIcon={<PlaylistAddIcon />}
-                                        onClick={() => handleOpenPullIntoDept(dept.name)}
-                                        sx={{ textTransform: 'none', fontWeight: 600 }}
-                                    >
-                                        Gán đề nghị đã có vào {dept.name}
-                                    </Button>
-                                </Box>
-                            </Paper>
-                        </Grid>
+                                    <Plus className="size-4" aria-hidden="true" />
+                                    Thêm đề nghị mới cho {dept.name}
+                                </Button>
+                                <Button
+                                    size="sm"
+                                    variant="ghost"
+                                    onClick={() => handleOpenPullIntoDept(dept.name)}
+                                    className="font-semibold text-purple-700 hover:bg-purple-50 hover:text-purple-800"
+                                >
+                                    <ListPlus className="size-4" aria-hidden="true" />
+                                    Gán đề nghị đã có vào {dept.name}
+                                </Button>
+                            </div>
+                        </div>
                     );
                 })}
-            </Grid>
+            </div>
 
             {/* ================= MODAL TẠO / SỬA PHÒNG BAN ================= */}
-            <Dialog open={deptModalOpen} onClose={() => setDeptModalOpen(false)} maxWidth="sm" fullWidth>
-                <DialogTitle
-                    sx={{
-                        background: 'linear-gradient(135deg, #1E3A8A 0%, #2563EB 100%)',
-                        color: '#FFFFFF',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        py: 2,
-                    }}
-                >
-                    <Typography variant="h6" fontWeight="800" sx={{ color: '#FFFFFF !important' }}>
-                        {editingDept ? `Chỉnh Sửa Phòng Ban: ${editingDept.name}` : 'Thêm Phòng Ban Mới'}
-                    </Typography>
-                    <IconButton onClick={() => setDeptModalOpen(false)} size="small" sx={{ color: '#FFFFFF' }}>
-                        <CloseIcon />
-                    </IconButton>
-                </DialogTitle>
-                <DialogContent sx={{ p: 3 }}>
-                    {deptError && (
-                        <Alert severity="error" sx={{ mb: 2 }}>
-                            {deptError}
-                        </Alert>
-                    )}
-                    <Stack spacing={2.5} sx={{ mt: 1 }}>
-                        <TextField
-                            label="Tên phòng ban"
-                            value={deptName}
-                            onChange={(e) => setDeptName(e.target.value)}
-                            placeholder="Ví dụ: Phòng Pháp chế, Phòng Mua hàng, Công nghệ thông tin..."
-                            fullWidth
-                            required
-                            autoFocus
-                        />
+            <Dialog open={deptModalOpen} onOpenChange={setDeptModalOpen}>
+                <DialogContent showCloseButton={false} className="gap-0 overflow-hidden p-0 sm:max-w-[600px]">
+                    <DialogHeader className="flex flex-row items-center justify-between space-y-0 bg-gradient-to-br from-[#1E3A8A] to-[#2563EB] px-6 py-4 text-white">
+                        <DialogTitle className="text-lg font-extrabold text-white">
+                            {editingDept ? `Chỉnh Sửa Phòng Ban: ${editingDept.name}` : 'Thêm Phòng Ban Mới'}
+                        </DialogTitle>
+                        <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon-sm"
+                            aria-label="Đóng"
+                            onClick={() => setDeptModalOpen(false)}
+                            className="text-white hover:bg-white/20 hover:text-white"
+                        >
+                            <X className="size-4" aria-hidden="true" />
+                        </Button>
+                    </DialogHeader>
 
-                        <Autocomplete
-                            options={safeUsers}
-                            getOptionLabel={(option: any) =>
-                                option ? `${option.name} (${option.department || 'Chưa phân PB'} - ${option.position || 'NV'})` : ''
-                            }
-                            value={safeUsers.find((u) => Number(u.id) === Number(deptLeaderId)) || null}
-                            onChange={(_e, newVal: any) => setDeptLeaderId(newVal ? Number(newVal.id) : null)}
-                            renderInput={(params) => (
-                                <TextField
-                                    {...params}
-                                    label="Trưởng phòng phụ trách (Người duyệt cấp Trưởng phòng)"
-                                    placeholder="Tìm chọn nhân sự làm Trưởng phòng..."
-                                    helperText="Hệ thống sẽ tự động lấy nhân sự này làm người phê duyệt cho bước 'Trưởng phòng đơn vị tiếp nhận'"
-                                />
-                            )}
-                        />
+                    <div className="space-y-5 p-6">
+                        {deptError && (
+                            <Alert variant="destructive">
+                                <AlertCircle className="size-4" aria-hidden="true" />
+                                <AlertDescription>{deptError}</AlertDescription>
+                            </Alert>
+                        )}
 
-                        <TextField
-                            label="Mô tả chức năng / Ghi chú"
-                            value={deptDescription}
-                            onChange={(e) => setDeptDescription(e.target.value)}
-                            multiline
-                            rows={2}
-                            placeholder="Mô tả phạm vi nghiệp vụ của phòng ban..."
-                            fullWidth
-                        />
-                    </Stack>
+                        <div className="space-y-2">
+                            <Label htmlFor="dept-name-input">
+                                Tên phòng ban <span className="text-destructive">*</span>
+                            </Label>
+                            <Input
+                                id="dept-name-input"
+                                value={deptName}
+                                onChange={(e) => setDeptName(e.target.value)}
+                                placeholder="Ví dụ: Phòng Pháp chế, Phòng Mua hàng, Công nghệ thông tin..."
+                                autoFocus
+                            />
+                        </div>
+
+                        <div className="space-y-2">
+                            <Label htmlFor="dept-leader-select">
+                                Trưởng phòng phụ trách (Người duyệt cấp Trưởng phòng)
+                            </Label>
+                            <SearchableSelect
+                                id="dept-leader-select"
+                                options={userLeaderOptions}
+                                value={deptLeaderId ? String(deptLeaderId) : ''}
+                                onChange={(val) => setDeptLeaderId(val ? Number(val) : null)}
+                                placeholder="Tìm chọn nhân sự làm Trưởng phòng..."
+                                searchPlaceholder="Tìm theo tên, phòng ban, chức vụ..."
+                                emptyText="Không tìm thấy nhân sự phù hợp."
+                                clearable
+                            />
+                            <p className="text-xs text-muted-foreground">
+                                Hệ thống sẽ tự động lấy nhân sự này làm người phê duyệt cho bước &apos;Trưởng phòng đơn vị tiếp nhận&apos;
+                            </p>
+                        </div>
+
+                        <div className="space-y-2">
+                            <Label htmlFor="dept-desc-input">Mô tả chức năng / Ghi chú</Label>
+                            <Textarea
+                                id="dept-desc-input"
+                                value={deptDescription}
+                                onChange={(e) => setDeptDescription(e.target.value)}
+                                rows={2}
+                                placeholder="Mô tả phạm vi nghiệp vụ của phòng ban..."
+                            />
+                        </div>
+                    </div>
+
+                    <DialogFooter className="border-t border-slate-200 bg-slate-50 px-6 py-4">
+                        <Button variant="outline" onClick={() => setDeptModalOpen(false)}>
+                            Hủy bỏ
+                        </Button>
+                        <Button onClick={handleSaveDept} disabled={savingDept}>
+                            {savingDept ? 'Đang lưu...' : editingDept ? 'Lưu Thay Đổi' : 'Tạo Phòng Ban'}
+                        </Button>
+                    </DialogFooter>
                 </DialogContent>
-                <DialogActions sx={{ px: 3, py: 2, bgcolor: '#F8FAFC', borderTop: '1px solid #E2E8F0' }}>
-                    <Button onClick={() => setDeptModalOpen(false)} color="inherit">
-                        Hủy bỏ
-                    </Button>
-                    <Button onClick={handleSaveDept} variant="contained" disabled={savingDept}>
-                        {savingDept ? 'Đang lưu...' : editingDept ? 'Lưu Thay Đổi' : 'Tạo Phòng Ban'}
-                    </Button>
-                </DialogActions>
             </Dialog>
 
             {/* ================= MODAL CHUYỂN PHÒNG BAN CHO NGHIỆP VỤ ĐỀ NGHỊ ================= */}
-            <Dialog open={transferModalOpen} onClose={() => setTransferModalOpen(false)} maxWidth="sm" fullWidth>
-                <DialogTitle
-                    sx={{
-                        background: 'linear-gradient(135deg, #1E3A8A 0%, #2563EB 100%)',
-                        color: '#FFFFFF',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        py: 2,
-                    }}
-                >
-                    <Typography variant="h6" fontWeight="800" sx={{ color: '#FFFFFF !important' }}>
-                        {transferMode === 'PULL_IN'
-                            ? `Gán Đề Nghị Đã Có Vào Phòng Ban: ${targetDeptName}`
-                            : 'Chuyển Nghiệp Vụ Đề Nghị Sang Phòng Ban Khác'}
-                    </Typography>
-                    <IconButton onClick={() => setTransferModalOpen(false)} size="small" sx={{ color: '#FFFFFF' }}>
-                        <CloseIcon />
-                    </IconButton>
-                </DialogTitle>
-                <DialogContent sx={{ p: 3 }}>
-                    {transferError && (
-                        <Alert severity="error" sx={{ mb: 2 }}>
-                            {transferError}
-                        </Alert>
-                    )}
+            <Dialog open={transferModalOpen} onOpenChange={setTransferModalOpen}>
+                <DialogContent showCloseButton={false} className="gap-0 overflow-hidden p-0 sm:max-w-[600px]">
+                    <DialogHeader className="flex flex-row items-center justify-between space-y-0 bg-gradient-to-br from-[#1E3A8A] to-[#2563EB] px-6 py-4 text-white">
+                        <DialogTitle className="text-lg font-extrabold text-white">
+                            {transferMode === 'PULL_IN'
+                                ? `Gán Đề Nghị Đã Có Vào Phòng Ban: ${targetDeptName}`
+                                : 'Chuyển Nghiệp Vụ Đề Nghị Sang Phòng Ban Khác'}
+                        </DialogTitle>
+                        <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon-sm"
+                            aria-label="Đóng"
+                            onClick={() => setTransferModalOpen(false)}
+                            className="text-white hover:bg-white/20 hover:text-white"
+                        >
+                            <X className="size-4" aria-hidden="true" />
+                        </Button>
+                    </DialogHeader>
 
-                    <Stack spacing={2.5} sx={{ mt: 0.5 }}>
-                        <FormControl fullWidth required>
-                            <InputLabel>Phòng ban đích tiếp nhận</InputLabel>
-                            <Select
-                                label="Phòng ban đích tiếp nhận"
-                                value={targetDeptName}
-                                onChange={(e) => setTargetDeptName(e.target.value)}
-                            >
-                                {allDeptNames.map((dName) => (
-                                    <MenuItem key={dName} value={dName}>
-                                        {dName}
-                                    </MenuItem>
-                                ))}
-                                <MenuItem value="__NEW__">+ Tạo phòng ban mới và chuyển vào...</MenuItem>
-                            </Select>
-                        </FormControl>
-
-                        {targetDeptName === '__NEW__' && (
-                            <TextField
-                                label="Nhập tên phòng ban mới"
-                                value={customTargetDept}
-                                onChange={(e) => setCustomTargetDept(e.target.value)}
-                                placeholder="Ví dụ: Phòng Cung Ứng..."
-                                fullWidth
-                                required
-                            />
+                    <div className="space-y-5 p-6">
+                        {transferError && (
+                            <Alert variant="destructive">
+                                <AlertCircle className="size-4" aria-hidden="true" />
+                                <AlertDescription>{transferError}</AlertDescription>
+                            </Alert>
                         )}
 
-                        <Box>
-                            <Typography variant="subtitle2" fontWeight="700" sx={{ mb: 1, color: '#0F172A' }}>
-                                Chọn các loại đề nghị cần chuyển ({selectedRtIds.length} đã chọn):
-                            </Typography>
-                            <Paper
-                                variant="outlined"
-                                sx={{
-                                    maxHeight: 280,
-                                    overflowY: 'auto',
-                                    p: 1,
-                                    borderRadius: 2,
-                                    bgcolor: '#F8FAFC',
-                                }}
+                        <div className="space-y-2">
+                            <Label>
+                                Phòng ban đích tiếp nhận <span className="text-destructive">*</span>
+                            </Label>
+                            <Select
+                                value={targetDeptName || undefined}
+                                onValueChange={(val) => setTargetDeptName(val)}
                             >
+                                <SelectTrigger className="w-full bg-white">
+                                    <SelectValue placeholder="Chọn phòng ban đích tiếp nhận" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    {allDeptNames.map((dName) => (
+                                        <SelectItem key={dName} value={dName}>
+                                            {dName}
+                                        </SelectItem>
+                                    ))}
+                                    <SelectItem value="__NEW__">+ Tạo phòng ban mới và chuyển vào...</SelectItem>
+                                </SelectContent>
+                            </Select>
+                        </div>
+
+                        {targetDeptName === '__NEW__' && (
+                            <div className="space-y-2">
+                                <Label htmlFor="custom-target-dept">
+                                    Nhập tên phòng ban mới <span className="text-destructive">*</span>
+                                </Label>
+                                <Input
+                                    id="custom-target-dept"
+                                    value={customTargetDept}
+                                    onChange={(e) => setCustomTargetDept(e.target.value)}
+                                    placeholder="Ví dụ: Phòng Cung Ứng..."
+                                />
+                            </div>
+                        )}
+
+                        <div>
+                            <div className="mb-2 text-sm font-bold text-slate-900">
+                                Chọn các loại đề nghị cần chuyển ({selectedRtIds.length} đã chọn):
+                            </div>
+                            <div className="max-h-[280px] overflow-y-auto rounded-lg border border-slate-200 bg-slate-50 p-2">
                                 {safeRequestTypes.map((rt: any) => {
                                     const currentDept = rt.despartmentName || rt.departmentName || 'Chung';
                                     const isChecked = selectedRtIds.includes(Number(rt.id));
@@ -789,141 +722,148 @@ const DepartmentsTab: React.FC<DepartmentsTabProps> = ({
                                         targetDeptName !== '__NEW__' && currentDept === targetDeptName;
 
                                     return (
-                                        <Box
+                                        <div
                                             key={rt.id}
                                             onClick={() => {
                                                 if (!isAlreadyInTarget) handleToggleRtId(Number(rt.id));
                                             }}
-                                            sx={{
-                                                display: 'flex',
-                                                alignItems: 'center',
-                                                justifyContent: 'space-between',
-                                                px: 1.5,
-                                                py: 0.8,
-                                                mb: 0.5,
-                                                borderRadius: 1.5,
-                                                cursor: isAlreadyInTarget ? 'default' : 'pointer',
-                                                opacity: isAlreadyInTarget ? 0.5 : 1,
-                                                bgcolor: isChecked ? '#DBEAFE' : '#FFFFFF',
-                                                border: '1px solid',
-                                                borderColor: isChecked ? '#60A5FA' : '#E2E8F0',
-                                                '&:hover': {
-                                                    bgcolor: isAlreadyInTarget
-                                                        ? '#FFFFFF'
-                                                        : isChecked
-                                                        ? '#DBEAFE'
-                                                        : '#F1F5F9',
-                                                },
-                                            }}
+                                            className={cn(
+                                                'mb-1 flex items-center justify-between gap-2 rounded-md border px-3 py-2 transition-colors last:mb-0',
+                                                isAlreadyInTarget
+                                                    ? 'cursor-default border-slate-200 bg-white opacity-50'
+                                                    : isChecked
+                                                    ? 'cursor-pointer border-blue-400 bg-blue-100'
+                                                    : 'cursor-pointer border-slate-200 bg-white hover:bg-slate-100',
+                                            )}
                                         >
-                                            <Stack direction="row" spacing={1} alignItems="center">
+                                            <div className="flex min-w-0 items-center gap-2.5">
                                                 <Checkbox
-                                                    size="small"
                                                     checked={isChecked}
                                                     disabled={isAlreadyInTarget}
-                                                    sx={{ p: 0.5 }}
+                                                    onClick={(e) => e.stopPropagation()}
+                                                    onCheckedChange={() => {
+                                                        if (!isAlreadyInTarget) handleToggleRtId(Number(rt.id));
+                                                    }}
                                                 />
-                                                <Box>
-                                                    <Typography variant="body2" fontWeight="700" sx={{ color: '#0F172A' }}>
+                                                <div className="min-w-0">
+                                                    <div className="truncate text-sm font-bold text-slate-900">
                                                         #{rt.id} - {rt.name}
-                                                    </Typography>
-                                                    <Typography variant="caption" color="text.secondary">
+                                                    </div>
+                                                    <div className="truncate text-xs text-muted-foreground">
                                                         {rt.path}
-                                                    </Typography>
-                                                </Box>
-                                            </Stack>
-                                            <Chip
-                                                label={`Đang ở: ${currentDept}`}
-                                                size="small"
-                                                variant="outlined"
-                                                sx={{ fontSize: '1.05rem', fontWeight: 600 }}
-                                            />
-                                        </Box>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                            <Badge variant="outline" className="shrink-0 text-xs font-semibold">
+                                                Đang ở: {currentDept}
+                                            </Badge>
+                                        </div>
                                     );
                                 })}
-                            </Paper>
-                        </Box>
+                            </div>
+                        </div>
 
-                        <FormControlLabel
-                            control={
-                                <Checkbox
-                                    checked={syncWorkflowDept}
-                                    onChange={(e) => setSyncWorkflowDept(e.target.checked)}
-                                />
-                            }
-                            label={
-                                <Typography variant="body2" sx={{ color: '#334155', fontWeight: 500 }}>
-                                    Tự động cập nhật bước duyệt <strong>"Trưởng phòng tiếp nhận"</strong> trong quy trình duyệt sang Trưởng phòng của phòng ban mới
-                                </Typography>
-                            }
-                        />
-                    </Stack>
+                        <div className="flex items-start gap-2.5">
+                            <Checkbox
+                                id="sync-workflow-dept"
+                                checked={syncWorkflowDept}
+                                onCheckedChange={(checked) => setSyncWorkflowDept(Boolean(checked))}
+                                className="mt-0.5"
+                            />
+                            <Label
+                                htmlFor="sync-workflow-dept"
+                                className="cursor-pointer text-sm leading-snug font-medium text-slate-700"
+                            >
+                                <span>
+                                    Tự động cập nhật bước duyệt <strong>&quot;Trưởng phòng tiếp nhận&quot;</strong> trong quy trình duyệt sang Trưởng phòng của phòng ban mới
+                                </span>
+                            </Label>
+                        </div>
+                    </div>
+
+                    <DialogFooter className="border-t border-slate-200 bg-slate-50 px-6 py-4">
+                        <Button variant="outline" onClick={() => setTransferModalOpen(false)}>
+                            Hủy bỏ
+                        </Button>
+                        <Button
+                            onClick={handleConfirmTransfer}
+                            disabled={transferring || selectedRtIds.length === 0}
+                        >
+                            {transferring ? 'Đang chuyển...' : `Chuyển ${selectedRtIds.length} Nghiệp Vụ`}
+                        </Button>
+                    </DialogFooter>
                 </DialogContent>
-                <DialogActions sx={{ px: 3, py: 2, bgcolor: '#F8FAFC', borderTop: '1px solid #E2E8F0' }}>
-                    <Button onClick={() => setTransferModalOpen(false)} color="inherit">
-                        Hủy bỏ
-                    </Button>
-                    <Button
-                        onClick={handleConfirmTransfer}
-                        variant="contained"
-                        disabled={transferring || selectedRtIds.length === 0}
-                    >
-                        {transferring ? 'Đang chuyển...' : `Chuyển ${selectedRtIds.length} Nghiệp Vụ`}
-                    </Button>
-                </DialogActions>
             </Dialog>
 
             {/* ================= MODAL XÁC NHẬN XÓA PHÒNG BAN ================= */}
-            <Dialog open={deleteModalOpen} onClose={() => setDeleteModalOpen(false)} maxWidth="xs" fullWidth>
-                <DialogTitle sx={{ fontWeight: 800 }}>
-                    Xóa phòng ban "{deptToDelete?.name}"?
-                </DialogTitle>
-                <DialogContent>
-                    {deleteError && (
-                        <Alert severity="error" sx={{ mb: 2 }}>
-                            {deleteError}
-                        </Alert>
-                    )}
-                    {deptToDelete && (deptToDelete.requestTypes.length > 0 || deptToDelete.usersCount > 0) ? (
-                        <Stack spacing={2}>
-                            <Alert severity="warning">
-                                Phòng ban <strong>{deptToDelete.name}</strong> đang có{' '}
-                                <strong>{deptToDelete.requestTypes.length} loại đề nghị</strong> và{' '}
-                                <strong>{deptToDelete.usersCount} nhân sự</strong>. Vui lòng chọn phòng ban tiếp nhận thay thế để chuyển giao trước khi xóa:
+            <Dialog open={deleteModalOpen} onOpenChange={setDeleteModalOpen}>
+                <DialogContent className="sm:max-w-[460px]">
+                    <DialogHeader>
+                        <DialogTitle className="font-extrabold">
+                            Xóa phòng ban &quot;{deptToDelete?.name}&quot;?
+                        </DialogTitle>
+                    </DialogHeader>
+
+                    <div className="space-y-4">
+                        {deleteError && (
+                            <Alert variant="destructive">
+                                <AlertCircle className="size-4" aria-hidden="true" />
+                                <AlertDescription>{deleteError}</AlertDescription>
                             </Alert>
-                            <FormControl fullWidth size="small">
-                                <InputLabel>Chuyển toàn bộ nghiệp vụ & nhân sự sang</InputLabel>
-                                <Select
-                                    label="Chuyển toàn bộ nghiệp vụ & nhân sự sang"
-                                    value={fallbackDept}
-                                    onChange={(e) => setFallbackDept(e.target.value)}
-                                >
-                                    {allDeptNames
-                                        .filter((n) => n !== deptToDelete.name)
-                                        .map((n) => (
-                                            <MenuItem key={n} value={n}>
-                                                {n}
-                                            </MenuItem>
-                                        ))}
-                                </Select>
-                            </FormControl>
-                        </Stack>
-                    ) : (
-                        <Typography variant="body2" color="text.secondary">
-                            Phòng ban này hiện chưa có loại đề nghị hoặc nhân sự nào. Bạn có chắc chắn muốn xóa khỏi hệ thống?
-                        </Typography>
-                    )}
+                        )}
+
+                        {deptToDelete && (deptToDelete.requestTypes.length > 0 || deptToDelete.usersCount > 0) ? (
+                            <div className="space-y-4">
+                                <Alert className="border-amber-200 bg-amber-50 text-amber-900 [&>svg]:text-amber-600">
+                                    <AlertTriangle className="size-4" aria-hidden="true" />
+                                    <AlertDescription className="text-amber-900">
+                                        <span>
+                                            Phòng ban <strong>{deptToDelete.name}</strong> đang có{' '}
+                                            <strong>{deptToDelete.requestTypes.length} loại đề nghị</strong> và{' '}
+                                            <strong>{deptToDelete.usersCount} nhân sự</strong>. Vui lòng chọn phòng ban tiếp nhận thay thế để chuyển giao trước khi xóa:
+                                        </span>
+                                    </AlertDescription>
+                                </Alert>
+
+                                <div className="space-y-2">
+                                    <Label>Chuyển toàn bộ nghiệp vụ &amp; nhân sự sang</Label>
+                                    <Select
+                                        value={fallbackDept || undefined}
+                                        onValueChange={(val) => setFallbackDept(val)}
+                                    >
+                                        <SelectTrigger className="w-full bg-white">
+                                            <SelectValue placeholder="Chọn phòng ban tiếp nhận" />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            {allDeptNames
+                                                .filter((n) => n !== deptToDelete.name)
+                                                .map((n) => (
+                                                    <SelectItem key={n} value={n}>
+                                                        {n}
+                                                    </SelectItem>
+                                                ))}
+                                        </SelectContent>
+                                    </Select>
+                                </div>
+                            </div>
+                        ) : (
+                            <p className="text-sm text-muted-foreground">
+                                Phòng ban này hiện chưa có loại đề nghị hoặc nhân sự nào. Bạn có chắc chắn muốn xóa khỏi hệ thống?
+                            </p>
+                        )}
+                    </div>
+
+                    <DialogFooter>
+                        <Button variant="outline" onClick={() => setDeleteModalOpen(false)}>
+                            Hủy bỏ
+                        </Button>
+                        <Button variant="destructive" onClick={handleConfirmDeleteDept} disabled={deleting}>
+                            {deleting ? 'Đang xóa...' : 'Xác Nhận Xóa'}
+                        </Button>
+                    </DialogFooter>
                 </DialogContent>
-                <DialogActions sx={{ px: 3, py: 1.5 }}>
-                    <Button onClick={() => setDeleteModalOpen(false)} color="inherit">
-                        Hủy bỏ
-                    </Button>
-                    <Button onClick={handleConfirmDeleteDept} color="error" variant="contained" disabled={deleting}>
-                        {deleting ? 'Đang xóa...' : 'Xác Nhận Xóa'}
-                    </Button>
-                </DialogActions>
             </Dialog>
-        </Box>
+        </div>
     );
 };
 

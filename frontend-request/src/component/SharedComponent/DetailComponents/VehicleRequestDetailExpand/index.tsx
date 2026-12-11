@@ -1,81 +1,44 @@
-import {
-    Stack,
-    Typography,
-    Table,
-    TableBody,
-    TableCell,
-    TableContainer,
-    TableHead,
-    TableRow,
-    Paper,
-} from '@mui/material';
 import { useSelector } from 'react-redux';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 
 export default function VehicleRequestDetailExpand() {
-    const requestDetail = useSelector((state) => state.requestDetail.requestDetailvalue);
+    const requestDetail = useSelector((state: any) => state.requestDetail.requestDetailvalue);
     const vehicleRequest = requestDetail?.vehicleRequest;
 
     if (!vehicleRequest) {
-        return <Typography sx={{ fontSize: '1.4rem', color: 'text.secondary' }}>Không có thông tin xe</Typography>;
+        return <p className="text-sm text-muted-foreground">Không có thông tin xe</p>;
     }
 
     return (
-        <Stack sx={{ position: 'relative', p: 3 }}>
-            <Typography
-                variant="h6"
-                sx={{ fontWeight: 'bold', mb: 2, fontSize: '1.6rem', textAlign: 'center', color: 'primary.main' }}
-            >
+        <div className="relative flex flex-col p-4">
+            <h3 className="mb-4 text-center text-base font-bold text-primary">
                 Danh sách người tham gia xe ({vehicleRequest.passengers?.length || 0} người)
-            </Typography>
+            </h3>
 
-            <TableContainer
-                component={Paper}
-                sx={{
-                    boxShadow: 2,
-                }}
-            >
-                <Table
-                    size="small"
-                    sx={{
-                        border: '1px solid #bdbdbd',
-                        '& th, & td': {
-                            border: '1px solid #bdbdbd',
-                        },
-                        borderCollapse: 'collapse',
-                    }}
-                >
-                    <TableHead>
-                        <TableRow>
-                            <TableCell sx={{ fontWeight: 'bold', fontSize: '14px', backgroundColor: '#f0f0f0' }}>
-                                STT
-                            </TableCell>
-                            <TableCell sx={{ fontWeight: 'bold', fontSize: '14px', backgroundColor: '#f0f0f0' }}>
-                                Họ và tên
-                            </TableCell>
-                            <TableCell sx={{ fontWeight: 'bold', fontSize: '14px', backgroundColor: '#f0f0f0' }}>
-                                Bộ phận
-                            </TableCell>
-                            <TableCell sx={{ fontWeight: 'bold', fontSize: '14px', backgroundColor: '#f0f0f0' }}>
-                                Số điện thoại
-                            </TableCell>
-                            <TableCell sx={{ fontWeight: 'bold', fontSize: '14px', backgroundColor: '#f0f0f0' }}>
-                                ghi chú
-                            </TableCell>
+            <div className="overflow-hidden rounded-lg border bg-card shadow-sm">
+                <Table className="border-collapse [&_td]:border [&_th]:border">
+                    <TableHeader>
+                        <TableRow className="bg-muted/70">
+                            <TableHead className="font-bold">STT</TableHead>
+                            <TableHead className="font-bold">Họ và tên</TableHead>
+                            <TableHead className="font-bold">Bộ phận</TableHead>
+                            <TableHead className="font-bold">Số điện thoại</TableHead>
+                            <TableHead className="font-bold">ghi chú</TableHead>
                         </TableRow>
-                    </TableHead>
+                    </TableHeader>
                     <TableBody>
-                        {vehicleRequest.passengers?.map((passenger, index) => (
-                            <TableRow key={passenger.id} sx={{ '&:nth-of-type(even)': { backgroundColor: '#f9f9f9' } }}>
-                                <TableCell sx={{ fontSize: '14px', textAlign: 'center' }}>{index + 1}</TableCell>
-                                <TableCell sx={{ fontSize: '14px' }}>{passenger.full_name}</TableCell>
-                                <TableCell sx={{ fontSize: '14px' }}>{passenger.department || '-'}</TableCell>
-                                <TableCell sx={{ fontSize: '14px' }}>{passenger.phone || '-'}</TableCell>
-                                <TableCell sx={{ fontSize: '14px' }}>{passenger.notes || '-'}</TableCell>
+                        {vehicleRequest.passengers?.map((passenger: any, index: number) => (
+                            <TableRow key={passenger.id} className="even:bg-muted/30">
+                                <TableCell className="text-center">{index + 1}</TableCell>
+                                <TableCell className="whitespace-normal">{passenger.full_name}</TableCell>
+                                <TableCell className="whitespace-normal">{passenger.department || '-'}</TableCell>
+                                <TableCell>{passenger.phone || '-'}</TableCell>
+                                <TableCell className="whitespace-normal">{passenger.notes || '-'}</TableCell>
                             </TableRow>
                         ))}
                     </TableBody>
                 </Table>
-            </TableContainer>
-        </Stack>
+            </div>
+        </div>
     );
 }

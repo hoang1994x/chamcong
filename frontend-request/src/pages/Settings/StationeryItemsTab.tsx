@@ -1,35 +1,46 @@
 import React, { useEffect, useState, useMemo } from 'react';
+import { useSelector, useDispatch } from 'react-redux';
 import {
-    Box,
-    Typography,
-    Paper,
-    Button,
+    Plus,
+    Pencil,
+    Trash2,
+    Search,
+    Package,
+    X,
+    AlertCircle,
+    ChevronLeft,
+    ChevronRight,
+} from 'lucide-react';
+
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Badge } from '@/components/ui/badge';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Tooltip, TooltipTrigger, TooltipContent } from '@/components/ui/tooltip';
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from '@/components/ui/select';
+import {
     Table,
     TableBody,
     TableCell,
-    TableContainer,
     TableHead,
+    TableHeader,
     TableRow,
-    Chip,
-    IconButton,
-    TextField,
-    InputAdornment,
-    Tooltip,
+} from '@/components/ui/table';
+import {
     Dialog,
-    DialogTitle,
     DialogContent,
-    DialogActions,
-    Stack,
-    Alert,
-    TablePagination,
-} from '@mui/material';
-import AddIcon from '@mui/icons-material/Add';
-import EditIcon from '@mui/icons-material/Edit';
-import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
-import SearchIcon from '@mui/icons-material/Search';
-import Inventory2OutlinedIcon from '@mui/icons-material/Inventory2Outlined';
-import CloseIcon from '@mui/icons-material/Close';
-import { useSelector, useDispatch } from 'react-redux';
+    DialogHeader,
+    DialogTitle,
+    DialogFooter,
+} from '@/components/ui/dialog';
+
 import { fetchItems, setItems } from '../../redux/slice/itemsSlice';
 import { createNewItem, updateItem, deleteItem } from '../../services/itemsService';
 
@@ -173,251 +184,284 @@ const StationeryItemsTab: React.FC<StationeryItemsTabProps> = ({ onNotify }) => 
         }
     };
 
-    return (
-        <Box sx={{ p: { xs: 1.5, sm: 2.5, md: 3 } }}>
-            {/* Thanh công cụ tìm kiếm & Thêm mới */}
-            <Box
-                sx={{
-                    display: 'flex',
-                    gap: 2,
-                    mb: 2.5,
-                    flexWrap: 'wrap',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                }}
-            >
-                <Box sx={{ display: 'flex', gap: 1.5, alignItems: 'center', flex: 1, flexWrap: 'wrap' }}>
-                    <TextField
-                        size="small"
-                        placeholder="Tìm theo mã VPP, tên văn phòng phẩm hoặc đơn vị tính..."
-                        value={searchTerm}
-                        onChange={(e) => {
-                            setSearchTerm(e.target.value);
-                            setPage(0);
-                        }}
-                        InputProps={{
-                            startAdornment: (
-                                <InputAdornment position="start">
-                                    <SearchIcon fontSize="small" />
-                                </InputAdornment>
-                            ),
-                        }}
-                        sx={{ minWidth: { xs: '100%', sm: 280, md: 340 }, flex: { xs: '1 1 100%', sm: '0 1 auto' }, bgcolor: '#FFFFFF' }}
-                    />
-                    <Chip
-                        icon={<Inventory2OutlinedIcon sx={{ fontSize: '16px !important' }} />}
-                        label={`Tổng cộng: ${filteredAndSortedItems.length} mặt hàng VPP`}
-                        variant="outlined"
-                        sx={{ fontWeight: 600, bgcolor: '#F8FAFC', borderColor: '#CBD5E1' }}
-                    />
-                </Box>
+    const totalCount = filteredAndSortedItems.length;
+    const fromCount = totalCount === 0 ? 0 : page * rowsPerPage + 1;
+    const toCount = Math.min((page + 1) * rowsPerPage, totalCount);
 
-                <Button
-                    variant="contained"
-                    startIcon={<AddIcon />}
-                    onClick={handleOpenCreate}
-                    sx={{ textTransform: 'none', fontWeight: 600 }}
-                >
+    return (
+        <div className="p-3 sm:p-5 md:p-6">
+            {/* Thanh công cụ tìm kiếm & Thêm mới */}
+            <div className="mb-5 flex flex-wrap items-center justify-between gap-4">
+                <div className="flex flex-1 flex-wrap items-center gap-3">
+                    <div className="relative w-full sm:w-auto sm:min-w-[280px] md:min-w-[340px]">
+                        <Search
+                            className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+                            aria-hidden="true"
+                        />
+                        <Input
+                            placeholder="Tìm theo mã VPP, tên văn phòng phẩm hoặc đơn vị tính..."
+                            value={searchTerm}
+                            onChange={(e) => {
+                                setSearchTerm(e.target.value);
+                                setPage(0);
+                            }}
+                            className="bg-white pl-9"
+                        />
+                    </div>
+                    <Badge
+                        variant="outline"
+                        className="gap-1.5 border-slate-300 bg-slate-50 px-3 py-1 text-xs font-semibold text-slate-700"
+                    >
+                        <Package className="size-3.5" aria-hidden="true" />
+                        Tổng cộng: {filteredAndSortedItems.length} mặt hàng VPP
+                    </Badge>
+                </div>
+
+                <Button className="font-semibold" onClick={handleOpenCreate}>
+                    <Plus className="size-4" aria-hidden="true" />
                     Thêm Văn Phòng Phẩm Mới
                 </Button>
-            </Box>
+            </div>
 
             {/* Bảng danh mục Văn phòng phẩm */}
-            <TableContainer
-                component={Paper}
-                elevation={0}
-                sx={{ border: '1px solid #E2E8F0', borderRadius: 2 }}
-            >
+            <div className="overflow-hidden rounded-lg border border-slate-200 bg-card">
                 <Table>
-                    <TableHead sx={{ backgroundColor: '#F8FAFC' }}>
-                        <TableRow>
-                            <TableCell sx={{ fontWeight: 'bold', width: 150 }}>Mã Hàng (VPP)</TableCell>
-                            <TableCell sx={{ fontWeight: 'bold' }}>Tên Văn Phòng Phẩm / Thiết Bị</TableCell>
-                            <TableCell sx={{ fontWeight: 'bold', width: 150, textAlign: 'center' }}>
-                                Đơn Vị Tính
-                            </TableCell>
-                            <TableCell sx={{ fontWeight: 'bold', width: 160, textAlign: 'center' }}>
-                                Ngày Tạo
-                            </TableCell>
-                            <TableCell sx={{ fontWeight: 'bold', width: 150, textAlign: 'center' }}>
-                                Thao Tác
-                            </TableCell>
+                    <TableHeader className="bg-slate-50">
+                        <TableRow className="hover:bg-slate-50">
+                            <TableHead className="w-[150px] px-4 py-3 font-bold">Mã Hàng (VPP)</TableHead>
+                            <TableHead className="px-4 py-3 font-bold">Tên Văn Phòng Phẩm / Thiết Bị</TableHead>
+                            <TableHead className="w-[150px] px-4 py-3 text-center font-bold">Đơn Vị Tính</TableHead>
+                            <TableHead className="w-[160px] px-4 py-3 text-center font-bold">Ngày Tạo</TableHead>
+                            <TableHead className="w-[150px] px-4 py-3 text-center font-bold">Thao Tác</TableHead>
                         </TableRow>
-                    </TableHead>
+                    </TableHeader>
                     <TableBody>
                         {paginatedItems.length === 0 ? (
                             <TableRow>
-                                <TableCell colSpan={5} align="center" sx={{ py: 4 }}>
-                                    <Typography color="text.secondary">
-                                        {searchTerm
-                                            ? 'Không tìm thấy mặt hàng văn phòng phẩm nào phù hợp'
-                                            : 'Chưa có danh mục văn phòng phẩm nào'}
-                                    </Typography>
+                                <TableCell colSpan={5} className="py-8 text-center text-muted-foreground">
+                                    {searchTerm
+                                        ? 'Không tìm thấy mặt hàng văn phòng phẩm nào phù hợp'
+                                        : 'Chưa có danh mục văn phòng phẩm nào'}
                                 </TableCell>
                             </TableRow>
                         ) : (
                             paginatedItems.map((item: any) => (
-                                <TableRow key={item.product_code} hover>
-                                    <TableCell>
-                                        <Chip
-                                            label={item.product_code}
-                                            size="small"
-                                            sx={{
-                                                fontWeight: 700,
-                                                fontFamily: 'monospace',
-                                                bgcolor: '#EFF6FF',
-                                                color: '#1D4ED8',
-                                                border: '1px solid #BFDBFE',
-                                            }}
-                                        />
+                                <TableRow key={item.product_code}>
+                                    <TableCell className="px-4 py-3">
+                                        <Badge
+                                            variant="outline"
+                                            className="border-blue-200 bg-blue-50 font-mono text-xs font-bold text-blue-700"
+                                        >
+                                            {item.product_code}
+                                        </Badge>
                                     </TableCell>
-                                    <TableCell>
-                                        <Typography fontWeight="600" sx={{ color: '#0F172A' }}>
-                                            {item.product_name}
-                                        </Typography>
+                                    <TableCell className="px-4 py-3 whitespace-normal">
+                                        <span className="font-semibold text-slate-900">{item.product_name}</span>
                                     </TableCell>
-                                    <TableCell align="center">
-                                        <Chip
-                                            label={(item.unit || '').replace(/\r/g, '').trim() || '-'}
-                                            size="small"
-                                            variant="outlined"
-                                            sx={{ fontWeight: 600, minWidth: 64 }}
-                                        />
+                                    <TableCell className="px-4 py-3 text-center">
+                                        <Badge variant="outline" className="min-w-[64px] justify-center font-semibold">
+                                            {(item.unit || '').replace(/\r/g, '').trim() || '-'}
+                                        </Badge>
                                     </TableCell>
-                                    <TableCell align="center" sx={{ color: '#64748B', fontSize: '0.85rem' }}>
+                                    <TableCell className="px-4 py-3 text-center text-sm text-slate-500">
                                         {item.created_at
                                             ? new Date(item.created_at).toLocaleDateString('vi-VN')
                                             : '-'}
                                     </TableCell>
-                                    <TableCell align="center">
-                                        <Stack direction="row" spacing={0.5} justifyContent="center">
-                                            <Tooltip title="Chỉnh sửa mặt hàng">
-                                                <IconButton
-                                                    size="small"
-                                                    color="primary"
-                                                    onClick={() => handleOpenEdit(item)}
-                                                >
-                                                    <EditIcon fontSize="small" />
-                                                </IconButton>
+                                    <TableCell className="px-4 py-3 text-center">
+                                        <div className="flex items-center justify-center gap-1">
+                                            <Tooltip>
+                                                <TooltipTrigger asChild>
+                                                    <Button
+                                                        variant="ghost"
+                                                        size="icon-sm"
+                                                        aria-label="Chỉnh sửa mặt hàng"
+                                                        onClick={() => handleOpenEdit(item)}
+                                                        className="text-primary hover:bg-primary/10 hover:text-primary"
+                                                    >
+                                                        <Pencil className="size-4" aria-hidden="true" />
+                                                    </Button>
+                                                </TooltipTrigger>
+                                                <TooltipContent>Chỉnh sửa mặt hàng</TooltipContent>
                                             </Tooltip>
-                                            <Tooltip title="Xóa mặt hàng">
-                                                <IconButton
-                                                    size="small"
-                                                    color="error"
-                                                    onClick={() => {
-                                                        setItemToDelete(item);
-                                                        setDeleteConfirmOpen(true);
-                                                    }}
-                                                >
-                                                    <DeleteOutlineIcon fontSize="small" />
-                                                </IconButton>
+                                            <Tooltip>
+                                                <TooltipTrigger asChild>
+                                                    <Button
+                                                        variant="ghost"
+                                                        size="icon-sm"
+                                                        aria-label="Xóa mặt hàng"
+                                                        onClick={() => {
+                                                            setItemToDelete(item);
+                                                            setDeleteConfirmOpen(true);
+                                                        }}
+                                                        className="text-destructive hover:bg-red-50 hover:text-destructive"
+                                                    >
+                                                        <Trash2 className="size-4" aria-hidden="true" />
+                                                    </Button>
+                                                </TooltipTrigger>
+                                                <TooltipContent>Xóa mặt hàng</TooltipContent>
                                             </Tooltip>
-                                        </Stack>
+                                        </div>
                                     </TableCell>
                                 </TableRow>
                             ))
                         )}
                     </TableBody>
                 </Table>
-                <TablePagination
-                    component="div"
-                    count={filteredAndSortedItems.length}
-                    page={page}
-                    onPageChange={(_e, newPage) => setPage(newPage)}
-                    rowsPerPage={rowsPerPage}
-                    onRowsPerPageChange={(e) => {
-                        setRowsPerPage(parseInt(e.target.value, 10));
-                        setPage(0);
-                    }}
-                    rowsPerPageOptions={[10, 15, 25, 50, 100]}
-                    labelRowsPerPage="Số dòng mỗi trang:"
-                    labelDisplayedRows={({ from, to, count }) => `${from}–${to} trong ${count}`}
-                />
-            </TableContainer>
+
+                {/* Phân trang */}
+                <div className="flex flex-wrap items-center justify-end gap-4 border-t border-slate-200 px-4 py-2.5 text-sm text-slate-600">
+                    <div className="flex items-center gap-2">
+                        <span>Số dòng mỗi trang:</span>
+                        <Select
+                            value={String(rowsPerPage)}
+                            onValueChange={(val) => {
+                                setRowsPerPage(parseInt(val, 10));
+                                setPage(0);
+                            }}
+                        >
+                            <SelectTrigger size="sm" className="w-[74px] bg-white">
+                                <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                                {[10, 15, 25, 50, 100].map((opt) => (
+                                    <SelectItem key={opt} value={String(opt)}>
+                                        {opt}
+                                    </SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
+                    </div>
+
+                    <span className="tabular-nums">
+                        {fromCount}–{toCount} trong {totalCount}
+                    </span>
+
+                    <div className="flex items-center gap-1">
+                        <Button
+                            variant="outline"
+                            size="icon-sm"
+                            aria-label="Trang trước"
+                            disabled={page <= 0}
+                            onClick={() => setPage((p) => Math.max(0, p - 1))}
+                        >
+                            <ChevronLeft className="size-4" aria-hidden="true" />
+                        </Button>
+                        <Button
+                            variant="outline"
+                            size="icon-sm"
+                            aria-label="Trang sau"
+                            disabled={(page + 1) * rowsPerPage >= totalCount}
+                            onClick={() => setPage((p) => p + 1)}
+                        >
+                            <ChevronRight className="size-4" aria-hidden="true" />
+                        </Button>
+                    </div>
+                </div>
+            </div>
 
             {/* Modal Thêm / Sửa Văn phòng phẩm */}
-            <Dialog open={modalOpen} onClose={() => setModalOpen(false)} maxWidth="xs" fullWidth>
-                <DialogTitle
-                    sx={{
-                        background: 'linear-gradient(135deg, #1E3A8A 0%, #2563EB 100%)',
-                        color: '#FFFFFF',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        py: 2,
-                    }}
-                >
-                    <Typography variant="h6" fontWeight="800" sx={{ color: '#FFFFFF !important' }}>
-                        {mode === 'edit' ? `Sửa Văn Phòng Phẩm: ${productCode}` : 'Thêm Văn Phòng Phẩm Mới'}
-                    </Typography>
-                    <IconButton onClick={() => setModalOpen(false)} size="small" sx={{ color: '#FFFFFF' }}>
-                        <CloseIcon />
-                    </IconButton>
-                </DialogTitle>
-                <DialogContent sx={{ p: 3 }}>
-                    {formError && (
-                        <Alert severity="error" sx={{ mb: 2 }}>
-                            {formError}
-                        </Alert>
-                    )}
-                    <Stack spacing={2.5} sx={{ mt: 1 }}>
-                        <TextField
-                            label="Mã hàng (Tự động sinh hoặc tùy chỉnh)"
-                            value={productCode}
-                            onChange={(e) => setProductCode(e.target.value)}
-                            disabled={mode === 'edit'}
-                            fullWidth
-                            required
-                            helperText={mode === 'create' ? 'Mã gợi ý tiếp theo theo chuẩn VPPxxxxx' : ''}
-                        />
-                        <TextField
-                            label="Tên văn phòng phẩm / Hàng hóa"
-                            value={productName}
-                            onChange={(e) => setProductName(e.target.value)}
-                            placeholder="Ví dụ: Bút bi Thiên Long TL-027 xanh..."
-                            fullWidth
-                            required
-                            autoFocus
-                        />
-                        <TextField
-                            label="Đơn vị tính"
-                            value={unit}
-                            onChange={(e) => setUnit(e.target.value)}
-                            placeholder="Ví dụ: Cái, Chiếc, Hộp, Ram, Quyển, Tập..."
-                            fullWidth
-                            required
-                        />
-                    </Stack>
+            <Dialog open={modalOpen} onOpenChange={setModalOpen}>
+                <DialogContent showCloseButton={false} className="gap-0 overflow-hidden p-0 sm:max-w-[460px]">
+                    <DialogHeader className="flex flex-row items-center justify-between space-y-0 bg-gradient-to-br from-[#1E3A8A] to-[#2563EB] px-6 py-4 text-white">
+                        <DialogTitle className="text-lg font-extrabold text-white">
+                            {mode === 'edit' ? `Sửa Văn Phòng Phẩm: ${productCode}` : 'Thêm Văn Phòng Phẩm Mới'}
+                        </DialogTitle>
+                        <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon-sm"
+                            aria-label="Đóng"
+                            onClick={() => setModalOpen(false)}
+                            className="text-white hover:bg-white/20 hover:text-white"
+                        >
+                            <X className="size-4" aria-hidden="true" />
+                        </Button>
+                    </DialogHeader>
+
+                    <div className="space-y-5 p-6">
+                        {formError && (
+                            <Alert variant="destructive">
+                                <AlertCircle className="size-4" aria-hidden="true" />
+                                <AlertDescription>{formError}</AlertDescription>
+                            </Alert>
+                        )}
+
+                        <div className="space-y-2">
+                            <Label htmlFor="vpp-code-input">
+                                Mã hàng (Tự động sinh hoặc tùy chỉnh) <span className="text-destructive">*</span>
+                            </Label>
+                            <Input
+                                id="vpp-code-input"
+                                value={productCode}
+                                onChange={(e) => setProductCode(e.target.value)}
+                                disabled={mode === 'edit'}
+                            />
+                            {mode === 'create' && (
+                                <p className="text-xs text-muted-foreground">
+                                    Mã gợi ý tiếp theo theo chuẩn VPPxxxxx
+                                </p>
+                            )}
+                        </div>
+
+                        <div className="space-y-2">
+                            <Label htmlFor="vpp-name-input">
+                                Tên văn phòng phẩm / Hàng hóa <span className="text-destructive">*</span>
+                            </Label>
+                            <Input
+                                id="vpp-name-input"
+                                value={productName}
+                                onChange={(e) => setProductName(e.target.value)}
+                                placeholder="Ví dụ: Bút bi Thiên Long TL-027 xanh..."
+                                autoFocus
+                            />
+                        </div>
+
+                        <div className="space-y-2">
+                            <Label htmlFor="vpp-unit-input">
+                                Đơn vị tính <span className="text-destructive">*</span>
+                            </Label>
+                            <Input
+                                id="vpp-unit-input"
+                                value={unit}
+                                onChange={(e) => setUnit(e.target.value)}
+                                placeholder="Ví dụ: Cái, Chiếc, Hộp, Ram, Quyển, Tập..."
+                            />
+                        </div>
+                    </div>
+
+                    <DialogFooter className="border-t border-slate-200 bg-slate-50 px-6 py-4">
+                        <Button variant="outline" onClick={() => setModalOpen(false)}>
+                            Hủy bỏ
+                        </Button>
+                        <Button onClick={handleSaveItem} disabled={saving}>
+                            {saving ? 'Đang lưu...' : mode === 'edit' ? 'Lưu Thay Đổi' : 'Thêm Mặt Hàng'}
+                        </Button>
+                    </DialogFooter>
                 </DialogContent>
-                <DialogActions sx={{ px: 3, py: 2, bgcolor: '#F8FAFC', borderTop: '1px solid #E2E8F0' }}>
-                    <Button onClick={() => setModalOpen(false)} color="inherit">
-                        Hủy bỏ
-                    </Button>
-                    <Button onClick={handleSaveItem} variant="contained" disabled={saving}>
-                        {saving ? 'Đang lưu...' : mode === 'edit' ? 'Lưu Thay Đổi' : 'Thêm Mặt Hàng'}
-                    </Button>
-                </DialogActions>
             </Dialog>
 
             {/* Dialog Xác nhận xóa VPP */}
-            <Dialog open={deleteConfirmOpen} onClose={() => setDeleteConfirmOpen(false)} maxWidth="xs" fullWidth>
-                <DialogTitle sx={{ fontWeight: 800 }}>Xóa mặt hàng văn phòng phẩm?</DialogTitle>
-                <DialogContent>
-                    <Typography>
+            <Dialog open={deleteConfirmOpen} onOpenChange={setDeleteConfirmOpen}>
+                <DialogContent className="sm:max-w-[440px]">
+                    <DialogHeader>
+                        <DialogTitle className="font-extrabold">Xóa mặt hàng văn phòng phẩm?</DialogTitle>
+                    </DialogHeader>
+                    <p className="text-sm text-foreground">
                         Bạn có chắc chắn muốn xóa mặt hàng <strong>{itemToDelete?.product_name}</strong> (
                         {itemToDelete?.product_code}) khỏi danh mục hệ thống?
-                    </Typography>
+                    </p>
+                    <DialogFooter>
+                        <Button variant="outline" onClick={() => setDeleteConfirmOpen(false)}>
+                            Hủy bỏ
+                        </Button>
+                        <Button variant="destructive" onClick={handleConfirmDelete} disabled={deleting}>
+                            {deleting ? 'Đang xóa...' : 'Xác Nhận Xóa'}
+                        </Button>
+                    </DialogFooter>
                 </DialogContent>
-                <DialogActions sx={{ px: 3, py: 1.5 }}>
-                    <Button onClick={() => setDeleteConfirmOpen(false)} color="inherit">
-                        Hủy bỏ
-                    </Button>
-                    <Button onClick={handleConfirmDelete} color="error" variant="contained" disabled={deleting}>
-                        {deleting ? 'Đang xóa...' : 'Xác Nhận Xóa'}
-                    </Button>
-                </DialogActions>
             </Dialog>
-        </Box>
+        </div>
     );
 };
 

@@ -1,46 +1,18 @@
-import {
-    Stack,
-    Typography,
-    Table,
-    TableBody,
-    TableCell,
-    TableContainer,
-    TableHead,
-    TableRow,
-    Paper,
-} from '@mui/material';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useSelector } from 'react-redux';
-import React, { useState, useEffect } from 'react';
+import { Badge } from '@/components/ui/badge';
+import { Card, CardContent } from '@/components/ui/card';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 
-const DetailItem = ({ label, value }) => (
-    <Stack direction="row" spacing={2} sx={{ py: 1 }}>
-        <Typography
-            sx={{
-                minWidth: 120,
-                maxWidth: 200, // Add maximum width to control when wrapping occurs
-                color: 'text.secondary',
-                fontSize: '1.4rem',
-                wordWrap: 'break-word', // Allow words to break
-                whiteSpace: 'normal', // Allow text to wrap to multiple lines
-                flexShrink: 1, // Allow the text to shrink when needed
-            }}
-        >
-            {label}:
-        </Typography>
-        <Typography
-            sx={{
-                fontSize: '1.4rem',
-                flex: 1, // Take remaining space
-                wordWrap: 'break-word', // Also allow value text to wrap if needed
-            }}
-        >
-            {value}
-        </Typography>
-    </Stack>
+const DetailItem = ({ label, value }: { label: string; value: ReactNode }) => (
+    <div className="grid min-w-0 items-start gap-1 rounded-md px-3 py-2 text-sm hover:bg-muted/50 sm:grid-cols-[200px_minmax(0,1fr)] sm:gap-4">
+        <span className="font-medium text-muted-foreground">{label}:</span>
+        <span className="wrap-break-word text-foreground">{value}</span>
+    </div>
 );
 
 export default function BusinessAdvanceClearanceDetail() {
-    const requestDetail = useSelector((state) => state.requestDetail.requestDetailvalue);
+    const requestDetail = useSelector((state: any) => state.requestDetail.requestDetailvalue);
     const businessAdvanceClearanceRequest = requestDetail?.businessAdvanceClearanceRequest;
 
     // Luôn khai báo hook ở đầu component
@@ -58,110 +30,133 @@ export default function BusinessAdvanceClearanceDetail() {
     useEffect(() => {
         const unspent = parseFloat(unspent_amount) || 0;
         const totalVoucher = Array.isArray(vouchers)
-            ? vouchers.reduce((sum, v) => sum + (parseFloat(v.amount) || 0), 0)
+            ? vouchers.reduce((sum: number, v: any) => sum + (parseFloat(v.amount) || 0), 0)
             : 0;
         const totalSpending = Array.isArray(spendings)
-            ? spendings.reduce((sum, s) => sum + (parseFloat(s.amount) || 0), 0)
+            ? spendings.reduce((sum: number, s: any) => sum + (parseFloat(s.amount) || 0), 0)
             : 0;
         setRemainAmount(unspent + totalVoucher - totalSpending);
     }, [unspent_amount, vouchers, spendings]);
 
     if (!businessAdvanceClearanceRequest) {
-        return (
-            <Typography sx={{ fontSize: '1.4rem', color: 'text.secondary' }}>
-                Không có thông tin quyết toán tạm ứng
-            </Typography>
-        );
+        return <p className="py-2 text-sm text-muted-foreground">Không có thông tin quyết toán tạm ứng</p>;
     }
 
     return (
-        <Stack sx={{ position: 'relative', mt: 2 }} spacing={2}>
-            <Typography variant="h6" sx={{ fontWeight: 'bold', fontSize: '1.4rem' }}>
-                THÔNG TIN QUYẾT TOÁN TẠM ỨNG
-            </Typography>
+        <div className="space-y-4 py-3">
+            <h4 className="px-3 text-sm font-bold tracking-tight text-foreground">THÔNG TIN QUYẾT TOÁN TẠM ỨNG</h4>
             <DetailItem
                 label="Số tiền ứng kỳ trước chưa chi hết"
                 value={
-                    unspent_amount !== null && unspent_amount !== undefined
-                        ? Number(unspent_amount).toLocaleString()
-                        : '---'
+                    <span className="font-medium tabular-nums">
+                        {unspent_amount !== null && unspent_amount !== undefined
+                            ? Number(unspent_amount).toLocaleString()
+                            : '---'}
+                    </span>
                 }
             />
-            <Typography variant="subtitle1" sx={{ fontWeight: 'bold', mt: 2, fontSize: '1.4rem' }}>
-                Số lượng tạm ứng kỳ này
-            </Typography>
-            {!vouchers || vouchers.length === 0 ? (
-                <Typography sx={{ color: 'text.secondary', fontSize: '1.2rem' }}></Typography>
-            ) : (
-                <TableContainer component={Paper} sx={{ boxShadow: 2 }}>
-                    <Table size="small">
-                        <TableHead>
-                            <TableRow>
-                                <TableCell sx={{ fontSize: '1.2rem', fontWeight: 600 }}>Số phiếu</TableCell>
-                                <TableCell sx={{ fontSize: '1.2rem', fontWeight: 600 }}>Ngày chứng từ</TableCell>
-                                <TableCell sx={{ fontSize: '1.2rem', fontWeight: 600 }}>Số tiền</TableCell>
-                            </TableRow>
-                        </TableHead>
-                        <TableBody>
-                            {vouchers.map((item) => (
-                                <TableRow key={item.id}>
-                                    <TableCell sx={{ fontSize: '1.2rem' }}>{item.voucher_number || '---'}</TableCell>
-                                    <TableCell sx={{ fontSize: '1.2rem' }}>
-                                        {item.voucher_date
-                                            ? new Date(item.voucher_date).toLocaleDateString('vi-VN')
-                                            : '---'}
-                                    </TableCell>
-                                    <TableCell sx={{ fontSize: '1.2rem' }}>
-                                        {item.amount ? Number(item.amount).toLocaleString() : '---'}
-                                    </TableCell>
+
+            <div className="space-y-2">
+                <h5 className="px-3 text-sm font-semibold text-foreground">Số lượng tạm ứng kỳ này</h5>
+                {!vouchers || vouchers.length === 0 ? (
+                    <p className="px-3 text-xs text-muted-foreground"></p>
+                ) : (
+                    <Card className="gap-0 overflow-hidden py-0 shadow-xs">
+                        <Table>
+                            <TableHeader className="bg-muted/50">
+                                <TableRow>
+                                    <TableHead className="text-xs font-semibold">Số phiếu</TableHead>
+                                    <TableHead className="text-xs font-semibold">Ngày chứng từ</TableHead>
+                                    <TableHead className="text-right text-xs font-semibold">Số tiền</TableHead>
                                 </TableRow>
-                            ))}
-                        </TableBody>
-                    </Table>
-                </TableContainer>
-            )}
+                            </TableHeader>
+                            <TableBody>
+                                {vouchers.map((item: any, index: number) => (
+                                    <TableRow key={item.id ?? index}>
+                                        <TableCell className="text-xs font-medium">
+                                            {item.voucher_number || '---'}
+                                        </TableCell>
+                                        <TableCell className="text-xs text-muted-foreground">
+                                            {item.voucher_date
+                                                ? new Date(item.voucher_date).toLocaleDateString('vi-VN')
+                                                : '---'}
+                                        </TableCell>
+                                        <TableCell className="text-right text-xs font-medium tabular-nums">
+                                            {item.amount ? Number(item.amount).toLocaleString() : '---'}
+                                        </TableCell>
+                                    </TableRow>
+                                ))}
+                            </TableBody>
+                        </Table>
+                    </Card>
+                )}
+            </div>
+
             {/* Hiển thị số tiền còn lại từ state */}
-            <Typography variant="subtitle1" sx={{ fontWeight: 'bold', mt: 2, fontSize: '1.4rem' }}>
-                Số tiền đã chi tiêu
-            </Typography>
-            {!spendings || spendings.length === 0 ? (
-                <Typography sx={{ color: 'text.secondary', fontSize: '1.2rem' }}>Không có chi tiêu</Typography>
-            ) : (
-                <TableContainer component={Paper} sx={{ boxShadow: 2 }}>
-                    <Table size="small">
-                        <TableHead>
-                            <TableRow>
-                                <TableCell sx={{ fontSize: '1.2rem', fontWeight: 600 }}>Số chứng từ</TableCell>
-                                <TableCell sx={{ fontSize: '1.2rem', fontWeight: 600 }}>Ngày chi</TableCell>
-                                <TableCell sx={{ fontSize: '1.2rem', fontWeight: 600 }}>Số tiền</TableCell>
-                            </TableRow>
-                        </TableHead>
-                        <TableBody>
-                            {spendings.map((item) => (
-                                <TableRow key={item.id}>
-                                    <TableCell sx={{ fontSize: '1.2rem' }}>{item.document_number || '---'}</TableCell>
-                                    <TableCell sx={{ fontSize: '1.2rem' }}>
-                                        {item.spending_date
-                                            ? new Date(item.spending_date).toLocaleDateString('vi-VN')
-                                            : '---'}
-                                    </TableCell>
-                                    <TableCell sx={{ fontSize: '1.2rem' }}>
-                                        {item.amount ? Number(item.amount).toLocaleString() : '---'}
-                                    </TableCell>
+            <div className="space-y-2">
+                <h5 className="px-3 text-sm font-semibold text-foreground">Số tiền đã chi tiêu</h5>
+                {!spendings || spendings.length === 0 ? (
+                    <p className="px-3 text-xs text-muted-foreground">Không có chi tiêu</p>
+                ) : (
+                    <Card className="gap-0 overflow-hidden py-0 shadow-xs">
+                        <Table>
+                            <TableHeader className="bg-muted/50">
+                                <TableRow>
+                                    <TableHead className="text-xs font-semibold">Số chứng từ</TableHead>
+                                    <TableHead className="text-xs font-semibold">Ngày chi</TableHead>
+                                    <TableHead className="text-right text-xs font-semibold">Số tiền</TableHead>
                                 </TableRow>
-                            ))}
-                        </TableBody>
-                    </Table>
-                </TableContainer>
-            )}
-            <DetailItem label="Số tiền còn lại" value={Number(remainAmount).toLocaleString() + ' đ'} />
+                            </TableHeader>
+                            <TableBody>
+                                {spendings.map((item: any, index: number) => (
+                                    <TableRow key={item.id ?? index}>
+                                        <TableCell className="text-xs font-medium">
+                                            {item.document_number || '---'}
+                                        </TableCell>
+                                        <TableCell className="text-xs text-muted-foreground">
+                                            {item.spending_date
+                                                ? new Date(item.spending_date).toLocaleDateString('vi-VN')
+                                                : '---'}
+                                        </TableCell>
+                                        <TableCell className="text-right text-xs font-medium tabular-nums">
+                                            {item.amount ? Number(item.amount).toLocaleString() : '---'}
+                                        </TableCell>
+                                    </TableRow>
+                                ))}
+                            </TableBody>
+                        </Table>
+                    </Card>
+                )}
+            </div>
+
+            <DetailItem
+                label="Số tiền còn lại"
+                value={
+                    <Badge
+                        variant="secondary"
+                        className={
+                            remainAmount < 0
+                                ? 'bg-danger-soft font-semibold tabular-nums text-destructive'
+                                : 'bg-success-soft font-semibold tabular-nums text-success'
+                        }
+                    >
+                        {Number(remainAmount).toLocaleString() + ' đ'}
+                    </Badge>
+                }
+            />
+
             {remainAmount < 0 && (
-                <>
-                    <DetailItem label="Số tài khoản" value={bank_account_number || '---'} />
-                    <DetailItem label="Chủ tài khoản" value={beneficiary_name || '---'} />
-                    <DetailItem label="Ngân hàng" value={bank_name || '---'} />
-                </>
+                <Card className="gap-0 py-1 shadow-xs">
+                    <CardContent className="divide-y divide-border px-1">
+                        <DetailItem
+                            label="Số tài khoản"
+                            value={<span className="font-mono tabular-nums">{bank_account_number || '---'}</span>}
+                        />
+                        <DetailItem label="Chủ tài khoản" value={beneficiary_name || '---'} />
+                        <DetailItem label="Ngân hàng" value={bank_name || '---'} />
+                    </CardContent>
+                </Card>
             )}
-        </Stack>
+        </div>
     );
 }

@@ -1,39 +1,42 @@
 import React, { useState, useEffect } from 'react';
 import {
+    Plus,
+    Trash2,
+    ArrowUp,
+    ArrowDown,
+    List,
+    SlidersHorizontal,
+    GitBranch,
+    RotateCcw,
+    X,
+    Lock,
+    AlertCircle,
+    Info,
+} from 'lucide-react';
+import {
     Dialog,
-    DialogTitle,
     DialogContent,
-    DialogActions,
-    Button,
-    TextField,
-    Box,
-    Typography,
-    Stack,
-    IconButton,
-    MenuItem,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
+import { Label } from '@/components/ui/label';
+import { Badge } from '@/components/ui/badge';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Switch } from '@/components/ui/switch';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import {
     Select,
-    FormControl,
-    InputLabel,
-    Chip,
-    Paper,
-    Grid,
-    Alert,
-    Tooltip,
-    Tabs,
-    Tab,
-    FormControlLabel,
-    Switch,
-} from '@mui/material';
-import AddIcon from '@mui/icons-material/Add';
-import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
-import ArrowUpwardIcon from '@mui/icons-material/ArrowUpward';
-import ArrowDownwardIcon from '@mui/icons-material/ArrowDownward';
-import FormatListBulletedIcon from '@mui/icons-material/FormatListBulleted';
-import TuneIcon from '@mui/icons-material/Tune';
-import AccountTreeIcon from '@mui/icons-material/AccountTree';
-import RestartAltIcon from '@mui/icons-material/RestartAlt';
-import CloseIcon from '@mui/icons-material/Close';
-import LockOutlinedIcon from '@mui/icons-material/LockOutlined';
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from '@/components/ui/select';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { APPROVER_TYPES } from '../../constants/workflow.constants';
 import { REQUEST_TYPE_METADATA } from '../../constants/requestTypes.constants';
 import {
@@ -63,6 +66,17 @@ const sanitizeFieldName = (text: string) => {
         .replace(/đ/g, 'd')
         .replace(/[^a-z0-9_]+/g, '_')
         .replace(/^_+|_+$/g, '');
+};
+
+const parseSelectOptions = (options: any): string[] => {
+    if (Array.isArray(options)) return options;
+    if (typeof options === 'string') {
+        return options
+            .split(',')
+            .map((s) => s.trim())
+            .filter(Boolean);
+    }
+    return [];
 };
 
 export default function RequestTypeModal({
@@ -242,6 +256,23 @@ export default function RequestTypeModal({
         setFields(updated);
     };
 
+    const handleAddOptionToField = (idx: number, field: FormFieldSchema) => {
+        const rawInput = (newOptionInputs[idx] || '').trim();
+        if (!rawInput) return;
+        const currentArr = parseSelectOptions(field.options);
+        const toAdd = rawInput
+            .split(',')
+            .map((s) => s.trim())
+            .filter((s) => Boolean(s) && !currentArr.includes(s));
+        if (toAdd.length > 0) {
+            handleFieldChange(idx, 'options', [...currentArr, ...toAdd]);
+        }
+        setNewOptionInputs((prev) => ({
+            ...prev,
+            [idx]: '',
+        }));
+    };
+
     const handleRemoveField = (index: number) => {
         setFields(fields.filter((_, i) => i !== index));
     };
@@ -288,15 +319,17 @@ export default function RequestTypeModal({
     };
 
     const handleStepChange = (index: number, prop: string, value: any) => {
-        const updated = [...steps];
-        updated[index] = { ...updated[index], [prop]: value };
-        if (prop === 'approver_type') {
-            if (value === 'DIRECT_MANAGER') updated[index].title = 'Quản lý trực tiếp';
-            else if (value === 'CEO') updated[index].title = 'Ban Giám Đốc (CEO)';
-            else if (value === 'FUNCTIONAL_LEADER') updated[index].title = 'Trưởng phòng chuyên trách';
-            else if (value === 'DEPARTMENT_LEADER') updated[index].title = 'Trưởng phòng đơn vị';
-        }
-        setSteps(updated);
+        setSteps((prev) => {
+            const updated = [...prev];
+            updated[index] = { ...updated[index], [prop]: value };
+            if (prop === 'approver_type') {
+                if (value === 'DIRECT_MANAGER') updated[index].title = 'Quản lý trực tiếp';
+                else if (value === 'CEO') updated[index].title = 'Ban Giám Đốc (CEO)';
+                else if (value === 'FUNCTIONAL_LEADER') updated[index].title = 'Trưởng phòng chuyên trách';
+                else if (value === 'DEPARTMENT_LEADER') updated[index].title = 'Trưởng phòng đơn vị';
+            }
+            return updated;
+        });
     };
 
     // --- Submit Modal ---
@@ -382,769 +415,736 @@ export default function RequestTypeModal({
     };
 
     return (
-        <Dialog open={open} onClose={onClose} maxWidth="md" fullWidth PaperProps={{ sx: { borderRadius: 3 } }}>
-            <DialogTitle
-                sx={{
-                    background: 'linear-gradient(135deg, #1E3A8A 0%, #2563EB 100%)',
-                    color: '#FFFFFF',
-                    py: 2,
-                    px: 3,
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                }}
+        <Dialog open={open} onOpenChange={(isOpen) => { if (!isOpen) onClose(); }}>
+            <DialogContent
+                showCloseButton={false}
+                className="flex max-h-[92vh] flex-col gap-0 overflow-hidden rounded-xl p-0 sm:max-w-4xl"
             >
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
-                    <Box
-                        sx={{
-                            width: 40,
-                            height: 40,
-                            borderRadius: 2,
-                            bgcolor: 'rgba(255,255,255,0.18)',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                        }}
+                <DialogHeader className="flex flex-row items-center justify-between gap-4 bg-gradient-to-br from-blue-900 to-blue-600 px-6 py-4 text-left text-white">
+                    <div className="flex items-center gap-3">
+                        <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-white/18">
+                            <SlidersHorizontal className="size-5 text-white" aria-hidden="true" />
+                        </div>
+                        <div>
+                            <DialogTitle className="text-lg font-extrabold leading-tight text-white">
+                                {requestType
+                                    ? `Chỉnh Sửa Biểu Mẫu & Luồng Duyệt: ${requestType.name}`
+                                    : 'Thêm Mới Loại Đề Nghị Động'}
+                            </DialogTitle>
+                            <DialogDescription className="mt-1 text-xs text-white/85">
+                                Quản lý các trường nhập liệu hiện có, bổ sung trường tùy chỉnh và cấu hình luồng phê duyệt
+                            </DialogDescription>
+                        </div>
+                    </div>
+                    <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon-sm"
+                        onClick={onClose}
+                        aria-label="Đóng hộp thoại"
+                        className="shrink-0 text-white/85 hover:bg-white/15 hover:text-white"
                     >
-                        <TuneIcon sx={{ color: '#FFFFFF', fontSize: 22 }} />
-                    </Box>
-                    <Box>
-                        <Typography variant="h6" fontWeight="800" sx={{ color: '#FFFFFF !important', lineHeight: 1.25 }}>
-                            {requestType
-                                ? `Chỉnh Sửa Biểu Mẫu & Luồng Duyệt: ${requestType.name}`
-                                : 'Thêm Mới Loại Đề Nghị Động'}
-                        </Typography>
-                        <Typography variant="caption" sx={{ color: 'rgba(255,255,255,0.85)', display: 'block', mt: 0.3 }}>
-                            Quản lý các trường nhập liệu hiện có, bổ sung trường tùy chỉnh và cấu hình luồng phê duyệt
-                        </Typography>
-                    </Box>
-                </Box>
-                <IconButton
-                    onClick={onClose}
-                    size="small"
-                    aria-label="Đóng hộp thoại"
-                    sx={{ color: 'rgba(255,255,255,0.85)', '&:hover': { bgcolor: 'rgba(255,255,255,0.15)' } }}
+                        <X className="size-4" aria-hidden="true" />
+                    </Button>
+                </DialogHeader>
+
+                <Tabs
+                    value={String(activeTab)}
+                    onValueChange={(val) => setActiveTab(Number(val))}
+                    className="flex min-h-0 flex-1 flex-col gap-0"
                 >
-                    <CloseIcon />
-                </IconButton>
-            </DialogTitle>
+                    <div className="border-b border-border bg-muted px-6 pt-1">
+                        <TabsList variant="line" className="h-auto w-full justify-start gap-2 overflow-x-auto bg-transparent p-0">
+                            <TabsTrigger value="0" className="gap-1.5 px-3 py-2.5 text-sm font-medium">
+                                <List className="size-4" aria-hidden="true" />
+                                1. Thông tin chung
+                            </TabsTrigger>
+                            <TabsTrigger value="1" className="gap-1.5 px-3 py-2.5 text-sm font-medium">
+                                <SlidersHorizontal className="size-4" aria-hidden="true" />
+                                {`2. Các trường Biểu mẫu (${fields.length} trường)`}
+                            </TabsTrigger>
+                            <TabsTrigger value="2" className="gap-1.5 px-3 py-2.5 text-sm font-medium">
+                                <GitBranch className="size-4" aria-hidden="true" />
+                                {`3. Luồng duyệt (${steps.length} cấp)`}
+                            </TabsTrigger>
+                        </TabsList>
+                    </div>
 
-            <Tabs
-                value={activeTab}
-                onChange={(_, val) => setActiveTab(val)}
-                sx={{
-                    px: 3,
-                    pt: 0.5,
-                    borderBottom: 1,
-                    borderColor: 'divider',
-                    backgroundColor: '#F8FAFC',
-                }}
-            >
-                <Tab icon={<FormatListBulletedIcon />} iconPosition="start" label="1. Thông tin chung" />
-                <Tab
-                    icon={<TuneIcon />}
-                    iconPosition="start"
-                    label={`2. Các trường Biểu mẫu (${fields.length} trường)`}
-                />
-                <Tab
-                    icon={<AccountTreeIcon />}
-                    iconPosition="start"
-                    label={`3. Luồng duyệt (${steps.length} cấp)`}
-                />
-            </Tabs>
-
-            <DialogContent sx={{ p: 3, minHeight: 460 }}>
-                {errorMsg && (
-                    <Alert severity="error" sx={{ mb: 2, borderRadius: 2 }} onClose={() => setErrorMsg('')}>
-                        {errorMsg}
-                    </Alert>
-                )}
-
-                {/* TAB 0: THÔNG TIN CHUNG */}
-                {activeTab === 0 && (
-                    <Stack spacing={2.5}>
-                        <TextField
-                            label="Tên loại đề nghị"
-                            value={name}
-                            onChange={(e) => handleNameChange(e.target.value)}
-                            placeholder="Ví dụ: Đề nghị mua sắm máy móc chuyên dụng"
-                            fullWidth
-                            required
-                            autoFocus
-                        />
-
-                        <Grid container spacing={2}>
-                            <Grid item xs={12} sm={6}>
-                                <FormControl fullWidth required>
-                                    <InputLabel id="dept-select-label">Phòng ban tiếp nhận</InputLabel>
-                                    <Select
-                                        labelId="dept-select-label"
-                                        label="Phòng ban tiếp nhận"
-                                        value={despartmentName}
-                                        onChange={(e) => setDespartmentName(e.target.value)}
-                                    >
-                                        {departments.map((dept) => (
-                                            <MenuItem key={dept} value={dept}>
-                                                {dept}
-                                            </MenuItem>
-                                        ))}
-                                        <MenuItem value="__NEW__">+ Thêm phòng ban mới...</MenuItem>
-                                    </Select>
-                                </FormControl>
-                            </Grid>
-
-                            {despartmentName === '__NEW__' && (
-                                <Grid item xs={12} sm={6}>
-                                    <TextField
-                                        label="Tên phòng ban mới"
-                                        value={customDepartment}
-                                        onChange={(e) => setCustomDepartment(e.target.value)}
-                                        placeholder="Nhập tên phòng ban mới..."
-                                        fullWidth
-                                        required
-                                    />
-                                </Grid>
-                            )}
-
-                            <Grid item xs={12} sm={despartmentName === '__NEW__' ? 12 : 6}>
-                                <TextField
-                                    label="Đường dẫn URL (Path)"
-                                    value={path}
-                                    onChange={(e) => setPath(e.target.value)}
-                                    placeholder="/ten-loai-de-nghi"
-                                    fullWidth
-                                    helperText="Đường dẫn truy cập trực tiếp trên thanh menu"
-                                />
-                            </Grid>
-                        </Grid>
-
-                        <Grid container spacing={2}>
-                            <Grid item xs={12} sm={4}>
-                                <FormControl fullWidth>
-                                    <InputLabel>Hình thức phê duyệt</InputLabel>
-                                    <Select
-                                        label="Hình thức phê duyệt"
-                                        value={approvalType}
-                                        onChange={(e) => setApprovalType(e.target.value)}
-                                    >
-                                        <MenuItem value="sequential">Tuần tự từng cấp (Sequential)</MenuItem>
-                                        <MenuItem value="parallel">Đồng thời tất cả (Parallel)</MenuItem>
-                                    </Select>
-                                </FormControl>
-                            </Grid>
-                            <Grid item xs={12} sm={4}>
-                                <TextField
-                                    label="Thời hạn duyệt mỗi cấp (Giờ)"
-                                    type="number"
-                                    value={deadlineHours}
-                                    onChange={(e) => setDeadlineHours(Number(e.target.value) || 0)}
-                                    fullWidth
-                                    inputProps={{ min: 1 }}
-                                />
-                            </Grid>
-                            <Grid item xs={12} sm={4}>
-                                <TextField
-                                    label="Thứ tự hiển thị (Sort)"
-                                    type="number"
-                                    value={sort}
-                                    onChange={(e) => setSort(Number(e.target.value) || 0)}
-                                    fullWidth
-                                    helperText="Số nhỏ hơn hiển thị trước"
-                                />
-                            </Grid>
-                        </Grid>
-
-                        <TextField
-                            label="Mô tả / Hướng dẫn điền phiếu"
-                            value={description}
-                            onChange={(e) => setDescription(e.target.value)}
-                            multiline
-                            rows={3}
-                            placeholder="Mô tả mục đích của loại đề nghị này và lưu ý cho nhân viên khi lập phiếu..."
-                            fullWidth
-                        />
-                    </Stack>
-                )}
-
-                {/* TAB 1: FORM BUILDER ĐỘNG & TRƯỜNG CÓ SẴN */}
-                {activeTab === 1 && (
-                    <Box>
-                        <Box
-                            sx={{
-                                display: 'flex',
-                                justifyContent: 'space-between',
-                                alignItems: 'center',
-                                flexWrap: 'wrap',
-                                gap: 1.5,
-                                mb: 2,
-                            }}
-                        >
-                            <Box>
-                                <Typography variant="subtitle1" fontWeight="bold" sx={{ color: '#0F172A' }}>
-                                    Cấu Trúc Các Trường Nhập Liệu Trong Biểu Mẫu
-                                </Typography>
-                                <Typography variant="caption" color="text.secondary">
-                                    Hiển thị đầy đủ các trường đang có trong Form tạo đề nghị và cho phép thêm trường bổ sung
-                                </Typography>
-                            </Box>
-                            <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap">
-                                <FormControl size="small" sx={{ minWidth: 230, bgcolor: '#FFFFFF' }}>
-                                    <InputLabel>Sao chép trường từ mẫu có sẵn</InputLabel>
-                                    <Select
-                                        label="Sao chép trường từ mẫu có sẵn"
-                                        value=""
-                                        onChange={(e) => {
-                                            const tplId = Number(e.target.value);
-                                            const tplFields = DEFAULT_REQUEST_TYPE_SCHEMAS[tplId];
-                                            if (Array.isArray(tplFields) && tplFields.length > 0) {
-                                                setFields(
-                                                    tplFields.map((f) => ({
-                                                        ...f,
-                                                        isSystemField: Boolean(
-                                                            requestType && Number(requestType.id) === tplId,
-                                                        ),
-                                                    })),
-                                                );
-                                            }
-                                        }}
-                                    >
-                                        {Object.values(REQUEST_TYPE_METADATA).map((meta: any) => (
-                                            <MenuItem key={meta.id} value={meta.id}>
-                                                {meta.name} ({DEFAULT_REQUEST_TYPE_SCHEMAS[meta.id]?.length || 0} trường)
-                                            </MenuItem>
-                                        ))}
-                                    </Select>
-                                </FormControl>
-                                {builtInFields.length > 0 && (
-                                    <Tooltip title="Khôi phục lại danh sách các trường mặc định của biểu mẫu gốc">
-                                        <Button
-                                            variant="outlined"
-                                            color="warning"
-                                            size="small"
-                                            startIcon={<RestartAltIcon />}
-                                            onClick={handleResetBuiltInFields}
-                                        >
-                                            Khôi phục gốc
-                                        </Button>
-                                    </Tooltip>
-                                )}
+                    <div className="min-h-[460px] flex-1 overflow-y-auto p-6">
+                        {errorMsg && (
+                            <Alert
+                                variant="destructive"
+                                className="mb-4 rounded-lg border-destructive/30 bg-danger-soft pr-10"
+                            >
+                                <AlertCircle className="size-4" aria-hidden="true" />
+                                <AlertDescription>{errorMsg}</AlertDescription>
                                 <Button
-                                    variant="contained"
-                                    startIcon={<AddIcon />}
-                                    onClick={handleAddField}
-                                    size="small"
+                                    type="button"
+                                    variant="ghost"
+                                    size="icon-xs"
+                                    aria-label="Đóng thông báo lỗi"
+                                    onClick={() => setErrorMsg('')}
+                                    className="absolute top-2.5 right-2.5 text-destructive hover:bg-destructive/10 hover:text-destructive"
                                 >
-                                    Thêm Trường Dữ Liệu
+                                    <X className="size-3.5" aria-hidden="true" />
                                 </Button>
-                            </Stack>
-                        </Box>
-
-                        {builtInFields.length > 0 && (
-                            <Alert severity="info" sx={{ mb: 2, borderRadius: 2 }}>
-                                Biểu mẫu <strong>{requestType?.name}</strong> có sẵn{' '}
-                                <strong>{builtInFields.length} trường chuẩn</strong> (đánh dấu{' '}
-                                <Chip
-                                    label="Trường hệ thống"
-                                    size="small"
-                                    sx={{ height: 20, fontSize: '1.05rem', fontWeight: 700, mx: 0.5 }}
-                                />
-                                ). Bạn có thể bấm <strong>"+ Thêm Trường Dữ Liệu"</strong> để gắn thêm các ô nhập liệu bổ sung vào cuối Form tạo đề nghị này.
                             </Alert>
                         )}
 
-                        {fields.length === 0 ? (
-                            <Paper sx={{ p: 4, textAlign: 'center', border: '1px dashed #CBD5E1', borderRadius: 2 }}>
-                                <Typography color="text.secondary" sx={{ mb: 1.5 }}>
-                                    Chưa có trường dữ liệu nào cho biểu mẫu này.
-                                </Typography>
-                                <Button variant="outlined" startIcon={<AddIcon />} onClick={handleAddField}>
-                                    Thêm Trường Đầu Tiên
-                                </Button>
-                            </Paper>
-                        ) : (
-                            <Stack spacing={1.5}>
-                                {fields.map((field, idx) => {
-                                    const isSys = !!field.isSystemField;
-                                    return (
-                                        <Paper
-                                            key={idx}
-                                            elevation={0}
-                                            sx={{
-                                                p: 2,
-                                                border: '1px solid',
-                                                borderColor: isSys ? '#E2E8F0' : '#BFDBFE',
-                                                borderRadius: 2.5,
-                                                backgroundColor: isSys ? '#F8FAFC' : '#FFFFFF',
+                        {/* TAB 0: THÔNG TIN CHUNG */}
+                        {activeTab === 0 && (
+                            <div className="space-y-5">
+                                <div className="space-y-1.5">
+                                    <Label htmlFor="rt-name">
+                                        Tên loại đề nghị <span className="text-destructive">*</span>
+                                    </Label>
+                                    <Input
+                                        id="rt-name"
+                                        value={name}
+                                        onChange={(e) => handleNameChange(e.target.value)}
+                                        placeholder="Ví dụ: Đề nghị mua sắm máy móc chuyên dụng"
+                                        required
+                                        autoFocus
+                                    />
+                                </div>
+
+                                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                                    <div className="space-y-1.5">
+                                        <Label htmlFor="dept-select">
+                                            Phòng ban tiếp nhận <span className="text-destructive">*</span>
+                                        </Label>
+                                        <Select
+                                            value={despartmentName || undefined}
+                                            onValueChange={setDespartmentName}
+                                        >
+                                            <SelectTrigger id="dept-select" className="w-full bg-card">
+                                                <SelectValue placeholder="Chọn phòng ban tiếp nhận" />
+                                            </SelectTrigger>
+                                            <SelectContent>
+                                                {departments.filter(Boolean).map((dept) => (
+                                                    <SelectItem key={dept} value={dept}>
+                                                        {dept}
+                                                    </SelectItem>
+                                                ))}
+                                                <SelectItem value="__NEW__">+ Thêm phòng ban mới...</SelectItem>
+                                            </SelectContent>
+                                        </Select>
+                                    </div>
+
+                                    {despartmentName === '__NEW__' && (
+                                        <div className="space-y-1.5">
+                                            <Label htmlFor="rt-custom-dept">
+                                                Tên phòng ban mới <span className="text-destructive">*</span>
+                                            </Label>
+                                            <Input
+                                                id="rt-custom-dept"
+                                                value={customDepartment}
+                                                onChange={(e) => setCustomDepartment(e.target.value)}
+                                                placeholder="Nhập tên phòng ban mới..."
+                                                required
+                                            />
+                                        </div>
+                                    )}
+
+                                    <div
+                                        className={
+                                            despartmentName === '__NEW__'
+                                                ? 'space-y-1.5 sm:col-span-2'
+                                                : 'space-y-1.5'
+                                        }
+                                    >
+                                        <Label htmlFor="rt-path">Đường dẫn URL (Path)</Label>
+                                        <Input
+                                            id="rt-path"
+                                            value={path}
+                                            onChange={(e) => setPath(e.target.value)}
+                                            placeholder="/ten-loai-de-nghi"
+                                        />
+                                        <p className="text-xs text-muted-foreground">
+                                            Đường dẫn truy cập trực tiếp trên thanh menu
+                                        </p>
+                                    </div>
+                                </div>
+
+                                <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                                    <div className="space-y-1.5">
+                                        <Label htmlFor="rt-approval-type">Hình thức phê duyệt</Label>
+                                        <Select value={approvalType} onValueChange={setApprovalType}>
+                                            <SelectTrigger id="rt-approval-type" className="w-full bg-card">
+                                                <SelectValue />
+                                            </SelectTrigger>
+                                            <SelectContent>
+                                                <SelectItem value="sequential">Tuần tự từng cấp (Sequential)</SelectItem>
+                                                <SelectItem value="parallel">Đồng thời tất cả (Parallel)</SelectItem>
+                                            </SelectContent>
+                                        </Select>
+                                    </div>
+
+                                    <div className="space-y-1.5">
+                                        <Label htmlFor="rt-deadline">Thời hạn duyệt mỗi cấp (Giờ)</Label>
+                                        <Input
+                                            id="rt-deadline"
+                                            type="number"
+                                            min={1}
+                                            value={deadlineHours}
+                                            onChange={(e) => setDeadlineHours(Number(e.target.value) || 0)}
+                                        />
+                                    </div>
+
+                                    <div className="space-y-1.5">
+                                        <Label htmlFor="rt-sort">Thứ tự hiển thị (Sort)</Label>
+                                        <Input
+                                            id="rt-sort"
+                                            type="number"
+                                            value={sort}
+                                            onChange={(e) => setSort(Number(e.target.value) || 0)}
+                                        />
+                                        <p className="text-xs text-muted-foreground">Số nhỏ hơn hiển thị trước</p>
+                                    </div>
+                                </div>
+
+                                <div className="space-y-1.5">
+                                    <Label htmlFor="rt-description">Mô tả / Hướng dẫn điền phiếu</Label>
+                                    <Textarea
+                                        id="rt-description"
+                                        value={description}
+                                        onChange={(e) => setDescription(e.target.value)}
+                                        rows={3}
+                                        placeholder="Mô tả mục đích của loại đề nghị này và lưu ý cho nhân viên khi lập phiếu..."
+                                    />
+                                </div>
+                            </div>
+                        )}
+
+                        {/* TAB 1: FORM BUILDER ĐỘNG & TRƯỜNG CÓ SẴN */}
+                        {activeTab === 1 && (
+                            <div>
+                                <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+                                    <div>
+                                        <h3 className="text-base font-bold text-foreground">
+                                            Cấu Trúc Các Trường Nhập Liệu Trong Biểu Mẫu
+                                        </h3>
+                                        <p className="text-xs text-muted-foreground">
+                                            Hiển thị đầy đủ các trường đang có trong Form tạo đề nghị và cho phép thêm trường bổ sung
+                                        </p>
+                                    </div>
+
+                                    <div className="flex flex-wrap items-center gap-2">
+                                        <Select
+                                            value=""
+                                            onValueChange={(val) => {
+                                                const tplId = Number(val);
+                                                const tplFields = DEFAULT_REQUEST_TYPE_SCHEMAS[tplId];
+                                                if (Array.isArray(tplFields) && tplFields.length > 0) {
+                                                    setFields(
+                                                        tplFields.map((f) => ({
+                                                            ...f,
+                                                            isSystemField: Boolean(
+                                                                requestType && Number(requestType.id) === tplId,
+                                                            ),
+                                                        })),
+                                                    );
+                                                }
                                             }}
                                         >
-                                            <Stack
-                                                direction="row"
-                                                alignItems="center"
-                                                justifyContent="space-between"
-                                                sx={{ mb: 1.5 }}
-                                            >
-                                                <Stack direction="row" spacing={1} alignItems="center">
-                                                    <Chip
-                                                        label={`#${idx + 1}`}
-                                                        size="small"
-                                                        sx={{
-                                                            height: 22,
-                                                            fontWeight: 700,
-                                                            bgcolor: isSys ? '#E2E8F0' : '#DBEAFE',
-                                                            color: isSys ? '#334155' : '#1D4ED8',
-                                                        }}
-                                                    />
-                                                    {isSys ? (
-                                                        <Chip
-                                                            icon={<LockOutlinedIcon sx={{ fontSize: '14px !important' }} />}
-                                                            label="Trường hệ thống (Có sẵn trong Form)"
-                                                            size="small"
-                                                            variant="outlined"
-                                                            sx={{
-                                                                height: 22,
-                                                                fontSize: '1.1rem',
-                                                                color: '#475569',
-                                                                borderColor: '#CBD5E1',
-                                                            }}
-                                                        />
-                                                    ) : (
-                                                        <Chip
-                                                            label="Trường tùy chỉnh bổ sung"
-                                                            size="small"
-                                                            color="primary"
-                                                            sx={{ height: 22, fontSize: '1.1rem' }}
-                                                        />
-                                                    )}
-                                                </Stack>
+                                            <SelectTrigger size="sm" className="min-w-[230px] bg-card">
+                                                <SelectValue placeholder="Sao chép trường từ mẫu có sẵn" />
+                                            </SelectTrigger>
+                                            <SelectContent>
+                                                {Object.values(REQUEST_TYPE_METADATA).map((meta: any) => (
+                                                    <SelectItem key={meta.id} value={String(meta.id)}>
+                                                        {meta.name} ({DEFAULT_REQUEST_TYPE_SCHEMAS[meta.id]?.length || 0} trường)
+                                                    </SelectItem>
+                                                ))}
+                                            </SelectContent>
+                                        </Select>
 
-                                                <Stack direction="row" spacing={0.5} alignItems="center">
-                                                    <FormControlLabel
-                                                        control={
-                                                            <Switch
-                                                                size="small"
-                                                                checked={!!field.required}
-                                                                onChange={(e) =>
-                                                                    handleFieldChange(idx, 'required', e.target.checked)
-                                                                }
-                                                            />
-                                                        }
-                                                        label="Bắt buộc"
-                                                        sx={{
-                                                            mr: 1,
-                                                            '& .MuiFormControlLabel-label': {
-                                                                fontSize: '1.25rem',
-                                                                fontWeight: 600,
-                                                                whiteSpace: 'nowrap',
-                                                            },
-                                                        }}
-                                                    />
-                                                    <Tooltip title="Đưa lên trên">
-                                                        <span>
-                                                            <IconButton
-                                                                size="small"
-                                                                onClick={() => handleMoveField(idx, -1)}
-                                                                disabled={idx === 0}
-                                                            >
-                                                                <ArrowUpwardIcon fontSize="small" />
-                                                            </IconButton>
-                                                        </span>
-                                                    </Tooltip>
-                                                    <Tooltip title="Đưa xuống dưới">
-                                                        <span>
-                                                            <IconButton
-                                                                size="small"
-                                                                onClick={() => handleMoveField(idx, 1)}
-                                                                disabled={idx === fields.length - 1}
-                                                            >
-                                                                <ArrowDownwardIcon fontSize="small" />
-                                                            </IconButton>
-                                                        </span>
-                                                    </Tooltip>
-                                                    <Tooltip
-                                                        title={
-                                                            isSys
-                                                                ? 'Ẩn/Xóa trường này khỏi cấu hình'
-                                                                : 'Xóa trường dữ liệu này'
-                                                        }
+                                        {builtInFields.length > 0 && (
+                                            <Tooltip>
+                                                <TooltipTrigger asChild>
+                                                    <Button
+                                                        type="button"
+                                                        variant="outline"
+                                                        size="sm"
+                                                        onClick={handleResetBuiltInFields}
+                                                        className="border-amber-300 text-amber-700 hover:bg-warning-soft hover:text-amber-800"
                                                     >
-                                                        <IconButton
-                                                            size="small"
-                                                            color="error"
-                                                            onClick={() => handleRemoveField(idx)}
-                                                        >
-                                                            <DeleteOutlineIcon fontSize="small" />
-                                                        </IconButton>
-                                                    </Tooltip>
-                                                </Stack>
-                                            </Stack>
+                                                        <RotateCcw className="size-4" aria-hidden="true" />
+                                                        Khôi phục gốc
+                                                    </Button>
+                                                </TooltipTrigger>
+                                                <TooltipContent>
+                                                    Khôi phục lại danh sách các trường mặc định của biểu mẫu gốc
+                                                </TooltipContent>
+                                            </Tooltip>
+                                        )}
 
-                                            <Grid container spacing={1.5} alignItems="flex-start">
-                                                <Grid item xs={12} sm={5}>
-                                                    <TextField
-                                                        label="Tên hiển thị (Label)"
-                                                        value={field.label || ''}
-                                                        onChange={(e) =>
-                                                            handleFieldChange(idx, 'label', e.target.value)
-                                                        }
-                                                        size="small"
-                                                        fullWidth
-                                                        placeholder="Ví dụ: Số tiền thanh toán"
-                                                    />
-                                                </Grid>
-                                                <Grid item xs={12} sm={3.5}>
-                                                    <TextField
-                                                        label="Mã trường (Key)"
-                                                        value={field.name || ''}
-                                                        onChange={(e) =>
-                                                            handleFieldChange(idx, 'name', e.target.value)
-                                                        }
-                                                        size="small"
-                                                        fullWidth
-                                                        disabled={isSys}
-                                                        placeholder="so_tien (không dấu)"
-                                                    />
-                                                </Grid>
-                                                <Grid item xs={12} sm={3.5}>
-                                                    <FormControl fullWidth size="small">
-                                                        <InputLabel>Kiểu dữ liệu</InputLabel>
-                                                        <Select
-                                                            label="Kiểu dữ liệu"
-                                                            value={field.type || 'text'}
-                                                            disabled={isSys && field.type === 'table'}
-                                                            onChange={(e) =>
-                                                                handleFieldChange(idx, 'type', e.target.value)
-                                                            }
-                                                        >
-                                                            <MenuItem value="text">Văn bản ngắn</MenuItem>
-                                                            <MenuItem value="textarea">Văn bản dài</MenuItem>
-                                                            <MenuItem value="number">Số / Tiền tệ</MenuItem>
-                                                            <MenuItem value="date">Ngày tháng (DD/MM/YYYY)</MenuItem>
-                                                            <MenuItem value="datetime">Ngày & Giờ (DD/MM/YYYY HH:mm)</MenuItem>
-                                                            <MenuItem value="select">Danh sách chọn</MenuItem>
-                                                            <MenuItem value="checkbox">Đánh dấu (Có/Không)</MenuItem>
-                                                            <MenuItem value="table">Bảng danh mục chi tiết</MenuItem>
-                                                        </Select>
-                                                    </FormControl>
-                                                </Grid>
+                                        <Button type="button" size="sm" onClick={handleAddField}>
+                                            <Plus className="size-4" aria-hidden="true" />
+                                            Thêm Trường Dữ Liệu
+                                        </Button>
+                                    </div>
+                                </div>
 
-                                                {field.type === 'select' && (
-                                                    <Grid item xs={12}>
-                                                        <Box
-                                                            sx={{
-                                                                p: 1.5,
-                                                                borderRadius: 2,
-                                                                bgcolor: '#F8FAFC',
-                                                                border: '1px dashed #CBD5E1',
-                                                            }}
-                                                        >
-                                                            <Typography
-                                                                variant="caption"
-                                                                fontWeight="700"
-                                                                sx={{ color: '#334155', display: 'block', mb: 1 }}
-                                                            >
-                                                                Danh sách các lựa chọn của "{field.label || field.name}" (Bấm X để xóa hoặc thêm lựa chọn mới bên dưới):
-                                                            </Typography>
-                                                            <Box
-                                                                sx={{
-                                                                    display: 'flex',
-                                                                    flexWrap: 'wrap',
-                                                                    gap: 0.8,
-                                                                    mb: 1.2,
-                                                                }}
-                                                            >
-                                                                {(Array.isArray(field.options)
-                                                                    ? field.options
-                                                                    : typeof field.options === 'string'
-                                                                    ? field.options
-                                                                          .split(',')
-                                                                          .map((s) => s.trim())
-                                                                          .filter(Boolean)
-                                                                    : []
-                                                                ).map((opt: string, optIdx: number, arr: string[]) => (
-                                                                    <Chip
-                                                                        key={`${opt}-${optIdx}`}
-                                                                        label={opt}
-                                                                        size="small"
-                                                                        onDelete={() => {
-                                                                            const nextOpts = arr.filter(
-                                                                                (_, i) => i !== optIdx,
-                                                                            );
-                                                                            handleFieldChange(idx, 'options', nextOpts);
-                                                                        }}
-                                                                        sx={{
-                                                                            fontWeight: 600,
-                                                                            bgcolor: '#EFF6FF',
-                                                                            color: '#1E40AF',
-                                                                            border: '1px solid #BFDBFE',
-                                                                        }}
-                                                                    />
-                                                                ))}
-                                                            </Box>
-                                                            <Stack direction="row" spacing={1}>
-                                                                <TextField
-                                                                    size="small"
-                                                                    fullWidth
-                                                                    placeholder="Nhập tên lựa chọn / lý do mới rồi nhấn Enter (hoặc cách nhau bởi dấu phẩy)..."
-                                                                    value={newOptionInputs[idx] ?? ''}
-                                                                    onChange={(e) =>
-                                                                        setNewOptionInputs((prev) => ({
-                                                                            ...prev,
-                                                                            [idx]: e.target.value,
-                                                                        }))
-                                                                    }
-                                                                    onKeyDown={(e) => {
-                                                                        if (e.key === 'Enter') {
-                                                                            e.preventDefault();
-                                                                            const rawInput = (
-                                                                                newOptionInputs[idx] || ''
-                                                                            ).trim();
-                                                                            if (!rawInput) return;
-                                                                            const currentArr = Array.isArray(
-                                                                                field.options,
-                                                                            )
-                                                                                ? field.options
-                                                                                : typeof field.options === 'string'
-                                                                                ? field.options
-                                                                                      .split(',')
-                                                                                      .map((s) => s.trim())
-                                                                                      .filter(Boolean)
-                                                                                : [];
-                                                                            const toAdd = rawInput
-                                                                                .split(',')
-                                                                                .map((s) => s.trim())
-                                                                                .filter(
-                                                                                    (s) =>
-                                                                                        Boolean(s) &&
-                                                                                        !currentArr.includes(s),
-                                                                                );
-                                                                            if (toAdd.length > 0) {
-                                                                                handleFieldChange(idx, 'options', [
-                                                                                    ...currentArr,
-                                                                                    ...toAdd,
-                                                                                ]);
-                                                                            }
-                                                                            setNewOptionInputs((prev) => ({
-                                                                                ...prev,
-                                                                                [idx]: '',
-                                                                            }));
-                                                                        }
-                                                                    }}
-                                                                    sx={{ bgcolor: '#FFFFFF' }}
-                                                                />
-                                                                <Button
-                                                                    variant="outlined"
-                                                                    size="small"
-                                                                    startIcon={<AddIcon />}
-                                                                    onClick={() => {
-                                                                        const rawInput = (
-                                                                            newOptionInputs[idx] || ''
-                                                                        ).trim();
-                                                                        if (!rawInput) return;
-                                                                        const currentArr = Array.isArray(field.options)
-                                                                            ? field.options
-                                                                            : typeof field.options === 'string'
-                                                                            ? field.options
-                                                                                  .split(',')
-                                                                                  .map((s) => s.trim())
-                                                                                  .filter(Boolean)
-                                                                            : [];
-                                                                        const toAdd = rawInput
-                                                                            .split(',')
-                                                                            .map((s) => s.trim())
-                                                                            .filter(
-                                                                                (s) =>
-                                                                                    Boolean(s) &&
-                                                                                    !currentArr.includes(s),
-                                                                            );
-                                                                        if (toAdd.length > 0) {
-                                                                            handleFieldChange(idx, 'options', [
-                                                                                ...currentArr,
-                                                                                ...toAdd,
-                                                                            ]);
-                                                                        }
-                                                                        setNewOptionInputs((prev) => ({
-                                                                            ...prev,
-                                                                            [idx]: '',
-                                                                        }));
-                                                                    }}
-                                                                    sx={{ whiteSpace: 'nowrap', px: 2 }}
-                                                                >
-                                                                    Thêm mục chọn
-                                                                </Button>
-                                                            </Stack>
-                                                        </Box>
-                                                    </Grid>
-                                                )}
-                                            </Grid>
-                                        </Paper>
-                                    );
-                                })}
-                            </Stack>
-                        )}
-                    </Box>
-                )}
+                                {builtInFields.length > 0 && (
+                                    <Alert className="mb-4 rounded-lg border-sky-200 bg-info-soft text-sky-900">
+                                        <Info className="size-4 text-info" aria-hidden="true" />
+                                        <AlertDescription className="inline text-sky-900">
+                                            Biểu mẫu <strong>{requestType?.name}</strong> có sẵn{' '}
+                                            <strong>{builtInFields.length} trường chuẩn</strong> (đánh dấu{' '}
+                                            <Badge
+                                                variant="secondary"
+                                                className="mx-1 inline-flex h-5 bg-white/80 text-xs font-bold text-slate-700"
+                                            >
+                                                Trường hệ thống
+                                            </Badge>
+                                            ). Bạn có thể bấm <strong>"+ Thêm Trường Dữ Liệu"</strong> để gắn thêm các ô nhập liệu bổ sung vào cuối Form tạo đề nghị này.
+                                        </AlertDescription>
+                                    </Alert>
+                                )}
 
-                {/* TAB 2: CẤU HÌNH LUỒNG DUYỆT */}
-                {activeTab === 2 && (
-                    <Box>
-                        <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
-                            <Box>
-                                <Typography variant="subtitle1" fontWeight="bold" sx={{ color: '#0F172A' }}>
-                                    Thiết Lập Các Cấp Phê Duyệt
-                                </Typography>
-                                <Typography variant="caption" color="text.secondary">
-                                    Thứ tự duyệt tự động luân chuyển từ Cấp 1 đến cấp cuối cùng
-                                </Typography>
-                            </Box>
-                            <Button variant="contained" startIcon={<AddIcon />} onClick={handleAddStep} size="small">
-                                Thêm Cấp Duyệt
-                            </Button>
-                        </Box>
-
-                        <Stack spacing={2}>
-                            {steps.map((step, idx) => (
-                                <Paper
-                                    key={idx}
-                                    elevation={0}
-                                    sx={{
-                                        p: 2,
-                                        border: '1px solid #CBD5E1',
-                                        borderRadius: 2.5,
-                                        backgroundColor: '#FFFFFF',
-                                    }}
-                                >
-                                    <Grid container spacing={2} alignItems="center">
-                                        <Grid item xs={12} sm={3.5}>
-                                            <TextField
-                                                label={`Cấp ${idx + 1} - Tiêu đề`}
-                                                value={step.title || ''}
-                                                onChange={(e) => handleStepChange(idx, 'title', e.target.value)}
-                                                size="small"
-                                                fullWidth
-                                            />
-                                        </Grid>
-
-                                        <Grid item xs={12} sm={4}>
-                                            <FormControl fullWidth size="small">
-                                                <InputLabel>Đối tượng phê duyệt</InputLabel>
-                                                <Select
-                                                    label="Đối tượng phê duyệt"
-                                                    value={step.approver_type || 'DIRECT_MANAGER'}
-                                                    onChange={(e) =>
-                                                        handleStepChange(idx, 'approver_type', e.target.value)
+                                {fields.length === 0 ? (
+                                    <div className="rounded-lg border border-dashed border-slate-300 bg-card p-8 text-center">
+                                        <p className="mb-3 text-sm text-muted-foreground">
+                                            Chưa có trường dữ liệu nào cho biểu mẫu này.
+                                        </p>
+                                        <Button type="button" variant="outline" onClick={handleAddField}>
+                                            <Plus className="size-4" aria-hidden="true" />
+                                            Thêm Trường Đầu Tiên
+                                        </Button>
+                                    </div>
+                                ) : (
+                                    <div className="space-y-3">
+                                        {fields.map((field, idx) => {
+                                            const isSys = !!field.isSystemField;
+                                            const optionList = parseSelectOptions(field.options);
+                                            return (
+                                                <div
+                                                    key={idx}
+                                                    className={
+                                                        isSys
+                                                            ? 'rounded-xl border border-border bg-muted p-4'
+                                                            : 'rounded-xl border border-blue-200 bg-card p-4'
                                                     }
                                                 >
-                                                    {APPROVER_TYPES.map((t) => (
-                                                        <MenuItem key={t.value} value={t.value}>
-                                                            {t.label}
-                                                        </MenuItem>
-                                                    ))}
-                                                </Select>
-                                            </FormControl>
-                                        </Grid>
+                                                    <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                                                        <div className="flex flex-wrap items-center gap-2">
+                                                            <Badge
+                                                                variant="secondary"
+                                                                className={
+                                                                    isSys
+                                                                        ? 'h-5.5 bg-slate-200 font-bold text-slate-700'
+                                                                        : 'h-5.5 bg-blue-100 font-bold text-blue-700'
+                                                                }
+                                                            >
+                                                                #{idx + 1}
+                                                            </Badge>
+                                                            {isSys ? (
+                                                                <Badge
+                                                                    variant="outline"
+                                                                    className="h-5.5 border-slate-300 text-xs text-slate-600"
+                                                                >
+                                                                    <Lock className="size-3" aria-hidden="true" />
+                                                                    Trường hệ thống (Có sẵn trong Form)
+                                                                </Badge>
+                                                            ) : (
+                                                                <Badge className="h-5.5 text-xs">
+                                                                    Trường tùy chỉnh bổ sung
+                                                                </Badge>
+                                                            )}
+                                                        </div>
 
-                                        {step.approver_type === 'SPECIFIC_USER' && (
-                                            <Grid item xs={12} sm={3}>
-                                                <FormControl fullWidth size="small">
-                                                    <InputLabel>Chọn nhân sự duyệt</InputLabel>
-                                                    <Select
-                                                        label="Chọn nhân sự duyệt"
-                                                        value={step.user_id || ''}
+                                                        <div className="flex items-center gap-1">
+                                                            <div className="mr-2 flex items-center gap-2">
+                                                                <Switch
+                                                                    id={`field-required-${idx}`}
+                                                                    size="sm"
+                                                                    checked={!!field.required}
+                                                                    onCheckedChange={(checked) =>
+                                                                        handleFieldChange(idx, 'required', checked)
+                                                                    }
+                                                                />
+                                                                <Label
+                                                                    htmlFor={`field-required-${idx}`}
+                                                                    className="cursor-pointer text-xs font-semibold whitespace-nowrap"
+                                                                >
+                                                                    Bắt buộc
+                                                                </Label>
+                                                            </div>
+
+                                                            <Tooltip>
+                                                                <TooltipTrigger asChild>
+                                                                    <span className="inline-flex">
+                                                                        <Button
+                                                                            type="button"
+                                                                            variant="ghost"
+                                                                            size="icon-sm"
+                                                                            aria-label="Đưa lên trên"
+                                                                            onClick={() => handleMoveField(idx, -1)}
+                                                                            disabled={idx === 0}
+                                                                        >
+                                                                            <ArrowUp className="size-4" aria-hidden="true" />
+                                                                        </Button>
+                                                                    </span>
+                                                                </TooltipTrigger>
+                                                                <TooltipContent>Đưa lên trên</TooltipContent>
+                                                            </Tooltip>
+
+                                                            <Tooltip>
+                                                                <TooltipTrigger asChild>
+                                                                    <span className="inline-flex">
+                                                                        <Button
+                                                                            type="button"
+                                                                            variant="ghost"
+                                                                            size="icon-sm"
+                                                                            aria-label="Đưa xuống dưới"
+                                                                            onClick={() => handleMoveField(idx, 1)}
+                                                                            disabled={idx === fields.length - 1}
+                                                                        >
+                                                                            <ArrowDown className="size-4" aria-hidden="true" />
+                                                                        </Button>
+                                                                    </span>
+                                                                </TooltipTrigger>
+                                                                <TooltipContent>Đưa xuống dưới</TooltipContent>
+                                                            </Tooltip>
+
+                                                            <Tooltip>
+                                                                <TooltipTrigger asChild>
+                                                                    <Button
+                                                                        type="button"
+                                                                        variant="ghost"
+                                                                        size="icon-sm"
+                                                                        aria-label={
+                                                                            isSys
+                                                                                ? 'Ẩn/Xóa trường này khỏi cấu hình'
+                                                                                : 'Xóa trường dữ liệu này'
+                                                                        }
+                                                                        className="text-destructive hover:bg-danger-soft hover:text-destructive"
+                                                                        onClick={() => handleRemoveField(idx)}
+                                                                    >
+                                                                        <Trash2 className="size-4" aria-hidden="true" />
+                                                                    </Button>
+                                                                </TooltipTrigger>
+                                                                <TooltipContent>
+                                                                    {isSys
+                                                                        ? 'Ẩn/Xóa trường này khỏi cấu hình'
+                                                                        : 'Xóa trường dữ liệu này'}
+                                                                </TooltipContent>
+                                                            </Tooltip>
+                                                        </div>
+                                                    </div>
+
+                                                    <div className="grid grid-cols-1 items-start gap-3 sm:grid-cols-[5fr_3.5fr_3.5fr]">
+                                                        <div className="space-y-1">
+                                                            <Label className="text-xs">Tên hiển thị (Label)</Label>
+                                                            <Input
+                                                                value={field.label || ''}
+                                                                onChange={(e) =>
+                                                                    handleFieldChange(idx, 'label', e.target.value)
+                                                                }
+                                                                placeholder="Ví dụ: Số tiền thanh toán"
+                                                                className="h-8 bg-card text-sm"
+                                                            />
+                                                        </div>
+
+                                                        <div className="space-y-1">
+                                                            <Label className="text-xs">Mã trường (Key)</Label>
+                                                            <Input
+                                                                value={field.name || ''}
+                                                                onChange={(e) =>
+                                                                    handleFieldChange(idx, 'name', e.target.value)
+                                                                }
+                                                                disabled={isSys}
+                                                                placeholder="so_tien (không dấu)"
+                                                                className="h-8 bg-card text-sm"
+                                                            />
+                                                        </div>
+
+                                                        <div className="space-y-1">
+                                                            <Label className="text-xs">Kiểu dữ liệu</Label>
+                                                            <Select
+                                                                value={field.type || 'text'}
+                                                                disabled={isSys && field.type === 'table'}
+                                                                onValueChange={(val) =>
+                                                                    handleFieldChange(idx, 'type', val)
+                                                                }
+                                                            >
+                                                                <SelectTrigger size="sm" className="w-full bg-card">
+                                                                    <SelectValue />
+                                                                </SelectTrigger>
+                                                                <SelectContent>
+                                                                    <SelectItem value="text">Văn bản ngắn</SelectItem>
+                                                                    <SelectItem value="textarea">Văn bản dài</SelectItem>
+                                                                    <SelectItem value="number">Số / Tiền tệ</SelectItem>
+                                                                    <SelectItem value="date">Ngày tháng (DD/MM/YYYY)</SelectItem>
+                                                                    <SelectItem value="datetime">Ngày &amp; Giờ (DD/MM/YYYY HH:mm)</SelectItem>
+                                                                    <SelectItem value="select">Danh sách chọn</SelectItem>
+                                                                    <SelectItem value="checkbox">Đánh dấu (Có/Không)</SelectItem>
+                                                                    <SelectItem value="table">Bảng danh mục chi tiết</SelectItem>
+                                                                </SelectContent>
+                                                            </Select>
+                                                        </div>
+
+                                                        {field.type === 'select' && (
+                                                            <div className="col-span-full rounded-lg border border-dashed border-slate-300 bg-muted p-3">
+                                                                <p className="mb-2 text-xs font-bold text-slate-700">
+                                                                    Danh sách các lựa chọn của &quot;{field.label || field.name}&quot; (Bấm X để xóa hoặc thêm lựa chọn mới bên dưới):
+                                                                </p>
+                                                                <div className="mb-2.5 flex flex-wrap gap-1.5">
+                                                                    {optionList.map((opt: string, optIdx: number, arr: string[]) => (
+                                                                        <Badge
+                                                                            key={`${opt}-${optIdx}`}
+                                                                            variant="outline"
+                                                                            className="gap-1 border-blue-200 bg-blue-50 pr-1 font-semibold text-blue-800"
+                                                                        >
+                                                                            <span>{opt}</span>
+                                                                            <button
+                                                                                type="button"
+                                                                                aria-label={`Xóa lựa chọn ${opt}`}
+                                                                                onClick={() => {
+                                                                                    const nextOpts = arr.filter(
+                                                                                        (_, i) => i !== optIdx,
+                                                                                    );
+                                                                                    handleFieldChange(idx, 'options', nextOpts);
+                                                                                }}
+                                                                                className="ml-0.5 rounded-full p-0.5 text-blue-600 transition-colors hover:bg-blue-200 hover:text-blue-900"
+                                                                            >
+                                                                                <X className="size-3" aria-hidden="true" />
+                                                                            </button>
+                                                                        </Badge>
+                                                                    ))}
+                                                                </div>
+                                                                <div className="flex gap-2">
+                                                                    <Input
+                                                                        placeholder="Nhập tên lựa chọn / lý do mới rồi nhấn Enter (hoặc cách nhau bởi dấu phẩy)..."
+                                                                        value={newOptionInputs[idx] ?? ''}
+                                                                        onChange={(e) =>
+                                                                            setNewOptionInputs((prev) => ({
+                                                                                ...prev,
+                                                                                [idx]: e.target.value,
+                                                                            }))
+                                                                        }
+                                                                        onKeyDown={(e) => {
+                                                                            if (e.key === 'Enter') {
+                                                                                e.preventDefault();
+                                                                                handleAddOptionToField(idx, field);
+                                                                            }
+                                                                        }}
+                                                                        className="h-8 flex-1 bg-card text-sm"
+                                                                    />
+                                                                    <Button
+                                                                        type="button"
+                                                                        variant="outline"
+                                                                        size="sm"
+                                                                        onClick={() => handleAddOptionToField(idx, field)}
+                                                                        className="px-3 whitespace-nowrap"
+                                                                    >
+                                                                        <Plus className="size-4" aria-hidden="true" />
+                                                                        Thêm mục chọn
+                                                                    </Button>
+                                                                </div>
+                                                            </div>
+                                                        )}
+                                                    </div>
+                                                </div>
+                                            );
+                                        })}
+                                    </div>
+                                )}
+                            </div>
+                        )}
+
+                        {/* TAB 2: CẤU HÌNH LUỒNG DUYỆT */}
+                        {activeTab === 2 && (
+                            <div>
+                                <div className="mb-4 flex items-center justify-between gap-3">
+                                    <div>
+                                        <h3 className="text-base font-bold text-foreground">
+                                            Thiết Lập Các Cấp Phê Duyệt
+                                        </h3>
+                                        <p className="text-xs text-muted-foreground">
+                                            Thứ tự duyệt tự động luân chuyển từ Cấp 1 đến cấp cuối cùng
+                                        </p>
+                                    </div>
+                                    <Button type="button" size="sm" onClick={handleAddStep}>
+                                        <Plus className="size-4" aria-hidden="true" />
+                                        Thêm Cấp Duyệt
+                                    </Button>
+                                </div>
+
+                                <div className="space-y-4">
+                                    {steps.map((step, idx) => (
+                                        <div
+                                            key={idx}
+                                            className="rounded-xl border border-slate-300 bg-card p-4"
+                                        >
+                                            <div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-12">
+                                                <div className="space-y-1 sm:col-span-3">
+                                                    <Label className="text-xs">{`Cấp ${idx + 1} - Tiêu đề`}</Label>
+                                                    <Input
+                                                        value={step.title || ''}
                                                         onChange={(e) =>
-                                                            handleStepChange(idx, 'user_id', e.target.value)
+                                                            handleStepChange(idx, 'title', e.target.value)
+                                                        }
+                                                        className="h-8 text-sm"
+                                                    />
+                                                </div>
+
+                                                <div className="space-y-1 sm:col-span-4">
+                                                    <Label className="text-xs">Đối tượng phê duyệt</Label>
+                                                    <Select
+                                                        value={step.approver_type || 'DIRECT_MANAGER'}
+                                                        onValueChange={(val) =>
+                                                            handleStepChange(idx, 'approver_type', val)
                                                         }
                                                     >
-                                                        {users.map((u) => (
-                                                            <MenuItem key={u.id} value={u.id}>
-                                                                {u.name} ({u.employee_code || u.email})
-                                                            </MenuItem>
-                                                        ))}
+                                                        <SelectTrigger size="sm" className="w-full bg-card">
+                                                            <SelectValue />
+                                                        </SelectTrigger>
+                                                        <SelectContent>
+                                                            {APPROVER_TYPES.map((t) => (
+                                                                <SelectItem key={t.value} value={t.value}>
+                                                                    {t.label}
+                                                                </SelectItem>
+                                                            ))}
+                                                        </SelectContent>
                                                     </Select>
-                                                </FormControl>
-                                            </Grid>
-                                        )}
+                                                </div>
 
-                                        {step.approver_type === 'ROLE' && (
-                                            <Grid item xs={12} sm={3}>
-                                                <FormControl fullWidth size="small">
-                                                    <InputLabel>Chọn vai trò hệ thống</InputLabel>
-                                                    <Select
-                                                        label="Chọn vai trò hệ thống"
-                                                        value={step.role_code || ''}
-                                                        onChange={(e) =>
-                                                            handleStepChange(idx, 'role_code', e.target.value)
-                                                        }
+                                                {step.approver_type === 'SPECIFIC_USER' && (
+                                                    <div className="space-y-1 sm:col-span-3">
+                                                        <Label className="text-xs">Chọn nhân sự duyệt</Label>
+                                                        <Select
+                                                            value={
+                                                                step.user_id != null && step.user_id !== ''
+                                                                    ? String(step.user_id)
+                                                                    : undefined
+                                                            }
+                                                            onValueChange={(val) => {
+                                                                const targetUser = users.find(
+                                                                    (u) => String(u.id) === val,
+                                                                );
+                                                                handleStepChange(
+                                                                    idx,
+                                                                    'user_id',
+                                                                    targetUser ? targetUser.id : val,
+                                                                );
+                                                            }}
+                                                        >
+                                                            <SelectTrigger size="sm" className="w-full bg-card">
+                                                                <SelectValue placeholder="Chọn nhân sự duyệt" />
+                                                            </SelectTrigger>
+                                                            <SelectContent>
+                                                                {users
+                                                                    .filter((u) => u.id != null && String(u.id) !== '')
+                                                                    .map((u) => (
+                                                                        <SelectItem key={u.id} value={String(u.id)}>
+                                                                            {u.name} ({u.employee_code || u.email})
+                                                                        </SelectItem>
+                                                                    ))}
+                                                            </SelectContent>
+                                                        </Select>
+                                                    </div>
+                                                )}
+
+                                                {step.approver_type === 'ROLE' && (
+                                                    <div className="space-y-1 sm:col-span-3">
+                                                        <Label className="text-xs">Chọn vai trò hệ thống</Label>
+                                                        <Select
+                                                            value={step.role_code || undefined}
+                                                            onValueChange={(val) =>
+                                                                handleStepChange(idx, 'role_code', val)
+                                                            }
+                                                        >
+                                                            <SelectTrigger size="sm" className="w-full bg-card">
+                                                                <SelectValue placeholder="Chọn vai trò hệ thống" />
+                                                            </SelectTrigger>
+                                                            <SelectContent>
+                                                                {roles
+                                                                    .filter((r) => Boolean(r.code))
+                                                                    .map((r) => (
+                                                                        <SelectItem key={r.code} value={r.code}>
+                                                                            {r.name} ({r.code})
+                                                                        </SelectItem>
+                                                                    ))}
+                                                            </SelectContent>
+                                                        </Select>
+                                                    </div>
+                                                )}
+
+                                                {step.approver_type === 'FUNCTIONAL_LEADER' && (
+                                                    <div className="space-y-1 sm:col-span-3">
+                                                        <Label className="text-xs">Phòng ban phụ trách</Label>
+                                                        <Select
+                                                            value={step.department || undefined}
+                                                            onValueChange={(val) =>
+                                                                handleStepChange(idx, 'department', val)
+                                                            }
+                                                        >
+                                                            <SelectTrigger size="sm" className="w-full bg-card">
+                                                                <SelectValue placeholder="Chọn phòng ban" />
+                                                            </SelectTrigger>
+                                                            <SelectContent>
+                                                                {departments.filter(Boolean).map((dept) => (
+                                                                    <SelectItem key={dept} value={dept}>
+                                                                        {dept}
+                                                                    </SelectItem>
+                                                                ))}
+                                                            </SelectContent>
+                                                        </Select>
+                                                    </div>
+                                                )}
+
+                                                <div className="flex items-center justify-end gap-1 sm:col-span-2 sm:col-start-11">
+                                                    <Button
+                                                        type="button"
+                                                        variant="ghost"
+                                                        size="icon-sm"
+                                                        aria-label="Chuyển lên"
+                                                        onClick={() => handleMoveStep(idx, -1)}
+                                                        disabled={idx === 0}
                                                     >
-                                                        {roles.map((r) => (
-                                                            <MenuItem key={r.code} value={r.code}>
-                                                                {r.name} ({r.code})
-                                                            </MenuItem>
-                                                        ))}
-                                                    </Select>
-                                                </FormControl>
-                                            </Grid>
-                                        )}
-
-                                        {step.approver_type === 'FUNCTIONAL_LEADER' && (
-                                            <Grid item xs={12} sm={3}>
-                                                <FormControl fullWidth size="small">
-                                                    <InputLabel>Phòng ban phụ trách</InputLabel>
-                                                    <Select
-                                                        label="Phòng ban phụ trách"
-                                                        value={step.department || ''}
-                                                        onChange={(e) =>
-                                                            handleStepChange(idx, 'department', e.target.value)
-                                                        }
+                                                        <ArrowUp className="size-4" aria-hidden="true" />
+                                                    </Button>
+                                                    <Button
+                                                        type="button"
+                                                        variant="ghost"
+                                                        size="icon-sm"
+                                                        aria-label="Chuyển xuống"
+                                                        onClick={() => handleMoveStep(idx, 1)}
+                                                        disabled={idx === steps.length - 1}
                                                     >
-                                                        {departments.map((dept) => (
-                                                            <MenuItem key={dept} value={dept}>
-                                                                {dept}
-                                                            </MenuItem>
-                                                        ))}
-                                                    </Select>
-                                                </FormControl>
-                                            </Grid>
-                                        )}
+                                                        <ArrowDown className="size-4" aria-hidden="true" />
+                                                    </Button>
+                                                    <Button
+                                                        type="button"
+                                                        variant="ghost"
+                                                        size="icon-sm"
+                                                        aria-label="Xóa cấp duyệt"
+                                                        className="text-destructive hover:bg-danger-soft hover:text-destructive"
+                                                        onClick={() => handleRemoveStep(idx)}
+                                                    >
+                                                        <Trash2 className="size-4" aria-hidden="true" />
+                                                    </Button>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    ))}
+                                </div>
+                            </div>
+                        )}
+                    </div>
+                </Tabs>
 
-                                        <Grid item xs={12} sm sx={{ textAlign: 'right' }}>
-                                            <IconButton
-                                                size="small"
-                                                onClick={() => handleMoveStep(idx, -1)}
-                                                disabled={idx === 0}
-                                            >
-                                                <ArrowUpwardIcon fontSize="small" />
-                                            </IconButton>
-                                            <IconButton
-                                                size="small"
-                                                onClick={() => handleMoveStep(idx, 1)}
-                                                disabled={idx === steps.length - 1}
-                                            >
-                                                <ArrowDownwardIcon fontSize="small" />
-                                            </IconButton>
-                                            <IconButton
-                                                size="small"
-                                                color="error"
-                                                onClick={() => handleRemoveStep(idx)}
-                                            >
-                                                <DeleteOutlineIcon fontSize="small" />
-                                            </IconButton>
-                                        </Grid>
-                                    </Grid>
-                                </Paper>
-                            ))}
-                        </Stack>
-                    </Box>
-                )}
+                <DialogFooter className="border-t border-border bg-muted px-6 py-4">
+                    <Button type="button" variant="ghost" onClick={onClose} disabled={saving}>
+                        Hủy Bỏ
+                    </Button>
+                    <Button type="button" onClick={handleSave} disabled={saving} className="min-w-[140px]">
+                        {saving ? 'Đang lưu...' : requestType ? 'Lưu Thay Đổi' : 'Tạo Loại Đề Nghị'}
+                    </Button>
+                </DialogFooter>
             </DialogContent>
-
-            <DialogActions sx={{ p: 2.5, backgroundColor: '#F8FAFC', borderTop: '1px solid #E2E8F0' }}>
-                <Button onClick={onClose} color="inherit" disabled={saving}>
-                    Hủy Bỏ
-                </Button>
-                <Button variant="contained" onClick={handleSave} disabled={saving} sx={{ minWidth: 140 }}>
-                    {saving ? 'Đang lưu...' : requestType ? 'Lưu Thay Đổi' : 'Tạo Loại Đề Nghị'}
-                </Button>
-            </DialogActions>
         </Dialog>
     );
 }

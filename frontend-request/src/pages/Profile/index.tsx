@@ -1,29 +1,18 @@
 import { useState } from 'react';
-import Paper from '@mui/material/Paper';
-import Stack from '@mui/material/Stack';
 import { useDispatch, useSelector } from 'react-redux';
-import Avatar from '@mui/material/Avatar';
-import { Button, Divider, Typography, Badge, TextField, Snackbar } from '@mui/material';
-import EditIcon from '@mui/icons-material/Edit';
-import { styled } from '@mui/material/styles';
-import { updateAvatarService } from '../../services/usersService';
-import { fetchUser } from '../../redux/slice/userSlice';
 import { useNavigate } from 'react-router-dom';
-import { changePasswordService } from '../../services/usersService';
-import Alert, { AlertColor } from '@mui/material/Alert';
+import { Pencil } from 'lucide-react';
+import { toast } from 'sonner';
 import { isStrongPassword } from 'validator';
-
-const VisuallyHiddenInput = styled('input')({
-    clip: 'rect(0 0 0 0)',
-    clipPath: 'inset(50%)',
-    height: 1,
-    overflow: 'hidden',
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    whiteSpace: 'nowrap',
-    width: 1,
-});
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Separator } from '@/components/ui/separator';
+import { updateAvatarService, changePasswordService } from '../../services/usersService';
+import { fetchUser } from '../../redux/slice/userSlice';
 
 function Profile() {
     const navigate = useNavigate();
@@ -32,36 +21,12 @@ function Profile() {
     const [passwordData, setPasswordData] = useState({
         currentPassword: '',
         newPassword: '',
-        confirmPassword: ''
+        confirmPassword: '',
     });
     const [error, setError] = useState<Record<string, string>>({});
-    const [notification, setNotification] = useState<{
-        open: boolean;
-        message: string;
-        severity: AlertColor;
-    }>({
-        open: false,
-        message: '',
-        severity: 'success' // 'success', 'error', 'warning', 'info'
-    });
 
-    const showNotification = (message: string, severity: AlertColor = 'success') => {
-        setNotification({
-            open: true,
-            message,
-            severity
-        });
-    };
-
-    const hideNotification = () => {
-        setNotification(prev => ({
-            ...prev,
-            open: false
-        }));
-    };
-
-    const handleChangeAvatar = async (e: any) => {
-        const file = e.target.files[0];
+    const handleChangeAvatar = async (e: React.ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0];
         if (file) {
             const formData = new FormData();
             formData.append('avatar', file);
@@ -70,22 +35,22 @@ function Profile() {
             try {
                 await updateAvatarService(formData);
                 await dispatch(fetchUser() as any);
-            } catch (error: any) {
-                alert('Cập nhật ảnh đại diện thất bại: ' + error.message);
-                console.error('Error updating avatar:', error);
+            } catch (err: any) {
+                toast.error('Cập nhật ảnh đại diện thất bại: ' + err.message);
+                console.error('Error updating avatar:', err);
             }
         }
     };
 
-    const handlePasswordChange = (field: string) => (event: any) => {
+    const handlePasswordChange = (field: string) => (event: React.ChangeEvent<HTMLInputElement>) => {
         setPasswordData({
             ...passwordData,
-            [field]: event.target.value
+            [field]: event.target.value,
         });
 
         setError({
             ...error,
-            [field]: ''
+            [field]: '',
         });
     };
 
@@ -94,36 +59,39 @@ function Profile() {
 
         if (!currentPassword) {
             setError({
-                currentPassword: 'Vui lòng nhập mật khẩu hiện tại'
+                currentPassword: 'Vui lòng nhập mật khẩu hiện tại',
             });
             return;
         }
 
-        if( !newPassword ) {
+        if (!newPassword) {
             setError({
                 ...error,
-                newPassword: 'Vui lòng nhập mật khẩu mới'
+                newPassword: 'Vui lòng nhập mật khẩu mới',
             });
             return;
         }
-        if (!isStrongPassword(newPassword, {
-            minLength: 8,
-            minLowercase: 1,
-            minUppercase: 1,
-            minNumbers: 1,
-            minSymbols: 1
-        })) {
+        if (
+            !isStrongPassword(newPassword, {
+                minLength: 8,
+                minLowercase: 1,
+                minUppercase: 1,
+                minNumbers: 1,
+                minSymbols: 1,
+            })
+        ) {
             setError({
                 ...error,
-                newPassword: 'Mật khẩu mới phải có ít nhất 8 ký tự, bao gồm chữ hoa, chữ thường, số và ký tự đặc biệt'
+                newPassword:
+                    'Mật khẩu mới phải có ít nhất 8 ký tự, bao gồm chữ hoa, chữ thường, số và ký tự đặc biệt',
             });
             return;
         }
 
-        if(newPassword === currentPassword) {
+        if (newPassword === currentPassword) {
             setError({
                 ...error,
-                newPassword: 'Mật khẩu mới không được trùng với mật khẩu hiện tại'
+                newPassword: 'Mật khẩu mới không được trùng với mật khẩu hiện tại',
             });
             return;
         }
@@ -131,7 +99,7 @@ function Profile() {
         if (newPassword !== confirmPassword) {
             setError({
                 ...error,
-                confirmPassword: 'Mật khẩu mới và xác nhận mật khẩu không khớp'
+                confirmPassword: 'Mật khẩu mới và xác nhận mật khẩu không khớp',
             });
             return;
         }
@@ -140,25 +108,22 @@ function Profile() {
             const result = await changePasswordService({
                 id: user.id,
                 currentPassword,
-                newPassword
+                newPassword,
             });
             if (result) {
-                // Success notification
-                showNotification('Mật khẩu đã được cập nhật thành công!', 'success');
+                toast.success('Mật khẩu đã được cập nhật thành công!');
                 setPasswordData({
                     currentPassword: '',
                     newPassword: '',
-                    confirmPassword: ''
+                    confirmPassword: '',
                 });
                 setError({});
             } else {
-                // Error notification
-                showNotification('Cập nhật mật khẩu thất bại. Vui lòng thử lại!', 'error');
+                toast.error('Cập nhật mật khẩu thất bại. Vui lòng thử lại!');
             }
-        } catch (error) {
-            let errorMessage = error.message || 'Đã xảy ra lỗi khi cập nhật mật khẩu';
-            // Error notification
-            showNotification(errorMessage, 'error');
+        } catch (err: any) {
+            const errorMessage = err?.message || 'Đã xảy ra lỗi khi cập nhật mật khẩu';
+            toast.error(errorMessage);
         }
     };
 
@@ -166,531 +131,224 @@ function Profile() {
         setPasswordData({
             currentPassword: '',
             newPassword: '',
-            confirmPassword: ''
+            confirmPassword: '',
         });
-        navigate('/'); // Redirect to home or another page
-        
+        navigate('/');
     };
 
     // Check if user exists before rendering
     if (!user) {
         return (
-            <Stack
-                sx={{
-                    width: '100%',
-                    height: '100vh',
-                    backgroundColor: 'rgba(0, 0, 0, 0.07)',
-                }}
-                justifyContent="center"
-                alignItems="center"
-            >
-                <Typography>Loading...</Typography>
-            </Stack>
+            <div className="flex h-screen w-full items-center justify-center bg-muted/50">
+                <p className="text-sm text-muted-foreground">Loading...</p>
+            </div>
         );
     }
 
+    const userInitial = (user.name || 'U').trim().charAt(0).toUpperCase();
+
     return (
-        <>
-            {/* Success/Error Notification */}
-            <Snackbar
-                open={notification.open}
-                autoHideDuration={4000}
-                onClose={hideNotification}
-                anchorOrigin={{ vertical: 'top', horizontal: 'right' }}
-                sx={{ mt: 8 }}
-            >
-                <Alert 
-                    onClose={hideNotification} 
-                    severity={notification.severity}
-                    sx={{ 
-                        width: '100%',
-                        minWidth: 300,
-                        fontSize: '14px',
-                        fontWeight: 'medium'
-                    }}
-                >
-                    {notification.message}
-                </Alert>
-            </Snackbar>
-
-            <Stack
-                sx={{
-                    width: '100%',
-                    height: 'auto',
-                    minHeight: '93vh',
-                    backgroundColor: 'rgba(0, 0, 0, 0.07)',
-                    p: { xs: 1, sm: 2, md: 3 },
-                }}
-                justifyContent="center"
-                alignItems="center"
-            >
-                <Paper 
-                    sx={{ 
-                        height: { xs: '95%', sm: '90%', md: '90%' }, 
-                        width: { xs: '98%', sm: '95%', md: '90%' }, 
-                        p: { xs: 2, sm: 3, md: 4 },
-                        overflow: 'auto'
-                    }}
-                >
-                    <Stack 
-                        direction={{ xs: 'column', lg: 'row' }} 
-                        spacing={{ xs: 3, sm: 4 }} 
-                        height="100%"
-                    >
-                        {/* Avatar & Basic Info */}
-                        <Stack
-                            alignItems="center"
-                            justifyContent="flex-start"
-                            spacing={2}
-                            sx={{ 
-                                width: { xs: '100%', lg: '35%' },
-                                minHeight: { xs: 'auto', lg: '100%' }
-                            }}
-                        >
-                            <Badge
-                                overlap="circular"
-                                anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
-                                badgeContent={
-                                    <Button
-                                        sx={{
-                                            minWidth: 0,
-                                            padding: { xs: 0.5, sm: 1 },
-                                            borderRadius: '50%',
-                                            backgroundColor: 'primary.main',
-                                            color: 'white',
-                                            width: { xs: 36, sm: 48 },
-                                            height: { xs: 36, sm: 48 },
-                                            display: 'flex',
-                                            alignItems: 'center',
-                                            justifyContent: 'center',
-                                            '&:hover': {
-                                                backgroundColor: 'primary.dark',
-                                            },
-                                        }}
-                                        component="label"
-                                    >
-                                        <EditIcon />
-                                        <VisuallyHiddenInput type="file" onChange={handleChangeAvatar} accept="image/*" />
-                                    </Button>
-                                }
-                            >
-                                <Avatar 
-                                    sx={{ 
-                                        width: { xs: 120, sm: 150, md: 200 }, 
-                                        height: { xs: 120, sm: 150, md: 200 } 
-                                    }} 
-                                    alt={user.name || 'User'} 
+        <div className="flex min-h-[93vh] w-full items-center justify-center bg-background p-2 sm:p-4 md:p-6">
+            <Card className="w-full max-w-6xl p-4 sm:p-6 md:p-8">
+                <div className="flex flex-col gap-6 lg:flex-row lg:gap-8">
+                    {/* Avatar & Basic Info */}
+                    <div className="flex w-full flex-col items-center gap-4 lg:w-[32%]">
+                        <div className="relative">
+                            <Avatar className="size-32 border-4 border-background shadow-md sm:size-40 md:size-48">
+                                <AvatarImage
                                     src={user.avatar}
+                                    alt={user.name || 'User'}
+                                    className="object-cover"
                                 />
-                            </Badge>
-                            <Divider
-                                sx={{
-                                    width: '100%',
-                                    marginY: 2,
-                                    borderColor: 'rgba(0, 0, 0, 0.8)',
-                                }}
-                            />
-                            <Typography 
-                                variant="h4" 
-                                fontWeight="bold" 
-                                textAlign="center" 
-                                sx={{ 
-                                    fontSize: { xs: '1.5rem', sm: '1.8rem', md: '2rem' },
-                                    wordBreak: 'break-word'
-                            }}
+                                <AvatarFallback className="bg-primary/10 text-4xl font-bold text-primary">
+                                    {userInitial}
+                                </AvatarFallback>
+                            </Avatar>
+                            <label
+                                aria-label="Cập nhật ảnh đại diện"
+                                className="absolute right-1 bottom-1 flex size-9 cursor-pointer items-center justify-center rounded-full bg-primary text-primary-foreground shadow-md transition-colors hover:bg-primary/90 sm:size-11"
                             >
-                                {user.name || 'Tên người dùng'}
-                            </Typography>
-                            <Typography
-                                variant="body1"
-                                textAlign="center"
-                                color="primary.main"
-                                sx={{ 
-                                    fontSize: { xs: '1rem', sm: '1.2rem', md: '1.5rem' }, 
-                                    marginTop: 1,
-                                    wordBreak: 'break-word'
-                            }}
-                            >
-                                {user.email || 'email@example.com'}
-                            </Typography>
-                        </Stack>
+                                <Pencil className="size-4 sm:size-5" aria-hidden="true" />
+                                <input
+                                    type="file"
+                                    onChange={handleChangeAvatar}
+                                    accept="image/*"
+                                    className="sr-only"
+                                />
+                            </label>
+                        </div>
 
-                        <Stack sx={{ flex: 1 }} spacing={{ xs: 3, sm: 4 }}>
-                            {/* User Information Section */}
-                            <Paper sx={{ p: { xs: 2, sm: 3 } }} elevation={3}>
-                                <Typography 
-                                    variant="h5" 
-                                    fontWeight="bold" 
-                                    sx={{ 
-                                        fontSize: { xs: '1.3rem', sm: '1.5rem', md: '1.6rem' }
-                                    }}
-                                >
+                        <Separator className="my-2" />
+
+                        <h2 className="text-center text-xl font-bold break-words text-foreground sm:text-2xl">
+                            {user.name || 'Tên người dùng'}
+                        </h2>
+                        <p className="text-center text-sm font-medium break-words text-primary sm:text-base">
+                            {user.email || 'email@example.com'}
+                        </p>
+                    </div>
+
+                    <div className="flex flex-1 flex-col gap-6">
+                        {/* User Information Section */}
+                        <Card className="gap-4 py-5 shadow-sm">
+                            <CardHeader className="px-5 pb-0 sm:px-6">
+                                <CardTitle className="text-lg font-bold sm:text-xl">
                                     Thông tin người dùng:
-                                </Typography>
-                                <Divider
-                                    sx={{
-                                        width: '100%',
-                                        marginY: 2,
-                                        borderColor: 'rgba(0, 0, 0, 0.8)',
-                                    }}
-                                />
-                                <Stack 
-                                    direction={{ xs: 'column', md: 'row' }} 
-                                    spacing={{ xs: 2, sm: 3, md: 4 }} 
-                                    sx={{ pl: { xs: 1, sm: 2 } }}
-                                >
-                                    <Stack spacing={{ xs: 2, sm: 3 }} sx={{ flex: 1 }}>
-                                        <Stack direction="row" alignItems="center" flexWrap="wrap">
-                                            <Typography 
-                                                variant="body1" 
-                                                fontWeight="bold" 
-                                                sx={{ 
-                                                    minWidth: { xs: 'auto', sm: 120 },
-                                                    fontSize: { xs: '14px', sm: '16px' }
-                                                }}
-                                            >
-                                                Tên:
-                                            </Typography>
-                                            <Typography 
-                                                variant="body1" 
-                                                sx={{ 
-                                                    ml: { xs: 1, sm: 2 },
-                                                    fontSize: { xs: '14px', sm: '16px' }
-                                                }}
-                                            > 
-                                                {user.name || 'N/A'}
-                                            </Typography>
-                                        </Stack>
+                                </CardTitle>
+                            </CardHeader>
+                            <div className="px-5 sm:px-6">
+                                <Separator />
+                            </div>
+                            <CardContent className="grid grid-cols-1 gap-4 px-5 sm:px-6 md:grid-cols-2 md:gap-6">
+                                <div className="flex flex-col gap-3.5">
+                                    <div className="flex flex-wrap items-center gap-2 text-sm sm:text-base">
+                                        <span className="min-w-[100px] font-semibold text-foreground">Tên:</span>
+                                        <span className="text-muted-foreground">{user.name || 'N/A'}</span>
+                                    </div>
+                                    <div className="flex flex-wrap items-center gap-2 text-sm sm:text-base">
+                                        <span className="min-w-[100px] font-semibold text-foreground">Phòng ban:</span>
+                                        <span className="text-muted-foreground">{user.department || 'N/A'}</span>
+                                    </div>
+                                    <div className="flex flex-wrap items-center gap-2 text-sm sm:text-base">
+                                        <span className="min-w-[100px] font-semibold text-foreground">Chức vụ:</span>
+                                        <span className="text-muted-foreground">{user.position || 'N/A'}</span>
+                                    </div>
+                                    <div className="flex flex-wrap items-center gap-2 text-sm sm:text-base">
+                                        <span className="min-w-[100px] font-semibold text-foreground">Trạng thái:</span>
+                                        <Badge className="bg-success-soft text-success hover:bg-success-soft">
+                                            Chính thức
+                                        </Badge>
+                                    </div>
+                                </div>
 
-                                        <Stack direction="row" alignItems="center" flexWrap="wrap">
-                                            <Typography 
-                                                variant="body1" 
-                                                fontWeight="bold" 
-                                                sx={{ 
-                                                    minWidth: { xs: 'auto', sm: 120 },
-                                                    fontSize: { xs: '14px', sm: '16px' }
-                                                }}
-                                            >
-                                                Phòng ban:
-                                            </Typography>
-                                            <Typography 
-                                                variant="body1" 
-                                                sx={{ 
-                                                    ml: { xs: 1, sm: 2 },
-                                                    fontSize: { xs: '14px', sm: '16px' }
-                                                }}
-                                            >
-                                                {user.department || 'N/A'}
-                                            </Typography>
-                                        </Stack>
+                                <div className="flex flex-col gap-3.5">
+                                    <div className="flex flex-wrap items-center gap-2 text-sm sm:text-base">
+                                        <span className="min-w-[100px] font-semibold text-foreground">Email:</span>
+                                        <span className="break-words text-muted-foreground">{user.email || 'N/A'}</span>
+                                    </div>
+                                    <div className="flex flex-wrap items-center gap-2 text-sm sm:text-base">
+                                        <span className="min-w-[100px] font-semibold text-foreground">SĐT:</span>
+                                        <span className="text-muted-foreground">{user.phoneNumber || 'N/A'}</span>
+                                    </div>
+                                    <div className="flex flex-wrap items-center gap-2 text-sm sm:text-base">
+                                        <span className="min-w-[100px] font-semibold text-foreground">Giới tính:</span>
+                                        <span className="text-muted-foreground">{user.sex || 'N/A'}</span>
+                                    </div>
+                                    <div className="flex flex-wrap items-center gap-2 text-sm sm:text-base">
+                                        <span className="min-w-[100px] font-semibold text-foreground">Ngày sinh:</span>
+                                        <span className="text-muted-foreground">
+                                            {user.birthday || 'Chưa cập nhật'}
+                                        </span>
+                                    </div>
+                                </div>
+                            </CardContent>
+                        </Card>
 
-                                        <Stack direction="row" alignItems="center" flexWrap="wrap">
-                                            <Typography 
-                                                variant="body1" 
-                                                fontWeight="bold" 
-                                                sx={{ 
-                                                    minWidth: { xs: 'auto', sm: 120 },
-                                                    fontSize: { xs: '14px', sm: '16px' }
-                                                }}
-                                            >
-                                                Chức vụ:
-                                            </Typography>
-                                            <Typography 
-                                                variant="body1" 
-                                                sx={{ 
-                                                    ml: { xs: 1, sm: 2 },
-                                                    fontSize: { xs: '14px', sm: '16px' }
-                                                }}
-                                            >
-                                                {user.position || 'N/A'}
-                                            </Typography>
-                                        </Stack>
-
-                                        <Stack direction="row" alignItems="center" flexWrap="wrap">
-                                            <Typography 
-                                                variant="body1" 
-                                                fontWeight="bold" 
-                                                sx={{ 
-                                                    minWidth: { xs: 'auto', sm: 120 },
-                                                    fontSize: { xs: '14px', sm: '16px' }
-                                                }}
-                                            >
-                                                Trạng thái:
-                                            </Typography>
-                                            <Typography 
-                                                variant="body1" 
-                                                sx={{ 
-                                                    ml: { xs: 1, sm: 2 },
-                                                    fontSize: { xs: '14px', sm: '16px' }
-                                                }}
-                                            >
-                                                Chính thức
-                                            </Typography>
-                                        </Stack>
-                                    </Stack>
-
-                                    <Stack spacing={{ xs: 2, sm: 3 }} sx={{ flex: 1 }}>
-                                        <Stack direction="row" alignItems="center" flexWrap="wrap">
-                                            <Typography 
-                                                variant="body1" 
-                                                fontWeight="bold" 
-                                                sx={{ 
-                                                    minWidth: { xs: 'auto', sm: 120 },
-                                                    fontSize: { xs: '14px', sm: '16px' }
-                                                }}
-                                            >
-                                                Email:
-                                            </Typography>
-                                            <Typography 
-                                                variant="body1" 
-                                                sx={{ 
-                                                    ml: { xs: 1, sm: 2 },
-                                                    wordBreak: 'break-word',
-                                                    fontSize: { xs: '14px', sm: '16px' }
-                                                }}
-                                            >
-                                                {user.email || 'N/A'}
-                                            </Typography>
-                                        </Stack>
-
-                                        <Stack direction="row" alignItems="center" flexWrap="wrap">
-                                            <Typography 
-                                                variant="body1" 
-                                                fontWeight="bold" 
-                                                sx={{ 
-                                                    minWidth: { xs: 'auto', sm: 120 },
-                                                    fontSize: { xs: '14px', sm: '16px' }
-                                                }}
-                                            >
-                                                SĐT:
-                                            </Typography>
-                                            <Typography 
-                                                variant="body1" 
-                                                sx={{ 
-                                                    ml: { xs: 1, sm: 2 },
-                                                    fontSize: { xs: '14px', sm: '16px' }
-                                                }}
-                                            >
-                                                {user.phoneNumber || 'N/A'}
-                                            </Typography>
-                                        </Stack>
-
-                                        <Stack direction="row" alignItems="center" flexWrap="wrap">
-                                            <Typography 
-                                                variant="body1" 
-                                                fontWeight="bold" 
-                                                sx={{ 
-                                                    minWidth: { xs: 'auto', sm: 120 },
-                                                    fontSize: { xs: '14px', sm: '16px' }
-                                                }}
-                                            >
-                                                Giới tính:
-                                            </Typography>
-                                            <Typography 
-                                                variant="body1" 
-                                                sx={{ 
-                                                    ml: { xs: 1, sm: 2 },
-                                                    fontSize: { xs: '14px', sm: '16px' }
-                                                }}
-                                            >
-                                                {user.sex || 'N/A'}
-                                            </Typography>
-                                        </Stack>
-
-                                        <Stack direction="row" alignItems="center" flexWrap="wrap">
-                                            <Typography 
-                                                variant="body1" 
-                                                fontWeight="bold" 
-                                                sx={{ 
-                                                    minWidth: { xs: 'auto', sm: 120 },
-                                                    fontSize: { xs: '14px', sm: '16px' }
-                                                }}
-                                            >
-                                                Ngày sinh:
-                                            </Typography>
-                                            <Typography 
-                                                variant="body1" 
-                                                sx={{ 
-                                                    ml: { xs: 1, sm: 2 },
-                                                    fontSize: { xs: '14px', sm: '16px' }
-                                                }}
-                                            >
-                                                {user.birthday || 'Chưa cập nhật'}
-                                            </Typography>
-                                        </Stack>
-                                    </Stack>
-                                </Stack>
-                            </Paper>
-
-                            {/* Change Password Section */}
-                            <Paper sx={{ p: { xs: 2, sm: 3 } }} elevation={3}>
-                                <Typography 
-                                    variant="h5" 
-                                    fontWeight="bold" 
-                                    sx={{ 
-                                        fontSize: { xs: '1.3rem', sm: '1.5rem', md: '1.6rem' }
-                                    }}
-                                >
+                        {/* Change Password Section */}
+                        <Card className="gap-4 py-5 shadow-sm">
+                            <CardHeader className="px-5 pb-0 sm:px-6">
+                                <CardTitle className="text-lg font-bold sm:text-xl">
                                     Đổi mật khẩu:
-                                </Typography>
-                                <Divider
-                                    sx={{
-                                        width: '100%',
-                                        marginY: 2,
-                                        borderColor: 'rgba(0, 0, 0, 0.8)',
-                                    }}
-                                />
-                                <Stack 
-                                    direction={{ xs: 'column', lg: 'row' }} 
-                                    spacing={{ xs: 3, sm: 4 }}
-                                >
-                                    <Stack spacing={{ xs: 2, sm: 3 }} sx={{ flex: 1 }}>
-                                        <TextField
+                                </CardTitle>
+                            </CardHeader>
+                            <div className="px-5 sm:px-6">
+                                <Separator />
+                            </div>
+                            <CardContent className="flex flex-col gap-6 px-5 sm:px-6 lg:flex-row lg:gap-8">
+                                <div className="flex flex-1 flex-col gap-4">
+                                    <div className="flex flex-col gap-1.5">
+                                        <Label htmlFor="current-password" className="sr-only">
+                                            Mật khẩu hiện tại
+                                        </Label>
+                                        <Input
+                                            id="current-password"
                                             type="password"
                                             placeholder="Mật khẩu hiện tại"
                                             value={passwordData.currentPassword}
                                             onChange={handlePasswordChange('currentPassword')}
-                                            variant="outlined"
-                                            size="medium"
-                                            fullWidth
                                             autoComplete="current-password"
-                                            inputProps={{
-                                                autoComplete: "current-password",
-                                                form: {
-                                                    autoComplete: "off"
-                                                }
-                                            }}
-                                            InputProps={{
-                                                style: { fontSize: '14px' },
-                                                autoComplete: "current-password"
-                                            }}
-                                            error={!!error.currentPassword}
-                                            helperText={error.currentPassword || ''}
+                                            aria-invalid={!!error.currentPassword}
+                                            className="h-10 text-sm"
                                         />
-                                        <TextField
+                                        {error.currentPassword && (
+                                            <p className="text-xs text-destructive">{error.currentPassword}</p>
+                                        )}
+                                    </div>
+
+                                    <div className="flex flex-col gap-1.5">
+                                        <Label htmlFor="new-password" className="sr-only">
+                                            Mật khẩu mới
+                                        </Label>
+                                        <Input
+                                            id="new-password"
                                             type="password"
                                             placeholder="Mật khẩu mới"
                                             value={passwordData.newPassword}
                                             onChange={handlePasswordChange('newPassword')}
-                                            variant="outlined"
-                                            size="medium"
-                                            fullWidth
                                             autoComplete="new-password"
-                                            inputProps={{
-                                                autoComplete: "new-password"
-                                            }}
-                                            InputProps={{
-                                                style: { fontSize: '14px' }
-                                            }}
-                                            error={!!error.newPassword}
-                                            helperText={error.newPassword || ''}
+                                            aria-invalid={!!error.newPassword}
+                                            className="h-10 text-sm"
                                         />
-                                        <TextField
+                                        {error.newPassword && (
+                                            <p className="text-xs text-destructive">{error.newPassword}</p>
+                                        )}
+                                    </div>
+
+                                    <div className="flex flex-col gap-1.5">
+                                        <Label htmlFor="confirm-password" className="sr-only">
+                                            Nhập lại mật khẩu
+                                        </Label>
+                                        <Input
+                                            id="confirm-password"
                                             type="password"
                                             placeholder="Nhập lại mật khẩu"
                                             value={passwordData.confirmPassword}
                                             onChange={handlePasswordChange('confirmPassword')}
-                                            variant="outlined"
-                                            size="medium"
-                                            fullWidth
                                             autoComplete="new-password"
-                                            inputProps={{
-                                                autoComplete: "new-password"
-                                            }}
-                                            InputProps={{
-                                                style: { fontSize: '14px' }
-                                            }}
-                                            error={!!error.confirmPassword}
-                                            helperText={error.confirmPassword || ''}
+                                            aria-invalid={!!error.confirmPassword}
+                                            className="h-10 text-sm"
                                         />
-                                        <Stack 
-                                            direction={{ xs: 'column', sm: 'row' }} 
-                                            spacing={2} 
-                                            sx={{ mt: 2 }}
-                                        >
-                                            <Button
-                                                variant="contained"
-                                                onClick={handleUpdatePassword}
-                                                sx={{
-                                                    backgroundColor: '#1976d2',
-                                                    color: 'white',
-                                                    fontSize: '14px',
-                                                    fontWeight: 'bold',
-                                                    textTransform: 'uppercase',
-                                                    px: 3,
-                                                    py: 1,
-                                                    '&:hover': {
-                                                        backgroundColor: '#1565c0',
-                                                    }
-                                                }}
-                                            >
-                                                CẬP NHẬT
-                                            </Button>
-                                            <Button
-                                                variant="contained"
-                                                onClick={handleCancel}
-                                                sx={{
-                                                    backgroundColor: '#1976d2',
-                                                    color: 'white',
-                                                    fontSize: '14px',
-                                                    fontWeight: 'bold',
-                                                    textTransform: 'uppercase',
-                                                    px: 3,
-                                                    py: 1,
-                                                    '&:hover': {
-                                                        backgroundColor: '#1565c0',
-                                                    }
-                                                }}
-                                            >
-                                                QUAY LẠI
-                                            </Button>
-                                        </Stack>
-                                    </Stack>
+                                        {error.confirmPassword && (
+                                            <p className="text-xs text-destructive">{error.confirmPassword}</p>
+                                        )}
+                                    </div>
 
-                                    <Stack sx={{ flex: 1 }} spacing={2}>
-                                        <Typography 
-                                            variant="body1" 
-                                            sx={{ 
-                                                fontSize: '14px', 
-                                                color: 'text.secondary' 
-                                            }}
+                                    <div className="mt-2 flex flex-col gap-3 sm:flex-row">
+                                        <Button
+                                            type="button"
+                                            onClick={handleUpdatePassword}
+                                            className="px-6 font-bold uppercase"
                                         >
-                                            Mật khẩu tài khoản của bạn phải đáp ứng các yêu cầu sau:
-                                        </Typography>
-                                        <Stack spacing={1} sx={{ pl: 2 }}>
-                                            <Typography 
-                                                variant="body2" 
-                                                sx={{ fontSize: '14px' }}
-                                            >
-                                                • Có ít nhất 8 ký tự
-                                            </Typography>
-                                            <Typography 
-                                                variant="body2" 
-                                                sx={{ fontSize: '14px' }}
-                                            >
-                                                • Có ít nhất một chữ hoa và một chữ thường
-                                            </Typography>
-                                            <Typography 
-                                                variant="body2" 
-                                                sx={{ fontSize: '14px' }}
-                                            >
-                                                • Có ít nhất một chữ số
-                                            </Typography>
-                                            <Typography 
-                                                variant="body2" 
-                                                sx={{ fontSize: '14px' }}
-                                            >
-                                                • Có ít nhất một ký tự đặc biệt
-                                            </Typography>
-                                        </Stack>
-                                    </Stack>
-                                </Stack>
-                            </Paper>
-                        </Stack>
-                    </Stack>
-                </Paper>
-            </Stack>
-        </>
+                                            CẬP NHẬT
+                                        </Button>
+                                        <Button
+                                            type="button"
+                                            variant="outline"
+                                            onClick={handleCancel}
+                                            className="px-6 font-bold uppercase"
+                                        >
+                                            QUAY LẠI
+                                        </Button>
+                                    </div>
+                                </div>
+
+                                <div className="flex flex-1 flex-col gap-3">
+                                    <p className="text-sm text-muted-foreground">
+                                        Mật khẩu tài khoản của bạn phải đáp ứng các yêu cầu sau:
+                                    </p>
+                                    <div className="flex flex-col gap-1.5 pl-4 text-sm text-foreground/90">
+                                        <p>• Có ít nhất 8 ký tự</p>
+                                        <p>• Có ít nhất một chữ hoa và một chữ thường</p>
+                                        <p>• Có ít nhất một chữ số</p>
+                                        <p>• Có ít nhất một ký tự đặc biệt</p>
+                                    </div>
+                                </div>
+                            </CardContent>
+                        </Card>
+                    </div>
+                </div>
+            </Card>
+        </div>
     );
 }
 

@@ -1,21 +1,25 @@
 import { useState } from 'react';
-import { MenuItem, ListItemIcon, ListItemText, Dialog, DialogContent } from '@mui/material';
-import MarkEmailReadIcon from '@mui/icons-material/MarkEmailRead'; // Icon mới cho tiếp nhận
-import ConfirmForm from '../../../Form/ConfirmForm';
+import { MailCheck } from 'lucide-react';
 import { useSelector, useDispatch } from 'react-redux';
+import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
+import ConfirmForm from '../../../Form/ConfirmForm';
 import { fetchRequestDetail } from '../../../../redux/slice/requestDetailSlice';
 import { fetchRequests } from '../../../../redux/slice/requestSlice';
 import { markReceived } from '../../../../services/requestService';
 import { hasPermission } from '../../../../utils/rbac';
 
-function MarkReceived({ onClose }) {
-    const dispatch = useDispatch();
+interface MarkReceivedProps {
+    onClose?: () => void;
+}
+
+function MarkReceived({ onClose }: MarkReceivedProps) {
+    const dispatch = useDispatch<any>();
     const [open, setOpen] = useState(false);
-    const user = useSelector((state) => state.user.userInfo);
-    const requestId = useSelector((state) => state.requestId.requestId);
-    const requestDetail = useSelector((state) => state.requestDetail.requestDetailvalue);
-    const page = useSelector((state) => state.request.page);
-    const pageSize = useSelector((state) => state.request.pageSize);
+    const user = useSelector((state: any) => state.user.userInfo);
+    const requestId = useSelector((state: any) => state.requestId.requestId);
+    const requestDetail = useSelector((state: any) => state.requestDetail.requestDetailvalue);
+    const page = useSelector((state: any) => state.request.page);
+    const pageSize = useSelector((state: any) => state.request.pageSize);
 
     // Check if request is received
     const isReceived = requestDetail?.isReceived;
@@ -72,33 +76,18 @@ function MarkReceived({ onClose }) {
 
     return (
         <>
-            <MenuItem
+            <button
+                type="button"
                 onClick={handleComplete}
-                sx={{
-                    py: 1.5,
-                    px: 2,
-                    '&:hover': {
-                        backgroundColor: 'info.light', // Đổi sang màu xanh dương
-                        color: 'info.contrastText',
-                    },
-                }}
+                className="flex w-full cursor-pointer items-center gap-3 rounded-md px-3 py-2 text-left text-sm font-medium text-info transition-colors hover:bg-info hover:text-white"
             >
-                <ListItemIcon sx={{ color: 'info.main' }}>
-                    {/* Màu icon xanh dương */}
-                    <MarkEmailReadIcon />
-                </ListItemIcon>
-                <ListItemText
-                    primary="Đánh dấu tiếp nhận"
-                    primaryTypographyProps={{
-                        fontSize: '14px',
-                        fontWeight: 500,
-                        color: 'info.main', // Màu text xanh dương
-                    }}
-                />
-            </MenuItem>
+                <MailCheck className="size-4 shrink-0" aria-hidden="true" />
+                <span>Đánh dấu tiếp nhận</span>
+            </button>
 
-            <Dialog open={open} onClose={handleClose} maxWidth="sm" fullWidth>
-                <DialogContent>
+            <Dialog open={open} onOpenChange={setOpen}>
+                <DialogContent showCloseButton={false} aria-describedby={undefined} className="sm:max-w-[540px]">
+                    <DialogTitle className="sr-only">Xác nhận tiếp nhận yêu cầu</DialogTitle>
                     <ConfirmForm question={question} onCancel={handleClose} onSubmit={handleSubmitConfirm} />
                 </DialogContent>
             </Dialog>

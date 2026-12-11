@@ -1,17 +1,19 @@
-import { Stack, Typography, TextField, Autocomplete } from '@mui/material';
-import InputAdornment from '@mui/material/InputAdornment';
+import { useMemo, useEffect, useId } from 'react';
 import { useSelector, useDispatch } from 'react-redux';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import SearchableSelect from '@/component/SharedComponent/SearchableSelect';
 import { setRequestFormData, clearErrors } from '../../../redux/slice/requestFormDataSlice';
 import { banklist } from '../../../services/bankService';
 import { useFormFieldConfig } from '../../../hooks/useFormFieldConfig';
-import { buildMergedBankOptions, filterBankOptions } from '../../../hooks/usePaymentFormState';
+import { buildMergedBankOptions } from '../../../hooks/usePaymentFormState';
 import BusinessAdvanceClearanceVouchersForm from '../BusinessAdvanceClearanceVouchersForm';
 import BusinessAdvanceClearanceSpendingsForm from '../BusinessAdvanceClearanceSpendingsForm';
 import { numberToVietnameseWords, formatNumberWithCommas, parseFormattedNumber } from '../../../utils/numberToWords';
-import { useMemo, useEffect } from 'react';
 
 function BusinessAdvanceClearanceForm() {
     const dispatch = useDispatch();
+    const fieldId = useId();
     const { getFieldOptions } = useFormFieldConfig();
     const requestFormData = useSelector((state) => state.requestFormData.value);
     const user = useSelector((state) => state.user.userInfo);
@@ -58,6 +60,19 @@ function BusinessAdvanceClearanceForm() {
         );
     };
 
+    const handleBankChange = (bankName: string) => {
+        dispatch(clearErrors());
+        dispatch(
+            setRequestFormData({
+                ...requestFormData,
+                business_advance_clearance_request: {
+                    ...requestFormData.business_advance_clearance_request,
+                    bank_name: bankName || '',
+                },
+            }),
+        );
+    };
+
     // Tính tổng số tiền ứng kỳ này
     const totalVoucherAmount = useMemo(() => {
         const vouchers = requestFormData?.business_advance_clearance_request?.vouchers || [];
@@ -79,6 +94,17 @@ function BusinessAdvanceClearanceForm() {
     // Chuẩn bị danh sách ngân hàng
     const extraBanks = getFieldOptions('bank_name', []);
     const bankOptions = buildMergedBankOptions(banklist, extraBanks);
+    const currentBankName = requestFormData?.business_advance_clearance_request?.bank_name || '';
+    const bankSelectOptions = useMemo(() => {
+        const mapped = bankOptions.map((b: any) => ({
+            value: b.label,
+            label: b.label,
+        }));
+        if (currentBankName && !mapped.some((o) => o.value === currentBankName)) {
+            return [{ value: currentBankName, label: currentBankName }, ...mapped];
+        }
+        return mapped;
+    }, [bankOptions, currentBankName]);
 
     // Set giá trị mặc định vào redux khi mount
     useEffect(() => {
@@ -121,154 +147,131 @@ function BusinessAdvanceClearanceForm() {
         }
     }, [dispatch, requestFormData, user]);
 
+    const rowClassName = 'grid min-w-0 items-start gap-2 sm:grid-cols-[160px_minmax(0,1fr)]';
+    const labelClassName = 'text-sm sm:min-h-9';
+    const unspentWords = unspentAmountInWords();
+
     return (
-        <Stack spacing={3}>
-            <Stack direction="row" alignItems="center" spacing={2}>
-                <Typography sx={{ width: 160, fontSize: '1.4rem' }}>Địa chỉ/Bộ phận</Typography>
-                <TextField
-                    fullWidth
-                    name="address"
-                    value={
-                        requestFormData?.business_advance_clearance_request?.address !== undefined
-                            ? requestFormData.business_advance_clearance_request.address
-                            : user?.department || ''
-                    }
-                    onChange={handleChange}
-                    size="medium"
-                    inputProps={{ style: { fontSize: '1.4rem' } }}
-                    error={!!errors?.address}
-                    helperText={errors?.address || ''}
-                />
-            </Stack>
+        <div className="grid min-w-0 gap-4">
+            <div className={rowClassName}>
+                <Label className={labelClassName} htmlFor={`${fieldId}-address`}>
+                    Địa chỉ/Bộ phận
+                </Label>
+                <div className="grid min-w-0 gap-1.5">
+                    <Input
+                        id={`${fieldId}-address`}
+                        name="address"
+                        value={
+                            requestFormData?.business_advance_clearance_request?.address !== undefined
+                                ? requestFormData.business_advance_clearance_request.address
+                                : user?.department || ''
+                        }
+                        onChange={handleChange}
+                        aria-invalid={!!errors?.address}
+                    />
+                    {errors?.address && <p className="text-xs text-destructive">{errors.address}</p>}
+                </div>
+            </div>
 
-            <Stack direction="row" alignItems="center" spacing={2}>
-                <Typography sx={{ width: 160, fontSize: '1.4rem' }}>Số tiền ứng kỳ trước chưa chi hết:</Typography>
-                <TextField
-                    fullWidth
-                    name="unspent_amount"
-                    value={
-                        requestFormData?.business_advance_clearance_request?.unspent_amountText !== undefined
-                            ? requestFormData.business_advance_clearance_request.unspent_amountText
-                            : '0'
-                    }
-                    onChange={handleChange}
-                    size="medium"
-                    inputProps={{ style: { fontSize: '1.4rem' } }}
-                    error={!!errors?.unspent_amount}
-                    helperText={errors?.unspent_amount || unspentAmountInWords() || ''}
-                    InputProps={{
-                        endAdornment: <InputAdornment position="end">đ</InputAdornment>,
-                    }}
-                />
-            </Stack>
-            <Typography sx={{ fontSize: '1.4rem' }}>Số tiền ứng kỳ này:</Typography>
+            <div className={rowClassName}>
+                <Label className={labelClassName} htmlFor={`${fieldId}-unspent_amount`}>
+                    Số tiền ứng kỳ trước chưa chi hết:
+                </Label>
+                <div className="grid min-w-0 gap-1.5">
+                    <div className="relative">
+                        <Input
+                            id={`${fieldId}-unspent_amount`}
+                            name="unspent_amount"
+                            value={
+                                requestFormData?.business_advance_clearance_request?.unspent_amountText !== undefined
+                                    ? requestFormData.business_advance_clearance_request.unspent_amountText
+                                    : '0'
+                            }
+                            onChange={handleChange}
+                            aria-invalid={!!errors?.unspent_amount}
+                            className="pr-8"
+                        />
+                        <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-sm text-muted-foreground">
+                            đ
+                        </span>
+                    </div>
+                    {errors?.unspent_amount ? (
+                        <p className="text-xs text-destructive">{errors.unspent_amount}</p>
+                    ) : unspentWords ? (
+                        <p className="text-xs text-muted-foreground">{unspentWords}</p>
+                    ) : null}
+                </div>
+            </div>
 
+            <p className="text-sm font-medium">Số tiền ứng kỳ này:</p>
             <BusinessAdvanceClearanceVouchersForm />
-            <Typography sx={{ fontSize: '1.4rem' }}>Số tiền đã chi:</Typography>
+
+            <p className="text-sm font-medium">Số tiền đã chi:</p>
             <BusinessAdvanceClearanceSpendingsForm />
-            <Typography sx={{ fontSize: '1.4rem', color: 'blue' }}>Số tiền còn lại: {remainAmount} đ</Typography>
+
+            <p className="text-sm font-medium text-primary">Số tiền còn lại: {remainAmount} đ</p>
 
             {remainAmount < 0 && (
                 <>
-                    <Stack direction="row" alignItems="center" spacing={2}>
-                        <Typography sx={{ width: 160, fontSize: '1.4rem' }}>Ngân hàng</Typography>
-                        <Autocomplete
-                            freeSolo
-                            fullWidth
-                            options={bankOptions}
-                            getOptionLabel={(option: any) =>
-                                typeof option === 'string' ? option : option?.label || ''
-                            }
-                            filterOptions={filterBankOptions}
-                            value={
-                                bankOptions.find(
-                                    (b) => b.label === requestFormData?.business_advance_clearance_request?.bank_name,
-                                ) ||
-                                requestFormData?.business_advance_clearance_request?.bank_name ||
-                                null
-                            }
-                            onInputChange={(_, newInputValue, reason) => {
-                                if (reason === 'input' || reason === 'clear') {
-                                    dispatch(clearErrors());
-                                    dispatch(
-                                        setRequestFormData({
-                                            ...requestFormData,
-                                            business_advance_clearance_request: {
-                                                ...requestFormData.business_advance_clearance_request,
-                                                bank_name: newInputValue || '',
-                                            },
-                                        }),
-                                    );
-                                }
-                            }}
-                            onChange={(_, newValue: any) => {
-                                dispatch(clearErrors());
-                                dispatch(
-                                    setRequestFormData({
-                                        ...requestFormData,
-                                        business_advance_clearance_request: {
-                                            ...requestFormData.business_advance_clearance_request,
-                                            bank_name:
-                                                typeof newValue === 'string'
-                                                    ? newValue
-                                                    : newValue
-                                                    ? newValue.label
-                                                    : '',
-                                        },
-                                    }),
-                                );
-                            }}
-                            renderInput={(params) => (
-                                <TextField
-                                    {...params}
-                                    name="bank_name"
-                                    size="medium"
-                                    inputProps={{
-                                        ...params.inputProps,
-                                        style: { fontSize: '1.4rem' },
-                                    }}
-                                    error={!!errors?.bank_name}
-                                    helperText={errors?.bank_name || ''}
-                                />
+                    <div className={rowClassName}>
+                        <Label className={labelClassName} htmlFor={`${fieldId}-bank_name`}>
+                            Ngân hàng
+                        </Label>
+                        <div className="grid min-w-0 gap-1.5">
+                            <SearchableSelect
+                                id={`${fieldId}-bank_name`}
+                                options={bankSelectOptions}
+                                value={currentBankName}
+                                onChange={(val) => handleBankChange(val)}
+                                placeholder="Chọn ngân hàng..."
+                                searchPlaceholder="Tìm kiếm ngân hàng..."
+                                emptyText="Không tìm thấy ngân hàng."
+                                error={!!errors?.bank_name}
+                                clearable
+                            />
+                            {errors?.bank_name && <p className="text-xs text-destructive">{errors.bank_name}</p>}
+                        </div>
+                    </div>
+
+                    <div className={rowClassName}>
+                        <Label className={labelClassName} htmlFor={`${fieldId}-bank_account_number`}>
+                            Số tài khoản
+                        </Label>
+                        <div className="grid min-w-0 gap-1.5">
+                            <Input
+                                id={`${fieldId}-bank_account_number`}
+                                name="bank_account_number"
+                                value={requestFormData?.business_advance_clearance_request?.bank_account_number || ''}
+                                onChange={handleChange}
+                                maxLength={20}
+                                aria-invalid={!!errors?.bank_account_number}
+                            />
+                            {errors?.bank_account_number && (
+                                <p className="text-xs text-destructive">{errors.bank_account_number}</p>
                             )}
-                        />
-                    </Stack>
+                        </div>
+                    </div>
 
-                    <Stack direction="row" alignItems="center" spacing={2}>
-                        <Typography sx={{ width: 160, fontSize: '1.4rem' }}>Số tài khoản</Typography>
-                        <TextField
-                            fullWidth
-                            name="bank_account_number"
-                            value={requestFormData?.business_advance_clearance_request?.bank_account_number || ''}
-                            onChange={handleChange}
-                            size="medium"
-                            inputProps={{
-                                style: { fontSize: '1.4rem' },
-                                maxLength: 20,
-                            }}
-                            error={!!errors?.bank_account_number}
-                            helperText={errors?.bank_account_number || ''}
-                        />
-                    </Stack>
-
-                    <Stack direction="row" alignItems="center" spacing={2}>
-                        <Typography sx={{ width: 160, fontSize: '1.4rem' }}>Chủ tài khoản</Typography>
-                        <TextField
-                            fullWidth
-                            name="beneficiary_name"
-                            value={requestFormData?.business_advance_clearance_request?.beneficiary_name || ''}
-                            onChange={handleChange}
-                            size="medium"
-                            inputProps={{
-                                style: { fontSize: '1.4rem' },
-                            }}
-                            error={!!errors?.beneficiary_name}
-                            helperText={errors?.beneficiary_name || ''}
-                        />
-                    </Stack>
+                    <div className={rowClassName}>
+                        <Label className={labelClassName} htmlFor={`${fieldId}-beneficiary_name`}>
+                            Chủ tài khoản
+                        </Label>
+                        <div className="grid min-w-0 gap-1.5">
+                            <Input
+                                id={`${fieldId}-beneficiary_name`}
+                                name="beneficiary_name"
+                                value={requestFormData?.business_advance_clearance_request?.beneficiary_name || ''}
+                                onChange={handleChange}
+                                aria-invalid={!!errors?.beneficiary_name}
+                            />
+                            {errors?.beneficiary_name && (
+                                <p className="text-xs text-destructive">{errors.beneficiary_name}</p>
+                            )}
+                        </div>
+                    </div>
                 </>
             )}
-        </Stack>
+        </div>
     );
 }
 

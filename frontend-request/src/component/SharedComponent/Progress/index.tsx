@@ -1,51 +1,53 @@
-import { Box, Typography, Stack, CircularProgress } from '@mui/material';
-import AddCircleOutlineIcon from '@mui/icons-material/AddCircleOutline';
-import CheckCircleIcon from '@mui/icons-material/CheckCircle';
-import PendingIcon from '@mui/icons-material/PendingOutlined';
-import TaskAltIcon from '@mui/icons-material/TaskAlt';
-import CancelIcon from '@mui/icons-material/Cancel';
-import MarkEmailReadIcon from '@mui/icons-material/MarkEmailRead';
+import {
+    CheckCircle2,
+    CircleCheckBig,
+    Clock,
+    Loader2,
+    MailCheck,
+    PlusCircle,
+    XCircle,
+} from 'lucide-react';
 import { useSelector } from 'react-redux';
 import { format } from 'date-fns';
 
 function Progress() {
-    const requestDetail = useSelector((state) => state.requestDetail.requestDetailvalue);
-    const loading = useSelector((state) => state.requestDetail.loading);
-    const error = useSelector((state) => state.requestDetail.error);
+    const requestDetail = useSelector((state: any) => state.requestDetail.requestDetailvalue);
+    const loading = useSelector((state: any) => state.requestDetail.loading);
+    const error = useSelector((state: any) => state.requestDetail.error);
 
-    const formatDateTime = (dateString) => {
+    const formatDateTime = (dateString: any) => {
         if (!dateString) return '';
         try {
             return format(new Date(dateString), 'HH:mm:ss dd-MM-yyyy');
-        } catch (error) {
-            console.error('Invalid date format:', error);
+        } catch (err) {
+            console.error('Invalid date format:', err);
             return '';
         }
     };
 
-    const getStatusIcon = (status) => {
+    const getStatusIcon = (status: string) => {
         switch (status) {
             case 'created':
-                return <AddCircleOutlineIcon sx={{ color: 'primary.main', fontSize: '2rem' }} />;
+                return <PlusCircle className="size-5 text-primary" aria-hidden="true" />;
             case 'approved':
-                return <CheckCircleIcon sx={{ color: 'success.main', fontSize: '2rem' }} />;
+                return <CheckCircle2 className="size-5 text-success" aria-hidden="true" />;
             case 'rejected':
-                return <CancelIcon sx={{ color: 'error.main', fontSize: '2rem' }} />;
+                return <XCircle className="size-5 text-destructive" aria-hidden="true" />;
             case 'received':
-                return <MarkEmailReadIcon sx={{ color: 'info.main', fontSize: '2rem' }} />;
+                return <MailCheck className="size-5 text-info" aria-hidden="true" />;
             case 'completed':
-                return <TaskAltIcon sx={{ color: 'secondary.main', fontSize: '2rem' }} />;
+                return <CircleCheckBig className="size-5 text-purple-600" aria-hidden="true" />;
             case 'pending':
-                return <PendingIcon sx={{ color: 'warning.main', fontSize: '2rem' }} />;
+                return <Clock className="size-5 text-warning" aria-hidden="true" />;
             case 'cancelled':
-                return <CancelIcon sx={{ color: 'error.main', fontSize: '2rem' }} />;
+                return <XCircle className="size-5 text-destructive" aria-hidden="true" />;
             default:
-                return <PendingIcon sx={{ color: 'grey.400', fontSize: '2rem' }} />;
+                return <Clock className="size-5 text-slate-400" aria-hidden="true" />;
         }
     };
 
     const buildActivities = () => {
-        const activities = [];
+        const activities: any[] = [];
 
         if (!requestDetail?.requestor) return activities;
 
@@ -63,7 +65,7 @@ function Progress() {
             });
 
             // Add approver activities - chỉ hiển thị khi có trạng thái approved/rejected
-            requestDetail.approvers?.forEach((approver) => {
+            requestDetail.approvers?.forEach((approver: any) => {
                 if (!approver) return;
 
                 // Chỉ thêm activity nếu approver đã có action (approved hoặc rejected)
@@ -139,9 +141,9 @@ function Progress() {
             }
 
             // Sắp xếp activities theo thời gian (từ cũ đến mới)
-            activities.sort((a, b) => a.sortDate - b.sortDate);
-        } catch (error) {
-            console.error('Error building activities:', error);
+            activities.sort((a, b) => a.sortDate.getTime() - b.sortDate.getTime());
+        } catch (err) {
+            console.error('Error building activities:', err);
         }
 
         return activities;
@@ -149,139 +151,66 @@ function Progress() {
 
     if (loading) {
         return (
-            <Box sx={{ p: 3, bgcolor: 'background.paper', borderRadius: 1 }}>
-                <Stack alignItems="center" spacing={2}>
-                    <CircularProgress />
-                    <Typography>Đang tải thông tin...</Typography>
-                </Stack>
-            </Box>
+            <div className="rounded-lg bg-card p-6">
+                <div className="flex flex-col items-center gap-3">
+                    <Loader2 className="size-6 animate-spin text-primary" aria-hidden="true" />
+                    <span className="text-sm text-muted-foreground">Đang tải thông tin...</span>
+                </div>
+            </div>
         );
     }
 
     if (error) {
         return (
-            <Box sx={{ p: 3, bgcolor: 'background.paper', borderRadius: 1 }}>
-                <Typography color="error" sx={{ fontSize: '1.4rem' }}>
-                    Có lỗi xảy ra: {error}
-                </Typography>
-            </Box>
+            <div className="rounded-lg bg-card p-6">
+                <p className="text-sm text-destructive">Có lỗi xảy ra: {error}</p>
+            </div>
         );
     }
 
     if (!requestDetail) {
         return (
-            <Box sx={{ p: 3, bgcolor: 'background.paper', borderRadius: 1 }}>
-                <Typography sx={{ fontSize: '1.4rem' }}>Không có thông tin hoạt động</Typography>
-            </Box>
+            <div className="rounded-lg bg-card p-6">
+                <p className="text-sm text-muted-foreground">Không có thông tin hoạt động</p>
+            </div>
         );
     }
 
     return (
-        <Box
-            sx={{
-                p: 2.5,
-                bgcolor: 'background.paper',
-                borderRadius: 3,
-                border: '1px solid #E2E8F0',
-                boxShadow: '0 1px 3px rgba(15, 23, 42, 0.04)',
-            }}
-        >
-            <Typography
-                variant="h6"
-                sx={{
-                    fontSize: '1.5rem',
-                    fontWeight: 700,
-                    color: '#1E293B',
-                    mb: 2.5,
-                }}
-            >
+        <div className="rounded-xl border border-border bg-card p-5 shadow-xs">
+            <h3 className="mb-5 text-[15px] font-bold text-slate-800">
                 LỊCH SỬ HOẠT ĐỘNG
-            </Typography>
+            </h3>
 
-            <Stack
-                spacing={2.5}
-                sx={{
-                    position: 'relative',
-                    '&::before': {
-                        content: '""',
-                        position: 'absolute',
-                        left: 9,
-                        top: 12,
-                        bottom: 12,
-                        width: '2px',
-                        bgcolor: '#E2E8F0',
-                        zIndex: 0,
-                    },
-                }}
-            >
+            <div className="relative flex flex-col gap-5 before:absolute before:top-3 before:bottom-3 before:left-[11px] before:z-0 before:w-0.5 before:bg-slate-200">
                 {buildActivities().map((activity) => (
-                    <Stack
-                        key={activity.id}
-                        direction="row"
-                        spacing={1.8}
-                        alignItems="flex-start"
-                        sx={{ position: 'relative', zIndex: 1 }}
-                    >
-                        <Box sx={{ bgcolor: '#FFFFFF', borderRadius: '50%', display: 'flex', p: 0.2 }}>
+                    <div key={activity.id} className="relative z-1 flex items-start gap-3.5">
+                        <div className="flex shrink-0 rounded-full bg-card p-0.5">
                             {getStatusIcon(activity.status)}
-                        </Box>
-                        <Box
-                            sx={{
-                                flex: 1,
-                                p: 1.5,
-                                borderRadius: 2,
-                                bgcolor: '#F8FAFC',
-                                border: '1px solid #F1F5F9',
-                            }}
-                        >
-                            <Typography
-                                sx={{
-                                    fontSize: '1.35rem',
-                                    fontWeight: 700,
-                                    color: '#0F172A',
-                                    mb: 0.4,
-                                }}
-                            >
+                        </div>
+                        <div className="flex-1 rounded-lg border border-slate-100 bg-slate-50 p-3">
+                            <p className="mb-1 text-[13.5px] font-bold text-slate-900">
                                 {activity.title}
-                            </Typography>
-                            <Stack direction="row" spacing={1} flexWrap="wrap" alignItems="center">
-                                <Typography sx={{ fontSize: '1.25rem', color: '#475569' }}>
-                                    {activity.action}
-                                </Typography>
+                            </p>
+                            <div className="flex flex-wrap items-center gap-2">
+                                <span className="text-xs text-slate-600">{activity.action}</span>
                                 {activity.timestamp && (
-                                    <Typography
-                                        sx={{
-                                            fontSize: '1.2rem',
-                                            fontWeight: 600,
-                                            color: '#2563EB',
-                                            bgcolor: '#EFF6FF',
-                                            px: 1,
-                                            py: 0.2,
-                                            borderRadius: 1,
-                                        }}
-                                    >
+                                    <span className="rounded bg-blue-50 px-2 py-0.5 text-xs font-semibold text-blue-600">
                                         {activity.timestamp}
-                                    </Typography>
+                                    </span>
                                 )}
-                            </Stack>
+                            </div>
                             {activity.note && (
-                                <Typography
-                                    sx={{
-                                        fontSize: '1.25rem',
-                                        color: '#64748B',
-                                        mt: 0.8,
-                                        fontStyle: 'italic',
-                                    }}
-                                >
+                                <p className="mt-2 text-xs italic text-slate-500">
                                     {activity.status === 'cancelled' ? 'Lý do hủy: ' : 'Ghi chú: '}
                                     {activity.note}
-                                </Typography>
+                                </p>
                             )}
-                        </Box>
-                    </Stack>
+                        </div>
+                    </div>
                 ))}
-            </Stack>
-        </Box>
+            </div>
+        </div>
     );
 }
 

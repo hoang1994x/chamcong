@@ -1,10 +1,13 @@
-import { MenuItem, ListItemIcon, ListItemText } from '@mui/material';
-import DownloadIcon from '@mui/icons-material/Download';
+import { Download } from 'lucide-react';
 import { useSelector } from 'react-redux';
 import { exportsFileDocService } from '../../../../services/exportsFileService';
 
-function ExportFile({ onClose }) {
-    const requestDetail = useSelector((state) => state.requestDetail.requestDetailvalue);
+interface ExportFileProps {
+    onClose?: () => void;
+}
+
+function ExportFile({ onClose }: ExportFileProps) {
+    const requestDetail = useSelector((state: any) => state.requestDetail.requestDetailvalue);
 
     const handleExportFile = async () => {
         try {
@@ -16,28 +19,14 @@ function ExportFile({ onClose }) {
     };
 
     return (
-        <MenuItem
+        <button
+            type="button"
             onClick={handleExportFile}
-            sx={{
-                py: 1.5,
-                px: 2,
-                '&:hover': {
-                    backgroundColor: 'primary.light',
-                    color: 'primary.contrastText',
-                },
-            }}
+            className="flex w-full cursor-pointer items-center gap-3 rounded-md px-3 py-2 text-left text-sm font-medium text-foreground transition-colors hover:bg-primary hover:text-primary-foreground"
         >
-            <ListItemIcon sx={{ color: 'inherit' }}>
-                <DownloadIcon />
-            </ListItemIcon>
-            <ListItemText
-                primary="Xuất File"
-                primaryTypographyProps={{
-                    fontSize: '14px',
-                    fontWeight: 500,
-                }}
-            />
-        </MenuItem>
+            <Download className="size-4 shrink-0" aria-hidden="true" />
+            <span>Xuất File</span>
+        </button>
     );
 }
 

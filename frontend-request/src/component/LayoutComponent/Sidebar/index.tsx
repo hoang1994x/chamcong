@@ -1,35 +1,36 @@
-import { Divider, List, Stack, Typography, Box, Tooltip, Collapse } from '@mui/material';
-import ListItemButton from '@mui/material/ListItemButton';
-import ListItemIcon from '@mui/material/ListItemIcon';
-import ListItemText from '@mui/material/ListItemText';
-import FolderOpenOutlinedIcon from '@mui/icons-material/FolderOpenOutlined';
-import StarRoundedIcon from '@mui/icons-material/StarRounded';
-import ExpandLess from '@mui/icons-material/ExpandLess';
-import ExpandMore from '@mui/icons-material/ExpandMore';
-import { useSelector, useDispatch } from 'react-redux';
-import { fetchDepartments } from '../../../redux/slice/departmentSlice';
 import { useEffect, useState } from 'react';
+import { useSelector, useDispatch } from 'react-redux';
 import { useNavigate, useLocation } from 'react-router-dom';
-import PaymentIcon from '@mui/icons-material/Payment';
-import TimeToLeaveIcon from '@mui/icons-material/TimeToLeave';
-import WorkIcon from '@mui/icons-material/Work';
-import AssignmentIcon from '@mui/icons-material/Assignment';
-import LocalMallIcon from '@mui/icons-material/LocalMall';
-import SchoolIcon from '@mui/icons-material/School';
-import GroupAddIcon from '@mui/icons-material/GroupAdd';
-import AssessmentIcon from '@mui/icons-material/Assessment';
-import AddCircleOutlineIcon from '@mui/icons-material/AddCircleOutline';
-import FeedbackOutlinedIcon from '@mui/icons-material/FeedbackOutlined';
-import useMediaQuery from '@mui/material/useMediaQuery';
+import {
+    ArrowLeftRight,
+    BarChart3,
+    Briefcase,
+    CalendarOff,
+    ChevronDown,
+    ChevronUp,
+    CirclePlus,
+    ClipboardList,
+    CreditCard,
+    DoorOpen,
+    FolderKanban,
+    FolderOpen,
+    GraduationCap,
+    LogOut,
+    MessageSquare,
+    ShieldCheck,
+    ShoppingBag,
+    Star,
+    Truck,
+    UserCheck,
+    UserPlus,
+    Wrench,
+    type LucideIcon,
+} from 'lucide-react';
+import { Separator } from '@/components/ui/separator';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { cn } from '@/lib/utils';
+import { fetchDepartments } from '../../../redux/slice/departmentSlice';
 import { setActiveSideBar, setIsOpen } from '../../../redux/slice/sidebarSlice';
-import MeetingRoomIcon from '@mui/icons-material/MeetingRoom';
-import LocalShippingIcon from '@mui/icons-material/LocalShipping';
-import BuildIcon from '@mui/icons-material/Build';
-import FolderSharedIcon from '@mui/icons-material/FolderShared';
-import AssignmentIndIcon from '@mui/icons-material/AssignmentInd';
-import SwapHorizIcon from '@mui/icons-material/SwapHoriz';
-import ExitToAppIcon from '@mui/icons-material/ExitToApp';
-import AdminPanelSettingsIcon from '@mui/icons-material/AdminPanelSettings';
 import { hasPermission } from '../../../utils/rbac';
 import { REQUEST_TYPE_CODES, getRequestTypeByPath } from '../../../constants/requestTypes.constants';
 
@@ -37,46 +38,46 @@ const getRequestTypesForDepartment = (dept: any) => {
     return Array.isArray(dept?.requestTypes) ? dept.requestTypes : [];
 };
 
-const REQUEST_TYPE_ICONS_BY_ID: Record<number, any> = {
-    [REQUEST_TYPE_CODES.PAYMENT]: PaymentIcon,
-    [REQUEST_TYPE_CODES.ADVANCE_MONEY]: AddCircleOutlineIcon,
-    [REQUEST_TYPE_CODES.LEAVE]: TimeToLeaveIcon,
-    [REQUEST_TYPE_CODES.OVERTIME]: WorkIcon,
-    [REQUEST_TYPE_CODES.TASK_CONFIRM]: AssignmentIcon,
-    [REQUEST_TYPE_CODES.STATIONERY]: LocalMallIcon,
-    [REQUEST_TYPE_CODES.OFFICE_EQUIPMENT]: LocalMallIcon,
-    [REQUEST_TYPE_CODES.RECRUITMENT]: GroupAddIcon,
-    [REQUEST_TYPE_CODES.MEETING_ROOM]: MeetingRoomIcon,
-    [REQUEST_TYPE_CODES.EXPRESS_DELIVERY]: LocalShippingIcon,
-    [REQUEST_TYPE_CODES.EQUIPMENT_REPAIR]: BuildIcon,
-    [REQUEST_TYPE_CODES.OFFICE_DOCUMENT]: FolderSharedIcon,
-    [REQUEST_TYPE_CODES.TRAINING]: SchoolIcon,
-    [REQUEST_TYPE_CODES.PROMOTION]: AssignmentIndIcon,
-    [REQUEST_TYPE_CODES.TRANSFER]: SwapHorizIcon,
-    [REQUEST_TYPE_CODES.RESIGNATION]: ExitToAppIcon,
-    [REQUEST_TYPE_CODES.BUSINESS_PAYMENT]: PaymentIcon,
-    [REQUEST_TYPE_CODES.BUSINESS_ADVANCE_MONEY]: AddCircleOutlineIcon,
+const REQUEST_TYPE_ICONS_BY_ID: Record<number, LucideIcon> = {
+    [REQUEST_TYPE_CODES.PAYMENT]: CreditCard,
+    [REQUEST_TYPE_CODES.ADVANCE_MONEY]: CirclePlus,
+    [REQUEST_TYPE_CODES.LEAVE]: CalendarOff,
+    [REQUEST_TYPE_CODES.OVERTIME]: Briefcase,
+    [REQUEST_TYPE_CODES.TASK_CONFIRM]: ClipboardList,
+    [REQUEST_TYPE_CODES.STATIONERY]: ShoppingBag,
+    [REQUEST_TYPE_CODES.OFFICE_EQUIPMENT]: ShoppingBag,
+    [REQUEST_TYPE_CODES.RECRUITMENT]: UserPlus,
+    [REQUEST_TYPE_CODES.MEETING_ROOM]: DoorOpen,
+    [REQUEST_TYPE_CODES.EXPRESS_DELIVERY]: Truck,
+    [REQUEST_TYPE_CODES.EQUIPMENT_REPAIR]: Wrench,
+    [REQUEST_TYPE_CODES.OFFICE_DOCUMENT]: FolderKanban,
+    [REQUEST_TYPE_CODES.TRAINING]: GraduationCap,
+    [REQUEST_TYPE_CODES.PROMOTION]: UserCheck,
+    [REQUEST_TYPE_CODES.TRANSFER]: ArrowLeftRight,
+    [REQUEST_TYPE_CODES.RESIGNATION]: LogOut,
+    [REQUEST_TYPE_CODES.BUSINESS_PAYMENT]: CreditCard,
+    [REQUEST_TYPE_CODES.BUSINESS_ADVANCE_MONEY]: CirclePlus,
 };
 
-const REQUEST_TYPE_ICONS_BY_NAME: Record<string, any> = {
-    'Đề nghị thanh toán': PaymentIcon,
-    'Đề nghị tạm ứng': AddCircleOutlineIcon,
-    'Đề nghị xin nghỉ': TimeToLeaveIcon,
-    'Đề nghị đăng ký làm thêm': WorkIcon,
-    'Đề nghị xác nhận công việc': AssignmentIcon,
-    'Đề nghị cung ứng VPP': LocalMallIcon,
-    'Đề nghị cung ứng thiết bị văn phòng': LocalMallIcon,
-    'Đề nghị cung ứng BHLĐ': LocalMallIcon,
-    'Đề nghị đào tạo': SchoolIcon,
-    'Đề nghị tuyển dụng': GroupAddIcon,
-    'Đề nghị đánh giá NL': AssessmentIcon,
-    'Yêu cầu chuẩn bị phòng họp': MeetingRoomIcon,
-    'Đề nghị chuyển phát nhanh': LocalShippingIcon,
-    'Đề nghị sửa chữa thiết bị văn phòng': BuildIcon,
-    'Công tác văn thư': FolderSharedIcon,
-    'Đề nghị bổ nhiệm': AssignmentIndIcon,
-    'Đề nghị thuyên chuyển': SwapHorizIcon,
-    'Đơn xin thôi việc': ExitToAppIcon,
+const REQUEST_TYPE_ICONS_BY_NAME: Record<string, LucideIcon> = {
+    'Đề nghị thanh toán': CreditCard,
+    'Đề nghị tạm ứng': CirclePlus,
+    'Đề nghị xin nghỉ': CalendarOff,
+    'Đề nghị đăng ký làm thêm': Briefcase,
+    'Đề nghị xác nhận công việc': ClipboardList,
+    'Đề nghị cung ứng VPP': ShoppingBag,
+    'Đề nghị cung ứng thiết bị văn phòng': ShoppingBag,
+    'Đề nghị cung ứng BHLĐ': ShoppingBag,
+    'Đề nghị đào tạo': GraduationCap,
+    'Đề nghị tuyển dụng': UserPlus,
+    'Đề nghị đánh giá NL': BarChart3,
+    'Yêu cầu chuẩn bị phòng họp': DoorOpen,
+    'Đề nghị chuyển phát nhanh': Truck,
+    'Đề nghị sửa chữa thiết bị văn phòng': Wrench,
+    'Công tác văn thư': FolderKanban,
+    'Đề nghị bổ nhiệm': UserCheck,
+    'Đề nghị thuyên chuyển': ArrowLeftRight,
+    'Đơn xin thôi việc': LogOut,
 };
 
 const getRequestIcon = (requestTypeOrName: any, fallbackDescription?: string) => {
@@ -100,31 +101,54 @@ const getRequestIcon = (requestTypeOrName: any, fallbackDescription?: string) =>
     const IconComponent =
         (typeId && REQUEST_TYPE_ICONS_BY_ID[typeId]) ||
         REQUEST_TYPE_ICONS_BY_NAME[name] ||
-        AssignmentIcon;
+        ClipboardList;
 
     return (
-        <Tooltip
-            title={description || name}
-            arrow
-            placement="right"
-            slotProps={{
-                tooltip: {
-                    sx: { fontSize: '1.2rem', padding: '6px 12px', borderRadius: 1.5 },
-                },
-            }}
-            disableInteractive={true}
-        >
-            <IconComponent sx={{ fontSize: 19 }} />
+        <Tooltip>
+            <TooltipTrigger asChild>
+                <span className="inline-flex items-center justify-center">
+                    <IconComponent className="size-[18px] shrink-0" aria-hidden="true" />
+                </span>
+            </TooltipTrigger>
+            <TooltipContent side="right">
+                {description || name}
+            </TooltipContent>
         </Tooltip>
     );
 };
 
+function SidebarTooltip({
+    label,
+    enabled,
+    children,
+}: {
+    label: string;
+    enabled: boolean;
+    children: React.ReactNode;
+}) {
+    if (!enabled) return <>{children}</>;
+    return (
+        <Tooltip>
+            <TooltipTrigger asChild>{children}</TooltipTrigger>
+            <TooltipContent side="right">{label}</TooltipContent>
+        </Tooltip>
+    );
+}
+
 export default function Sidebar() {
-    const isMobile = useMediaQuery('(max-width:600px)');
+    const [isMobile, setIsMobile] = useState(() => window.matchMedia('(max-width: 600px)').matches);
     const dispatch = useDispatch();
     const navigator = useNavigate();
     const location = useLocation();
     const activeSidebarFromStore = useSelector((state: any) => state.sidebar?.activeSidebar);
+
+    useEffect(() => {
+        const media = window.matchMedia('(max-width: 600px)');
+        const onChange = () => setIsMobile(media.matches);
+        media.addEventListener('change', onChange);
+        onChange();
+        return () => media.removeEventListener('change', onChange);
+    }, []);
 
     const normalizePath = (p?: string) => {
         if (!p) return '/';
@@ -137,8 +161,12 @@ export default function Sidebar() {
     const activeSidebar = normalizePath(currentSegment ? `/${currentSegment}` : activeSidebarFromStore || '/');
 
     const [activeCollapse, setActiveCollapse] = useState<string[]>(() => {
-        const saved = localStorage.getItem('activeCollapse');
-        return saved ? JSON.parse(saved) : [];
+        try {
+            const saved = localStorage.getItem('activeCollapse');
+            return saved ? JSON.parse(saved) : [];
+        } catch {
+            return [];
+        }
     });
 
     const departments = useSelector((state: any) => state.department?.departments || []);
@@ -200,7 +228,7 @@ export default function Sidebar() {
         }
     }, [activeSidebar, departments]);
 
-    const handleClick = (event: React.MouseEvent<HTMLDivElement>) => {
+    const handleClick = (event: React.MouseEvent<HTMLButtonElement>) => {
         const buttonId = event.currentTarget.id;
 
         setActiveCollapse((prevCollapse) => {
@@ -213,261 +241,207 @@ export default function Sidebar() {
         });
     };
 
-    const getNavItemSx = (isActive: boolean, isChild = false) => ({
-        mx: 1,
-        my: 0.3,
-        px: isOpen ? (isChild ? 2.5 : 1.5) : 1.5,
-        py: 0.9,
-        borderRadius: '10px',
-        justifyContent: isOpen ? 'initial' : 'center',
-        backgroundColor: isActive ? '#EFF6FF' : 'transparent',
-        color: isActive ? '#2563EB' : '#334155',
-        transition: 'all 0.16s ease',
-        '&:hover': {
-            backgroundColor: isActive ? '#DBEAFE' : '#F8FAFC',
-            color: isActive ? '#1D4ED8' : '#0F172A',
-        },
-    });
+    const getNavItemClass = (isActive: boolean, isChild = false) =>
+        cn(
+            'mx-2 my-0.5 flex w-[calc(100%-16px)] cursor-pointer items-center rounded-[10px] py-2 text-left transition-colors duration-150',
+            isOpen ? (isChild ? 'ml-5 w-[calc(100%-28px)] px-3' : 'px-3') : 'justify-center px-3',
+            isActive
+                ? 'bg-accent text-accent-foreground hover:bg-accent/80'
+                : 'text-foreground/80 hover:bg-muted hover:text-foreground',
+        );
 
-    const getIconSx = (isActive: boolean) => ({
-        minWidth: isOpen ? 34 : 'auto',
-        mr: isOpen ? 0.5 : 0,
-        justifyContent: 'center',
-        color: isActive ? '#2563EB' : '#64748B',
-    });
-
-    const getTextProps = (isActive: boolean) => ({
-        sx: {
-            fontSize: '1.35rem',
-            fontWeight: isActive ? 700 : 500,
-            color: isActive ? '#1D4ED8' : '#334155',
-            whiteSpace: 'nowrap',
-            overflow: 'hidden',
-            textOverflow: 'ellipsis',
-        },
-    });
+    const getIconClass = (isActive: boolean) =>
+        cn(
+            'flex shrink-0 items-center justify-center',
+            isOpen ? 'mr-2.5 w-6' : 'mr-0',
+            isActive ? 'text-primary' : 'text-muted-foreground',
+        );
 
     return (
-        <Stack
-            sx={{
-                width: '100%',
-                height: '100%',
-                backgroundColor: '#FFFFFF',
-                overflowY: 'auto',
-                overflowX: 'hidden',
-                pt: 1,
-            }}
-        >
-            <List disablePadding>
+        <div className="flex h-full w-full flex-col overflow-x-hidden overflow-y-auto bg-card pt-2">
+            <nav aria-label="Điều hướng chính" className="flex flex-col">
                 {/* Menu Quan trọng / Tất cả đề xuất */}
-                <Tooltip title={!isOpen ? 'Tất cả đề nghị (Quan trọng)' : ''} placement="right" arrow>
-                    <ListItemButton
+                <SidebarTooltip label="Tất cả đề nghị (Quan trọng)" enabled={!isOpen}>
+                    <button
+                        type="button"
                         id="Quan trọng"
-                        sx={getNavItemSx(activeSidebar === '/')}
+                        className={getNavItemClass(activeSidebar === '/')}
                         onClick={() => switchActiveSidebar('/')}
                     >
-                        <ListItemIcon sx={getIconSx(activeSidebar === '/')}>
-                            <StarRoundedIcon sx={{ fontSize: 22, color: activeSidebar === '/' ? '#2563EB' : '#F59E0B' }} />
-                        </ListItemIcon>
-                        {isOpen && (
-                            <ListItemText
-                                primary="Tất cả đề nghị"
-                                primaryTypographyProps={getTextProps(activeSidebar === '/')}
+                        <span className={getIconClass(activeSidebar === '/')}>
+                            <Star
+                                className={cn(
+                                    'size-5',
+                                    activeSidebar === '/' ? 'fill-primary text-primary' : 'fill-amber-400 text-amber-500',
+                                )}
+                                aria-hidden="true"
                             />
+                        </span>
+                        {isOpen && (
+                            <span
+                                className={cn(
+                                    'truncate text-sm',
+                                    activeSidebar === '/' ? 'font-bold text-accent-foreground' : 'font-medium text-foreground/80',
+                                )}
+                            >
+                                Tất cả đề nghị
+                            </span>
                         )}
-                    </ListItemButton>
-                </Tooltip>
+                    </button>
+                </SidebarTooltip>
 
-                <Divider sx={{ my: 1, mx: 1.5, borderColor: '#F1F5F9' }} />
+                <div className="mx-3 my-2">
+                    <Separator />
+                </div>
 
                 {isOpen && (
-                    <Typography
-                        variant="caption"
-                        sx={{
-                            px: 2.5,
-                            py: 0.5,
-                            display: 'block',
-                            fontWeight: 700,
-                            fontSize: '1.05rem',
-                            color: '#94A3B8',
-                            textTransform: 'uppercase',
-                            letterSpacing: '0.06em',
-                        }}
-                    >
+                    <span className="block px-5 py-1 text-[11px] font-bold tracking-wider text-muted-foreground uppercase">
                         Phòng ban & Nghiệp vụ
-                    </Typography>
+                    </span>
                 )}
 
                 {/* Render động các phòng ban có nghiệp vụ đề nghị */}
                 {departments
                     .filter((dept: any) => getRequestTypesForDepartment(dept).length > 0)
                     .map((dept: any) => {
-                    const isDeptExpanded = activeCollapse?.includes(dept.departmentName);
-                    const deptRequestTypes = getRequestTypesForDepartment(dept);
-                    const hasActiveChild = deptRequestTypes.some(
-                        (rt: any) => activeSidebar === normalizePath(rt.requestTypePath),
-                    );
+                        const isDeptExpanded = activeCollapse?.includes(dept.departmentName);
+                        const deptRequestTypes = getRequestTypesForDepartment(dept);
+                        const hasActiveChild = deptRequestTypes.some(
+                            (rt: any) => activeSidebar === normalizePath(rt.requestTypePath),
+                        );
 
-                    return (
-                        <Box key={dept.departmentName}>
-                            <Tooltip title={!isOpen ? dept.departmentName : ''} placement="right" arrow>
-                                <ListItemButton
-                                    id={dept.departmentName}
-                                    onClick={handleClick}
-                                    sx={getNavItemSx(hasActiveChild && !isDeptExpanded)}
-                                >
-                                    <ListItemIcon sx={getIconSx(hasActiveChild)}>
-                                        <FolderOpenOutlinedIcon sx={{ fontSize: 20 }} />
-                                    </ListItemIcon>
-                                    {isOpen && (
-                                        <>
-                                            <ListItemText
-                                                primary={dept.departmentName}
-                                                primaryTypographyProps={{
-                                                    sx: {
-                                                        fontSize: '1.35rem',
-                                                        fontWeight: hasActiveChild ? 700 : 600,
-                                                        color: hasActiveChild ? '#1D4ED8' : '#1E293B',
-                                                    },
-                                                }}
-                                            />
-                                            {isDeptExpanded ? (
-                                                <ExpandLess sx={{ fontSize: 18, color: '#94A3B8' }} />
-                                            ) : (
-                                                <ExpandMore sx={{ fontSize: 18, color: '#94A3B8' }} />
-                                            )}
-                                        </>
-                                    )}
-                                </ListItemButton>
-                            </Tooltip>
-
-                            <Collapse in={isDeptExpanded} timeout="auto" unmountOnExit>
-                                <List
-                                    component="div"
-                                    disablePadding
-                                    sx={{
-                                        position: 'relative',
-                                        ...(isOpen
-                                            ? {
-                                                  '&::before': {
-                                                      content: '""',
-                                                      position: 'absolute',
-                                                      left: '26px',
-                                                      top: 4,
-                                                      bottom: 4,
-                                                      width: '1.5px',
-                                                      backgroundColor: '#E2E8F0',
-                                                  },
-                                              }
-                                            : {}),
-                                    }}
-                                >
-                                    {deptRequestTypes.map((requestType: any) => {
-                                        const isActive = activeSidebar === normalizePath(requestType.requestTypePath);
-                                        return (
-                                            <ListItemButton
-                                                key={requestType.requestTypeName}
-                                                sx={{
-                                                    ...getNavItemSx(isActive, true),
-                                                    ...(isOpen ? { ml: 2.5, mr: 1, pl: 1.5 } : {}),
-                                                }}
-                                                onClick={() => switchActiveSidebar(requestType.requestTypePath)}
-                                            >
-                                                <ListItemIcon sx={getIconSx(isActive)}>
-                                                    {getRequestIcon(requestType)}
-                                                </ListItemIcon>
-                                                {isOpen && (
-                                                    <ListItemText
-                                                        primary={requestType.requestTypeName}
-                                                        primaryTypographyProps={getTextProps(isActive)}
-                                                    />
+                        return (
+                            <div key={dept.departmentName}>
+                                <SidebarTooltip label={dept.departmentName} enabled={!isOpen}>
+                                    <button
+                                        type="button"
+                                        id={dept.departmentName}
+                                        aria-expanded={isDeptExpanded}
+                                        onClick={handleClick}
+                                        className={getNavItemClass(hasActiveChild && !isDeptExpanded)}
+                                    >
+                                        <span className={getIconClass(hasActiveChild)}>
+                                            <FolderOpen className="size-5" aria-hidden="true" />
+                                        </span>
+                                        {isOpen && (
+                                            <>
+                                                <span
+                                                    className={cn(
+                                                        'flex-1 truncate text-sm',
+                                                        hasActiveChild ? 'font-bold text-accent-foreground' : 'font-semibold text-foreground',
+                                                    )}
+                                                >
+                                                    {dept.departmentName}
+                                                </span>
+                                                {isDeptExpanded ? (
+                                                    <ChevronUp className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                                                ) : (
+                                                    <ChevronDown className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
                                                 )}
-                                            </ListItemButton>
-                                        );
-                                    })}
-                                </List>
-                            </Collapse>
-                        </Box>
-                    );
-                })}
+                                            </>
+                                        )}
+                                    </button>
+                                </SidebarTooltip>
 
-                <Divider sx={{ my: 1.5, mx: 1.5, borderColor: '#F1F5F9' }} />
+                                {isDeptExpanded && (
+                                    <div
+                                        className={cn(
+                                            'relative flex flex-col',
+                                            isOpen && 'before:absolute before:top-1 before:bottom-1 before:left-[26px] before:w-[1.5px] before:bg-border',
+                                        )}
+                                    >
+                                        {deptRequestTypes.map((requestType: any) => {
+                                            const isActive = activeSidebar === normalizePath(requestType.requestTypePath);
+                                            return (
+                                                <button
+                                                    type="button"
+                                                    key={requestType.requestTypeName}
+                                                    className={getNavItemClass(isActive, true)}
+                                                    onClick={() => switchActiveSidebar(requestType.requestTypePath)}
+                                                >
+                                                    <span className={getIconClass(isActive)}>
+                                                        {getRequestIcon(requestType)}
+                                                    </span>
+                                                    {isOpen && (
+                                                        <span
+                                                            className={cn(
+                                                                'truncate text-[13.5px]',
+                                                                isActive ? 'font-bold text-accent-foreground' : 'font-medium text-foreground/80',
+                                                            )}
+                                                        >
+                                                            {requestType.requestTypeName}
+                                                        </span>
+                                                    )}
+                                                </button>
+                                            );
+                                        })}
+                                    </div>
+                                )}
+                            </div>
+                        );
+                    })}
+
+                <div className="mx-3 my-2.5">
+                    <Separator />
+                </div>
 
                 {isOpen && (
-                    <Typography
-                        variant="caption"
-                        sx={{
-                            px: 2.5,
-                            py: 0.5,
-                            display: 'block',
-                            fontWeight: 700,
-                            fontSize: '1.05rem',
-                            color: '#94A3B8',
-                            textTransform: 'uppercase',
-                            letterSpacing: '0.06em',
-                        }}
-                    >
+                    <span className="block px-5 py-1 text-[11px] font-bold tracking-wider text-muted-foreground uppercase">
                         Quản trị & Hỗ trợ
-                    </Typography>
+                    </span>
                 )}
 
                 {/* Menu Cài đặt & Phân quyền Hệ thống */}
                 {canAccessSettings && (
-                    <Tooltip title={!isOpen ? 'Cài đặt hệ thống' : ''} placement="right" arrow>
-                        <ListItemButton
+                    <SidebarTooltip label="Cài đặt hệ thống" enabled={!isOpen}>
+                        <button
+                            type="button"
                             id="Cài đặt hệ thống"
-                            sx={getNavItemSx(activeSidebar === '/settings')}
+                            className={getNavItemClass(activeSidebar === '/settings')}
                             onClick={() => switchActiveSidebar('/settings')}
                         >
-                            <ListItemIcon sx={getIconSx(activeSidebar === '/settings')}>
-                                <AdminPanelSettingsIcon sx={{ fontSize: 20 }} />
-                            </ListItemIcon>
+                            <span className={getIconClass(activeSidebar === '/settings')}>
+                                <ShieldCheck className="size-5" aria-hidden="true" />
+                            </span>
                             {isOpen && (
-                                <ListItemText
-                                    primary="Cài đặt hệ thống"
-                                    primaryTypographyProps={getTextProps(activeSidebar === '/settings')}
-                                />
+                                <span
+                                    className={cn(
+                                        'truncate text-sm',
+                                        activeSidebar === '/settings' ? 'font-bold text-accent-foreground' : 'font-medium text-foreground/80',
+                                    )}
+                                >
+                                    Cài đặt hệ thống
+                                </span>
                             )}
-                        </ListItemButton>
-                    </Tooltip>
+                        </button>
+                    </SidebarTooltip>
                 )}
 
                 {/* Menu Góp ý */}
-                <Tooltip title={!isOpen ? 'Đóng góp ý kiến' : ''} placement="right" arrow>
-                    <ListItemButton
+                <SidebarTooltip label="Đóng góp ý kiến" enabled={!isOpen}>
+                    <button
+                        type="button"
                         id="Góp ý"
-                        sx={getNavItemSx(false)}
+                        className={getNavItemClass(false)}
                         onClick={handleFeedbackClick}
                     >
-                        <ListItemIcon sx={getIconSx(false)}>
-                            <FeedbackOutlinedIcon sx={{ fontSize: 20 }} />
-                        </ListItemIcon>
+                        <span className={getIconClass(false)}>
+                            <MessageSquare className="size-5" aria-hidden="true" />
+                        </span>
                         {isOpen && (
-                            <ListItemText
-                                primary="Đóng góp ý kiến"
-                                primaryTypographyProps={getTextProps(false)}
-                            />
+                            <span className="truncate text-sm font-medium text-foreground/80">
+                                Đóng góp ý kiến
+                            </span>
                         )}
-                    </ListItemButton>
-                </Tooltip>
-            </List>
+                    </button>
+                </SidebarTooltip>
+            </nav>
 
-            <Box flexGrow={1} />
+            <div className="flex-1" />
 
-            <Box
-                sx={{
-                    textAlign: 'center',
-                    fontSize: '1.1rem',
-                    fontWeight: 600,
-                    color: '#94A3B8',
-                    py: 1.2,
-                    borderTop: '1px solid #F1F5F9',
-                    background: '#F8FAFC',
-                    letterSpacing: 0.5,
-                }}
-            >
+            <div className="border-t border-border bg-muted py-2.5 text-center text-[11px] font-semibold tracking-wide text-muted-foreground">
                 {isOpen ? 'DK Request • v2.0 Prisma' : 'v2.0'}
-            </Box>
-        </Stack>
+            </div>
+        </div>
     );
 }

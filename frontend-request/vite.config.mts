@@ -46,8 +46,8 @@ export default defineConfig(({ mode }) => {
                             if (id.includes('react') || id.includes('redux') || id.includes('@tanstack')) {
                                 return 'vendor-react';
                             }
-                            if (id.includes('@mui') || id.includes('@emotion')) {
-                                return 'vendor-mui';
+                            if (id.includes('radix-ui') || id.includes('lucide-react') || id.includes('cmdk')) {
+                                return 'vendor-ui';
                             }
                             if (id.includes('date-fns') || id.includes('dayjs')) {
                                 return 'vendor-date';

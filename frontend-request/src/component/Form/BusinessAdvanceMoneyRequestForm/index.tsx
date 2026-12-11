@@ -1,15 +1,19 @@
-import { Stack, Typography, TextField, Autocomplete, InputAdornment, Select, MenuItem } from '@mui/material';
+import { useEffect, useLayoutEffect, useMemo, useId } from 'react';
 import { useSelector, useDispatch } from 'react-redux';
-import { useEffect, useLayoutEffect } from 'react';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import SearchableSelect from '@/component/SharedComponent/SearchableSelect';
 import { setRequestFormData, clearErrors } from '../../../redux/slice/requestFormDataSlice';
 import { numberToVietnameseWords, formatNumberWithCommas, parseFormattedNumber } from '../../../utils/numberToWords';
 import { removeAccentsAndUppercase, formatBankAccountNumber, parseBankAccountNumber } from '../../../utils/bankAccount';
 import { banklist } from '../../../services/bankService';
 import { useFormFieldConfig } from '../../../hooks/useFormFieldConfig';
-import { buildMergedBankOptions, filterBankOptions } from '../../../hooks/usePaymentFormState';
+import { buildMergedBankOptions } from '../../../hooks/usePaymentFormState';
 
 function BusinessAdvanceMoneyRequestForm() {
     const dispatch = useDispatch();
+    const fieldId = useId();
     const { getFieldOptions } = useFormFieldConfig();
     const requestFormData = useSelector((state) => state.requestFormData.value);
     const errors = useSelector((state) => state.requestFormData.errors);
@@ -113,6 +117,19 @@ function BusinessAdvanceMoneyRequestForm() {
         );
     };
 
+    const handleBankChange = (bankName: string) => {
+        dispatch(clearErrors());
+        dispatch(
+            setRequestFormData({
+                ...requestFormData,
+                business_advance_money_request: {
+                    ...requestFormData.business_advance_money_request,
+                    bank_name: bankName || '',
+                },
+            }),
+        );
+    };
+
     // Get amount in words for helper text
     const amountInWords = () => {
         const amount = requestFormData?.business_advance_money_request?.amount;
@@ -123,191 +140,172 @@ function BusinessAdvanceMoneyRequestForm() {
     // Chuẩn bị danh sách ngân hàng (kết hợp 60+ ngân hàng chuẩn VietQR + ngân hàng thêm mới trong Cài đặt)
     const extraBanks = getFieldOptions('bank_name', []);
     const bankOptions = buildMergedBankOptions(banklist, extraBanks);
+    const currentBankName = requestFormData?.business_advance_money_request?.bank_name || '';
+    const bankSelectOptions = useMemo(() => {
+        const mapped = bankOptions.map((b: any) => ({
+            value: b.label,
+            label: b.label,
+        }));
+        if (currentBankName && !mapped.some((o) => o.value === currentBankName)) {
+            return [{ value: currentBankName, label: currentBankName }, ...mapped];
+        }
+        return mapped;
+    }, [bankOptions, currentBankName]);
 
     // Thêm options cho lý do tạm ứng (đọc động từ Cài đặt form_schema)
     const reasonOptions = getFieldOptions('reason', ['Tạm ứng tiền mua vật tư', 'Tạm ứng lương']);
 
+    const rowClassName = 'grid min-w-0 items-start gap-2 sm:grid-cols-[150px_minmax(0,1fr)]';
+    const labelClassName = 'text-sm sm:min-h-9';
+    const amountWords = amountInWords();
+
     return (
-        <Stack spacing={3}>
-            <Stack direction="row" alignItems="center" spacing={2}>
-                <Typography sx={{ minWidth: 120, fontSize: '1.4rem' }}>Lý do tạm ứng: (*)</Typography>
-                <Select
-                    fullWidth
-                    name="reason"
-                    value={requestFormData?.business_advance_money_request?.reason || ''}
-                    onChange={handleChange}
-                    size="medium"
-                    sx={{ fontSize: '1.4rem' }}
-                    error={!!errors?.reason}
-                >
-                    {reasonOptions.map((reason) => (
-                        <MenuItem key={reason} value={reason} sx={{ fontSize: '1.4rem' }}>
-                            {reason}
-                        </MenuItem>
-                    ))}
-                </Select>
-            </Stack>
+        <div className="grid min-w-0 gap-4">
+            <div className={rowClassName}>
+                <Label className={labelClassName} htmlFor={`${fieldId}-reason`}>
+                    Lý do tạm ứng: (*)
+                </Label>
+                <div className="grid min-w-0 gap-1.5">
+                    <Select
+                        value={requestFormData?.business_advance_money_request?.reason || ''}
+                        onValueChange={(val) => handleChange({ target: { name: 'reason', value: val } })}
+                    >
+                        <SelectTrigger
+                            id={`${fieldId}-reason`}
+                            className="w-full"
+                            aria-invalid={!!errors?.reason}
+                        >
+                            <SelectValue placeholder="Chọn lý do tạm ứng" />
+                        </SelectTrigger>
+                        <SelectContent>
+                            {reasonOptions.filter(Boolean).map((reason) => (
+                                <SelectItem key={reason} value={reason}>
+                                    {reason}
+                                </SelectItem>
+                            ))}
+                        </SelectContent>
+                    </Select>
+                    {errors?.reason && <p className="text-xs text-destructive">{errors.reason}</p>}
+                </div>
+            </div>
 
-            <Stack direction="row" alignItems="center" spacing={2}>
-                <Typography sx={{ minWidth: 120, fontSize: '1.4rem' }}>Bộ phận/Địa chỉ (*)</Typography>
-                <TextField
-                    fullWidth
-                    name="address"
-                    value={requestFormData?.business_advance_money_request?.address || ''}
-                    onChange={handleChange}
-                    size="medium"
-                    inputProps={{ style: { fontSize: '1.4rem' } }}
-                    error={!!errors?.address}
-                    helperText={errors?.address || ''}
-                />
-            </Stack>
+            <div className={rowClassName}>
+                <Label className={labelClassName} htmlFor={`${fieldId}-address`}>
+                    Bộ phận/Địa chỉ (*)
+                </Label>
+                <div className="grid min-w-0 gap-1.5">
+                    <Input
+                        id={`${fieldId}-address`}
+                        name="address"
+                        value={requestFormData?.business_advance_money_request?.address || ''}
+                        onChange={handleChange}
+                        aria-invalid={!!errors?.address}
+                    />
+                    {errors?.address && <p className="text-xs text-destructive">{errors.address}</p>}
+                </div>
+            </div>
 
-            <Stack direction="row" alignItems="center" spacing={2}>
-                <Typography sx={{ minWidth: 120, fontSize: '1.4rem' }}>Sô tiền tạm ứng (*)</Typography>
-                <TextField
-                    fullWidth
-                    name="amountText"
-                    value={requestFormData?.business_advance_money_request?.amountText || ''}
-                    onChange={handleChange}
-                    size="medium"
-                    inputProps={{
-                        style: { fontSize: '1.4rem' },
-                    }}
-                    InputProps={{
-                        endAdornment: (
-                            <InputAdornment position="end">
-                                <Typography sx={{ fontSize: '1.4rem', color: 'text.secondary' }}>vnđ</Typography>
-                            </InputAdornment>
-                        ),
-                    }}
-                    error={!!errors?.amountText}
-                    helperText={errors?.amountText || amountInWords() || ''}
-                />
-            </Stack>
-
-            <Stack direction="row" alignItems="center" spacing={2}>
-                <Typography sx={{ minWidth: 120, fontSize: '1.4rem' }}>Thời hạn thanh toán</Typography>
-                <TextField
-                    fullWidth
-                    name="due_date"
-                    value={requestFormData?.business_advance_money_request?.due_date || ''}
-                    onChange={handleChange}
-                    size="medium"
-                    type="date"
-                    inputProps={{ style: { fontSize: '1.4rem' }, min: new Date().toISOString().split('T')[0] }}
-                    error={!!errors?.due_date}
-                    helperText={errors?.due_date || ''}
-                    InputLabelProps={{
-                        shrink: true,
-                    }}
-                />
-            </Stack>
-
-            <Stack direction="row" alignItems="center" spacing={2}>
-                <Typography sx={{ minWidth: 120, fontSize: '1.4rem' }}>Ngân hàng</Typography>
-                <Autocomplete
-                    freeSolo
-                    fullWidth
-                    options={bankOptions}
-                    getOptionLabel={(option: any) =>
-                        typeof option === 'string' ? option : option?.label || ''
-                    }
-                    filterOptions={filterBankOptions}
-                    value={
-                        bankOptions.find(
-                            (b) => b.label === requestFormData?.business_advance_money_request?.bank_name,
-                        ) ||
-                        requestFormData?.business_advance_money_request?.bank_name ||
-                        null
-                    }
-                    onInputChange={(_, newInputValue, reason) => {
-                        if (reason === 'input' || reason === 'clear') {
-                            dispatch(clearErrors());
-                            dispatch(
-                                setRequestFormData({
-                                    ...requestFormData,
-                                    business_advance_money_request: {
-                                        ...requestFormData.business_advance_money_request,
-                                        bank_name: newInputValue || '',
-                                    },
-                                }),
-                            );
-                        }
-                    }}
-                    onChange={(_, newValue: any) => {
-                        dispatch(clearErrors());
-                        dispatch(
-                            setRequestFormData({
-                                ...requestFormData,
-                                business_advance_money_request: {
-                                    ...requestFormData.business_advance_money_request,
-                                    bank_name:
-                                        typeof newValue === 'string'
-                                            ? newValue
-                                            : newValue
-                                            ? newValue.label
-                                            : '',
-                                },
-                            }),
-                        );
-                    }}
-                    renderOption={(props, option: any) => (
-                        <li {...props} key={option.value || option.label}>
-                            <Typography sx={{ fontSize: 14 }}>{option.label || option}</Typography>
-                        </li>
-                    )}
-                    renderInput={(params) => (
-                        <TextField
-                            {...params}
-                            name="bank_name"
-                            multiline
-                            size="medium"
-                            inputProps={{
-                                ...params.inputProps,
-                                style: { fontSize: '1.4rem' },
-                            }}
-                            error={!!errors?.bank_name}
-                            helperText={errors?.bank_name || ''}
+            <div className={rowClassName}>
+                <Label className={labelClassName} htmlFor={`${fieldId}-amountText`}>
+                    Sô tiền tạm ứng (*)
+                </Label>
+                <div className="grid min-w-0 gap-1.5">
+                    <div className="relative">
+                        <Input
+                            id={`${fieldId}-amountText`}
+                            name="amountText"
+                            value={requestFormData?.business_advance_money_request?.amountText || ''}
+                            onChange={handleChange}
+                            aria-invalid={!!errors?.amountText}
+                            className="pr-11"
                         />
+                        <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-sm text-muted-foreground">
+                            vnđ
+                        </span>
+                    </div>
+                    {errors?.amountText ? (
+                        <p className="text-xs text-destructive">{errors.amountText}</p>
+                    ) : amountWords ? (
+                        <p className="text-xs text-muted-foreground">{amountWords}</p>
+                    ) : null}
+                </div>
+            </div>
+
+            <div className={rowClassName}>
+                <Label className={labelClassName} htmlFor={`${fieldId}-due_date`}>
+                    Thời hạn thanh toán
+                </Label>
+                <div className="grid min-w-0 gap-1.5">
+                    <Input
+                        id={`${fieldId}-due_date`}
+                        name="due_date"
+                        type="date"
+                        min={new Date().toISOString().split('T')[0]}
+                        value={requestFormData?.business_advance_money_request?.due_date || ''}
+                        onChange={handleChange}
+                        aria-invalid={!!errors?.due_date}
+                    />
+                    {errors?.due_date && <p className="text-xs text-destructive">{errors.due_date}</p>}
+                </div>
+            </div>
+
+            <div className={rowClassName}>
+                <Label className={labelClassName} htmlFor={`${fieldId}-bank_name`}>
+                    Ngân hàng
+                </Label>
+                <div className="grid min-w-0 gap-1.5">
+                    <SearchableSelect
+                        id={`${fieldId}-bank_name`}
+                        options={bankSelectOptions}
+                        value={currentBankName}
+                        onChange={(val) => handleBankChange(val)}
+                        placeholder="Chọn ngân hàng..."
+                        searchPlaceholder="Tìm kiếm ngân hàng..."
+                        emptyText="Không tìm thấy ngân hàng."
+                        error={!!errors?.bank_name}
+                        clearable
+                    />
+                    {errors?.bank_name && <p className="text-xs text-destructive">{errors.bank_name}</p>}
+                </div>
+            </div>
+
+            <div className={rowClassName}>
+                <Label className={labelClassName} htmlFor={`${fieldId}-bank_account_number`}>
+                    Số tài khoản
+                </Label>
+                <div className="grid min-w-0 gap-1.5">
+                    <Input
+                        id={`${fieldId}-bank_account_number`}
+                        name="bank_account_number"
+                        value={requestFormData?.business_advance_money_request?.bank_account_number || ''}
+                        onChange={handleChange}
+                        maxLength={20}
+                        aria-invalid={!!errors?.bank_account_number}
+                    />
+                    {errors?.bank_account_number && (
+                        <p className="text-xs text-destructive">{errors.bank_account_number}</p>
                     )}
-                />
-            </Stack>
+                </div>
+            </div>
 
-            <Stack direction="row" alignItems="center" spacing={2}>
-                <Typography sx={{ minWidth: 120, fontSize: '1.4rem' }}>Số tài khoản</Typography>
-                <TextField
-                    fullWidth
-                    name="bank_account_number"
-                    value={requestFormData?.business_advance_money_request?.bank_account_number || ''}
-                    onChange={handleChange}
-                    size="medium"
-                    inputProps={{
-                        style: { fontSize: '1.4rem' },
-                        maxLength: 20,
-                    }}
-                    error={!!errors?.bank_account_number}
-                    helperText={errors?.bank_account_number || ''}
-                />
-            </Stack>
-
-            <Stack direction="row" alignItems="center" spacing={2}>
-                <Typography sx={{ minWidth: 120, fontSize: '1.4rem' }}>Chủ tài khoản</Typography>
-                <TextField
-                    fullWidth
-                    name="beneficiary_name"
-                    value={requestFormData?.business_advance_money_request?.beneficiary_name || ''}
-                    onChange={handleChange}
-                    disabled={true}
-                    size="medium"
-                    inputProps={{
-                        style: { fontSize: '1.4rem' },
-                        maxLength: 100,
-                    }}
-                    error={!!errors?.beneficiary_name}
-                    helperText={errors?.beneficiary_name || ''}
-                />
-            </Stack>
-        </Stack>
+            <div className={rowClassName}>
+                <Label className={labelClassName} htmlFor={`${fieldId}-beneficiary_name`}>
+                    Chủ tài khoản
+                </Label>
+                <div className="grid min-w-0 gap-1.5">
+                    <Input
+                        id={`${fieldId}-beneficiary_name`}
+                        name="beneficiary_name"
+                        value={requestFormData?.business_advance_money_request?.beneficiary_name || ''}
+                        onChange={handleChange}
+                        disabled={true}
+                        maxLength={100}
+                        aria-invalid={!!errors?.beneficiary_name}
+                    />
+                    {errors?.beneficiary_name && <p className="text-xs text-destructive">{errors.beneficiary_name}</p>}
+                </div>
+            </div>
+        </div>
     );
 }
 

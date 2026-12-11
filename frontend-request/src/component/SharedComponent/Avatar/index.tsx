@@ -1,25 +1,20 @@
-import Typography from '@mui/material/Typography';
-import Avatar from '@mui/material/Avatar';
-import Stack from '@mui/material/Stack';
-import StyledBadge from './StyleBadge';
 import { useSelector } from 'react-redux';
-import PopupState, { bindToggle, bindPopper } from 'material-ui-popup-state';
-import Fade from '@mui/material/Fade';
-import Popper from '@mui/material/Popper';
-import List from '@mui/material/List';
-import ClickAwayListener from '@mui/material/ClickAwayListener';
-import { ListItem, ListItemButton, ListItemText } from '@mui/material';
-import PersonOutlineIcon from '@mui/icons-material/PersonOutline';
-import Paper from '@mui/material/Paper';
-import LogoutIcon from '@mui/icons-material/Logout';
 import { Link } from 'react-router-dom';
+import { LayoutGrid, LogOut, ShieldCheck, User } from 'lucide-react';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuSeparator,
+    DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import StyledBadge from './StyleBadge';
 import { logoutService } from '../../../services/logoutService';
-import AppsIcon from '@mui/icons-material/Apps';
-import AdminPanelSettingsIcon from '@mui/icons-material/AdminPanelSettings';
 import { hasPermission } from '../../../utils/rbac';
 
 function MyAvatar() {
-    const user = useSelector((state) => state.user.userInfo);
+    const user = useSelector((state: any) => state.user.userInfo);
     const canAccessSettings =
         hasPermission(user, 'rbac:view') ||
         (Array.isArray(user?.roles) && (user.roles.includes('ADMIN') || user.roles.includes('BGD'))) ||
@@ -36,118 +31,77 @@ function MyAvatar() {
     }
 
     return (
-        <PopupState variant="popper" popupId="demo-popup-popper">
-            {(popupState) => (
-                <>
-                    <ClickAwayListener onClickAway={() => popupState.close()}>
-                        <Stack
-                            {...bindToggle(popupState)}
-                            flexDirection="row"
-                            alignItems="center"
-                            style={{ cursor: 'pointer' }}
-                            sx={{ display: 'flex' }} // Sửa lại để avatar luôn hiển thị
+        <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+                <button
+                    type="button"
+                    aria-label="Mở menu tài khoản"
+                    className="flex cursor-pointer items-center rounded-lg py-1 transition-colors hover:bg-accent/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                    <div className="hidden flex-col items-start pr-2 pl-3 text-left md:flex">
+                        <span className="text-sm font-medium leading-tight text-foreground">
+                            {user.name || 'loading...'}
+                        </span>
+                        <span className="text-xs leading-tight text-muted-foreground">
+                            {user.position + ' ' + user.department || 'loading...'}
+                        </span>
+                    </div>
+
+                    <StyledBadge
+                        overlap="circular"
+                        anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
+                        variant="dot"
+                    >
+                        <Avatar className="size-10 border border-border">
+                            <AvatarImage src={user.avatar || ''} alt={user.name || 'loading...'} />
+                            <AvatarFallback className="bg-primary/10 text-sm font-semibold text-primary">
+                                {(user.name || 'U').charAt(0).toUpperCase()}
+                            </AvatarFallback>
+                        </Avatar>
+                    </StyledBadge>
+                </button>
+            </DropdownMenuTrigger>
+
+            <DropdownMenuContent align="end" className="w-56 p-1.5">
+                <DropdownMenuItem asChild>
+                    <Link to="/profile" className="flex cursor-pointer items-center gap-2 text-foreground no-underline">
+                        <User className="size-4" aria-hidden="true" />
+                        <span>Hồ sơ của bạn</span>
+                    </Link>
+                </DropdownMenuItem>
+
+                {canAccessSettings && (
+                    <DropdownMenuItem asChild>
+                        <Link
+                            to="/settings"
+                            className="flex cursor-pointer items-center gap-2 font-semibold text-primary no-underline focus:text-primary"
                         >
-                            <Stack
-                                alignItems="flex-start"
-                                sx={{ paddingLeft: 2, paddingRight: 1 }}
-                                display={{ xs: 'none', sm: 'none', md: 'flex' }}
-                            >
-                                <Typography color="text.primary" fontSize="1.5rem" fontWeight="500">
-                                    {user.name || 'loading...'}
-                                </Typography>
-                                <Typography variant="body2" color="text.secondary" fontSize="1.1rem">
-                                    {user.position + ' ' + user.department || 'loading...'}
-                                </Typography>
-                            </Stack>
+                            <ShieldCheck className="size-4 text-primary" aria-hidden="true" />
+                            <span>Cài đặt &amp; Phân quyền</span>
+                        </Link>
+                    </DropdownMenuItem>
+                )}
 
-                            <StyledBadge
-                                overlap="circular"
-                                anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
-                                variant="dot"
-                            >
-                                <Avatar
-                                    src={user.avatar || ''}
-                                    alt={user.name || 'loading...'}
-                                    sx={{
-                                        width: '40px',
-                                        height: '40px',
-                                    }}
-                                />
-                            </StyledBadge>
-                        </Stack>
-                    </ClickAwayListener>
+                <DropdownMenuItem
+                    className="cursor-pointer"
+                    onClick={() => {
+                        const portalUrl = process.env.REACT_APP_EXTERNAL_PORTAL_URL;
+                        if (portalUrl) window.location.href = portalUrl;
+                        else window.location.href = '/';
+                    }}
+                >
+                    <LayoutGrid className="size-4" aria-hidden="true" />
+                    <span>Tất cả ứng dụng</span>
+                </DropdownMenuItem>
 
-                    <Popper {...bindPopper(popupState)} transition>
-                        {({ TransitionProps }) => (
-                            <Fade {...TransitionProps} timeout={350}>
-                                <Paper elevation={5} sx={{ padding: 1, zIndex: 2 }}>
-                                    <List disablePadding>
-                                        <Link to="/profile" style={{ textDecoration: 'none', color: 'inherit' }}>
-                                            <ListItem disablePadding>
-                                                <ListItemButton>
-                                                    <PersonOutlineIcon sx={{ fontSize: 20, mr: 1 }} />
-                                                    <ListItemText
-                                                        primary="Hồ sơ của bạn"
-                                                        primaryTypographyProps={{
-                                                             fontSize: '1.4rem',
-                                                        }}
-                                                    />
-                                                </ListItemButton>
-                                            </ListItem>
-                                        </Link>
-                                        {canAccessSettings && (
-                                            <Link to="/settings" style={{ textDecoration: 'none', color: 'inherit' }}>
-                                                <ListItem disablePadding>
-                                                    <ListItemButton>
-                                                        <AdminPanelSettingsIcon sx={{ fontSize: 20, mr: 1, color: 'primary.main' }} />
-                                                        <ListItemText
-                                                            primary="Cài đặt & Phân quyền"
-                                                            primaryTypographyProps={{
-                                                                fontSize: '1.4rem',
-                                                                fontWeight: 600,
-                                                                color: 'primary.main',
-                                                            }}
-                                                        />
-                                                    </ListItemButton>
-                                                </ListItem>
-                                            </Link>
-                                        )}
-                                        <ListItem disablePadding>
-                                            <ListItemButton
-                                                onClick={() => {
-                                                    const portalUrl = process.env.REACT_APP_EXTERNAL_PORTAL_URL;
-                                                    if (portalUrl) window.location.href = portalUrl;
-                                                    else window.location.href = '/';
-                                                }}
-                                            >
-                                                <AppsIcon sx={{ fontSize: 20, mr: 1 }} />
-                                                <ListItemText
-                                                    primary="Tất cả ứng dụng"
-                                                    primaryTypographyProps={{
-                                                        fontSize: '1.4rem',
-                                                    }}
-                                                />
-                                            </ListItemButton>
-                                        </ListItem>
-                                        <ListItem disablePadding sx={{ color: 'error.main' }}>
-                                            <ListItemButton onClick={handleLogout}>
-                                                <LogoutIcon sx={{ fontSize: 20, mr: 1 }} />
-                                                <ListItemText
-                                                    primary="Đăng xuất"
-                                                    primaryTypographyProps={{
-                                                        fontSize: '1.4rem',
-                                                    }}
-                                                />
-                                            </ListItemButton>
-                                        </ListItem>
-                                    </List>
-                                </Paper>
-                            </Fade>
-                        )}
-                    </Popper>
-                </>
-            )}
-        </PopupState>
+                <DropdownMenuSeparator />
+
+                <DropdownMenuItem variant="destructive" onClick={handleLogout} className="cursor-pointer">
+                    <LogOut className="size-4" aria-hidden="true" />
+                    <span>Đăng xuất</span>
+                </DropdownMenuItem>
+            </DropdownMenuContent>
+        </DropdownMenu>
     );
 }
 

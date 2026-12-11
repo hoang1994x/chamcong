@@ -1,82 +1,40 @@
-import Box from '@mui/material/Box';
-import Tooltip from '@mui/material/Tooltip';
-import AddIcon from '@mui/icons-material/Add';
-import EditIcon from '@mui/icons-material/Edit';
-import DeleteIcon from '@mui/icons-material/DeleteOutlined';
-import SaveIcon from '@mui/icons-material/Save';
-import CancelIcon from '@mui/icons-material/Close';
-import {
-    GridRowModes,
-    DataGrid,
-    GridActionsCellItem,
-    GridRowEditStopReasons,
-    GridToolbarContainer,
-} from '@mui/x-data-grid';
-import { Button } from '@mui/material';
 import { useEffect, useState } from 'react';
 import { useSelector, useDispatch } from 'react-redux';
+import { Plus, Trash2 } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { setRequestFormData, clearErrors } from '../../../redux/slice/requestFormDataSlice';
 
+interface VoucherRow {
+    id: string;
+    voucher_number: string;
+    voucher_date: string;
+    amount: string | number;
+}
+
 function randomId() {
-    return Math.random().toString(36).substr(2, 9);
+    return Math.random().toString(36).substring(2, 11);
 }
 
-const initialRows = [];
-
-function EditToolbar(props) {
-    const { setRows, setRowModesModel } = props;
-
-    const handleClick = () => {
-        const id = randomId();
-        setRows((oldRows) => [
-            ...oldRows,
-            {
-                id,
-                voucher_number: '',
-                voucher_date: '',
-                amount: '',
-                isNew: true,
-            },
-        ]);
-        setRowModesModel((oldModel) => ({
-            ...oldModel,
-            [id]: { mode: GridRowModes.Edit, fieldToFocus: 'voucher_number' },
-        }));
-    };
-
-    return (
-        <GridToolbarContainer>
-            <Tooltip title="Thêm chứng từ mới">
-                <Button
-                    color="primary"
-                    startIcon={<AddIcon sx={{ fontSize: 20 }} />}
-                    onClick={handleClick}
-                    size="medium"
-                    sx={{
-                        textTransform: 'none',
-                        fontSize: '14px',
-                        padding: '8px 16px',
-                        minHeight: '40px',
-                        fontWeight: 500,
-                    }}
-                >
-                    Thêm
-                </Button>
-            </Tooltip>
-        </GridToolbarContainer>
-    );
+function formatIsoDate(value: string): string | null {
+    if (!value) return null;
+    const parsed = new Date(value);
+    return Number.isNaN(parsed.getTime()) ? null : parsed.toISOString().slice(0, 10);
 }
+
+const initialRows: VoucherRow[] = [];
 
 export default function BusinessAdvanceClearanceVouchersForm() {
-    const [rows, setRows] = useState(initialRows);
-    const [rowModesModel, setRowModesModel] = useState({});
+    const [rows, setRows] = useState<VoucherRow[]>(initialRows);
     const dispatch = useDispatch();
-    const requestFormData = useSelector((state) => state.requestFormData.value);
+    const requestFormData = useSelector((state: any) => state.requestFormData.value);
 
     useEffect(() => {
         const vouchersForRedux = rows.map(({ voucher_number, voucher_date, amount }) => ({
             voucher_number,
-            voucher_date: voucher_date ? new Date(voucher_date).toISOString().slice(0, 10) : null,
+            voucher_date: formatIsoDate(voucher_date),
             amount,
         }));
         dispatch(
@@ -91,183 +49,109 @@ export default function BusinessAdvanceClearanceVouchersForm() {
         dispatch(clearErrors());
     }, [rows]);
 
-    const handleRowEditStop = (params, event) => {
-        if (params.reason === GridRowEditStopReasons.rowFocusOut) {
-            event.defaultMuiPrevented = true;
-        }
-    };
-
-    const handleEditClick = (id) => () => {
-        setRowModesModel({ ...rowModesModel, [id]: { mode: GridRowModes.Edit } });
-    };
-
-    const handleSaveClick = (id) => () => {
-        setRowModesModel({ ...rowModesModel, [id]: { mode: GridRowModes.View } });
-    };
-
-    const handleDeleteClick = (id) => () => {
-        setRows(rows.filter((row) => row.id !== id));
-    };
-
-    const handleCancelClick = (id) => () => {
-        setRowModesModel({
-            ...rowModesModel,
-            [id]: { mode: GridRowModes.View, ignoreModifications: true },
-        });
-
-        const editedRow = rows.find((row) => row.id === id);
-        if (editedRow.isNew) {
-            setRows(rows.filter((row) => row.id !== id));
-        }
-    };
-
-    const processRowUpdate = (newRow) => {
-        const updatedRow = { ...newRow, isNew: false };
-        setRows(rows.map((row) => (row.id === newRow.id ? updatedRow : row)));
-        return updatedRow;
-    };
-
-    const handleRowModesModelChange = (newRowModesModel) => {
-        setRowModesModel(newRowModesModel);
-    };
-
-    const columns = [
-        {
-            field: 'voucher_number',
-            headerName: 'Số phiếu chi',
-            width: 130, // tăng chiều rộng
-            editable: true,
-        },
-        {
-            field: 'voucher_date',
-            headerName: 'Ngày',
-            width: 150, // vừa phải
-            editable: true,
-            type: 'date',
-        },
-        {
-            field: 'amount',
-            headerName: 'Số tiền (vnđ)',
-            width: 180, // vừa phải
-            editable: true,
-            type: 'number',
-        },
-        {
-            field: 'actions',
-            type: 'actions',
-            headerName: 'Hành động',
-            width: 90, // nhỏ lại
-            cellClassName: 'actions',
-            getActions: ({ id }) => {
-                const isInEditMode = rowModesModel[id]?.mode === GridRowModes.Edit;
-
-                if (isInEditMode) {
-                    return [
-                        <GridActionsCellItem
-                            key="save"
-                            icon={<SaveIcon sx={{ fontSize: 20 }} />}
-                            label="Lưu"
-                            sx={{ color: 'primary.main' }}
-                            onClick={handleSaveClick(id)}
-                        />,
-                        <GridActionsCellItem
-                            key="cancel"
-                            icon={<CancelIcon sx={{ fontSize: 20 }} />}
-                            label="Hủy"
-                            className="textPrimary"
-                            onClick={handleCancelClick(id)}
-                            color="inherit"
-                        />,
-                    ];
-                }
-
-                return [
-                    <GridActionsCellItem
-                        key="edit"
-                        icon={<EditIcon sx={{ fontSize: 20 }} />}
-                        label="Sửa"
-                        className="textPrimary"
-                        onClick={handleEditClick(id)}
-                        color="inherit"
-                    />,
-                    <GridActionsCellItem
-                        key="delete"
-                        icon={<DeleteIcon sx={{ fontSize: 20 }} />}
-                        label="Xóa"
-                        onClick={handleDeleteClick(id)}
-                        color="inherit"
-                    />,
-                ];
+    const handleAddRow = () => {
+        setRows((oldRows) => [
+            ...oldRows,
+            {
+                id: randomId(),
+                voucher_number: '',
+                voucher_date: '',
+                amount: '',
             },
-        },
-    ];
+        ]);
+    };
+
+    const handleFieldChange = (id: string, field: keyof Omit<VoucherRow, 'id'>, value: string) => {
+        setRows((prevRows) =>
+            prevRows.map((row) => (row.id === id ? { ...row, [field]: value } : row)),
+        );
+    };
+
+    const handleDeleteRow = (id: string) => {
+        setRows((prevRows) => prevRows.filter((row) => row.id !== id));
+    };
 
     return (
-        <Box
-            sx={{
-                height: 260,
-                width: '100%',
-                '& .actions': {
-                    color: 'text.secondary',
-                },
-                '& .textPrimary': {
-                    color: 'text.primary',
-                },
-                '& .MuiDataGrid-cell': {
-                    fontSize: '14px',
-                    borderRight: '1px solid rgba(224, 224, 224, 1)',
-                    borderBottom: '1px solid rgba(224, 224, 224, 1)',
-                },
-                '& .MuiDataGrid-columnHeader': {
-                    fontSize: '14px',
-                    fontWeight: 600,
-                    borderRight: '1px solid rgba(224, 224, 224, 1)',
-                    borderBottom: '1px solid rgba(224, 224, 224, 1)',
-                    borderTop: '1px solid rgba(224, 224, 224, 1)',
-                },
-                '& .MuiDataGrid-columnHeaders': {
-                    borderTop: '1px solid rgba(224, 224, 224, 1)',
-                },
-                '& .MuiDataGrid-cell--editing': {
-                    fontSize: '14px',
-                },
-                '& .MuiDataGrid-cell--editing .MuiInputBase-root': {
-                    fontSize: '14px',
-                },
-                '& .MuiDataGrid-cell--editing .MuiInputBase-input': {
-                    fontSize: '14px',
-                },
-                '& .MuiDataGrid-cell--editing .MuiSelect-select': {
-                    fontSize: '14px',
-                },
-                '& .MuiDataGrid-root': {
-                    border: '1px solid rgba(224, 224, 224, 1)',
-                },
-                '& .MuiDataGrid-row': {
-                    borderBottom: '1px solid rgba(224, 224, 224, 1)',
-                },
-                '& .MuiDataGrid-cell:last-child': {
-                    borderRight: 'none',
-                },
-                '& .MuiDataGrid-columnHeader:last-child': {
-                    borderRight: 'none',
-                },
-            }}
-        >
-            <DataGrid
-                rows={rows}
-                columns={columns}
-                editMode="row"
-                rowModesModel={rowModesModel}
-                onRowModesModelChange={handleRowModesModelChange}
-                onRowEditStop={handleRowEditStop}
-                processRowUpdate={processRowUpdate}
-                slots={{ toolbar: EditToolbar }}
-                slotProps={{
-                    toolbar: { setRows, setRowModesModel },
-                }}
-                hideFooter
-            />
-        </Box>
+        <div className="w-full space-y-2">
+            <div className="flex items-center justify-between">
+                <Tooltip>
+                    <TooltipTrigger asChild>
+                        <Button type="button" variant="outline" size="sm" onClick={handleAddRow}>
+                            <Plus className="size-4" aria-hidden="true" />
+                            Thêm
+                        </Button>
+                    </TooltipTrigger>
+                    <TooltipContent>Thêm chứng từ mới</TooltipContent>
+                </Tooltip>
+            </div>
+
+            <div className="max-h-64 overflow-y-auto rounded-md border bg-card">
+                <Table>
+                    <TableHeader>
+                        <TableRow className="bg-muted/50 hover:bg-muted/50">
+                            <TableHead className="min-w-[140px] border-r font-semibold">Số phiếu chi</TableHead>
+                            <TableHead className="w-[160px] border-r font-semibold">Ngày</TableHead>
+                            <TableHead className="min-w-[180px] border-r font-semibold">Số tiền (vnđ)</TableHead>
+                            <TableHead className="w-[90px] text-center font-semibold">Hành động</TableHead>
+                        </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                        {rows.length === 0 ? (
+                            <TableRow>
+                                <TableCell colSpan={4} className="h-20 text-center text-sm text-muted-foreground">
+                                    Chưa có dữ liệu. Nhấn &quot;Thêm&quot; để thêm chứng từ mới.
+                                </TableCell>
+                            </TableRow>
+                        ) : (
+                            rows.map((row) => (
+                                <TableRow key={row.id}>
+                                    <TableCell className="border-r p-1.5">
+                                        <Input
+                                            type="text"
+                                            value={row.voucher_number}
+                                            onChange={(e) => handleFieldChange(row.id, 'voucher_number', e.target.value)}
+                                            placeholder="Số phiếu chi"
+                                            aria-label="Số phiếu chi"
+                                            className="h-8 text-sm"
+                                        />
+                                    </TableCell>
+                                    <TableCell className="border-r p-1.5">
+                                        <Input
+                                            type="date"
+                                            value={row.voucher_date}
+                                            onChange={(e) => handleFieldChange(row.id, 'voucher_date', e.target.value)}
+                                            aria-label="Ngày"
+                                            className="h-8 text-sm"
+                                        />
+                                    </TableCell>
+                                    <TableCell className="border-r p-1.5">
+                                        <Input
+                                            type="number"
+                                            value={row.amount}
+                                            onChange={(e) => handleFieldChange(row.id, 'amount', e.target.value)}
+                                            placeholder="0"
+                                            aria-label="Số tiền (vnđ)"
+                                            className="h-8 text-right text-sm"
+                                        />
+                                    </TableCell>
+                                    <TableCell className="p-1.5 text-center">
+                                        <Button
+                                            type="button"
+                                            variant="ghost"
+                                            size="icon-sm"
+                                            onClick={() => handleDeleteRow(row.id)}
+                                            aria-label="Xóa dòng"
+                                            className="text-muted-foreground hover:text-destructive"
+                                        >
+                                            <Trash2 className="size-4" aria-hidden="true" />
+                                        </Button>
+                                    </TableCell>
+                                </TableRow>
+                            ))
+                        )}
+                    </TableBody>
+                </Table>
+            </div>
+        </div>
     );
 }
