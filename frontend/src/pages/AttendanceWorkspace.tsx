@@ -2,7 +2,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import Header, { type DeviceStatus } from '../components/Header';
 import StatCards, { type DailySummary, type MonthlySummary } from '../components/StatCards';
 import NavigationTabs, { type AttendanceTabId } from '../components/NavigationTabs';
-import Toolbar from '../components/Toolbar';
+import Toolbar, { type ToolbarCompanyOption } from '../components/Toolbar';
+import { orgStructureApi, type OrgUnitNode } from '../services/orgStructureApi';
 import DailyTableView, { type DailyAttendanceRecord } from '../components/DailyTableView';
 import MonthlyMatrixView, {
   type MonthlyAttendanceRecord,
@@ -186,7 +187,78 @@ export default function AttendanceWorkspace({
     [effectiveScopeDepts],
   );
 
+  const [selectedCompany, setSelectedCompany] = useState<string>('');
+  const [orgUnits, setOrgUnits] = useState<OrgUnitNode[]>([]);
   const [selectedDept, setSelectedDept] = useState<string>(singleScopeDept || '');
+
+  useEffect(() => {
+    let active = true;
+    orgStructureApi
+      .getOrgTree(false)
+      .then((res) => {
+        if (active) setOrgUnits(res.flat || []);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const companies = useMemo<ToolbarCompanyOption[]>(() => {
+    return orgUnits
+      .filter((u) => u.unitType === 'COMPANY' && u.isActive)
+      .map((u) => ({ code: u.code, name: u.name }));
+  }, [orgUnits]);
+
+  // Map each COMPANY code -> Set of lowercase department names whose nearest ancestor COMPANY is that company
+  const companyDeptSets = useMemo(() => {
+    const unitById = new Map(orgUnits.map((u) => [u.id, u]));
+    const result = new Map<string, Set<string>>();
+    for (const u of orgUnits) {
+      if (u.unitType === 'COMPANY') {
+        result.set(u.code, new Set<string>());
+      }
+    }
+    for (const u of orgUnits) {
+      if (!u.isActive || u.unitType === 'COMPANY' || u.unitType === 'GROUP') continue;
+      // Walk up ancestors via treePath (deepest first) to find nearest enclosing COMPANY
+      const pathIds = String(u.treePath || '')
+        .split('/')
+        .filter(Boolean)
+        .map(Number)
+        .reverse();
+      let ownerCompanyCode: string | null = null;
+      for (const pid of pathIds) {
+        const ancestor = unitById.get(pid);
+        if (ancestor && ancestor.unitType === 'COMPANY') {
+          ownerCompanyCode = ancestor.code;
+          break;
+        }
+      }
+      if (ownerCompanyCode && result.has(ownerCompanyCode)) {
+        result.get(ownerCompanyCode)!.add(u.name.trim().toLowerCase());
+      }
+    }
+    return result;
+  }, [orgUnits]);
+
+  const activeCompanyDeptSet = useMemo<Set<string> | null>(() => {
+    if (!selectedCompany) return null;
+    return companyDeptSets.get(selectedCompany) || new Set<string>();
+  }, [selectedCompany, companyDeptSets]);
+
+  const handleCompanyChange = useCallback(
+    (companyCode: string) => {
+      setSelectedCompany(companyCode);
+      if (companyCode && selectedDept) {
+        const allowed = companyDeptSets.get(companyCode);
+        if (allowed && !allowed.has(selectedDept.trim().toLowerCase())) {
+          setSelectedDept('');
+        }
+      }
+    },
+    [selectedDept, companyDeptSets],
+  );
   useEffect(() => {
     if (singleScopeDept) {
       setSelectedDept(singleScopeDept);
@@ -496,31 +568,43 @@ export default function AttendanceWorkspace({
     setModalData(null);
   };
 
-  // Departments list across all available data
+  // Departments list across all available data (cascades by selected Company)
   const departments = useMemo<string[]>(() => {
-    if (effectiveScopeDepts) return effectiveScopeDepts;
-    if (dailyData?.departments?.length) return dailyData.departments;
-    if (monthlyData?.departments?.length) return monthlyData.departments;
-    const depts = new Set<string>();
-    rawLogs.forEach((l) => {
-      if (l.departmentName && l.departmentName.trim() !== '') {
-        depts.add(l.departmentName);
-      }
-    });
-    return Array.from(depts).sort();
-  }, [dailyData, monthlyData, rawLogs, effectiveScopeDepts]);
+    let base: string[] = [];
+    if (effectiveScopeDepts) base = effectiveScopeDepts;
+    else if (dailyData?.departments?.length) base = dailyData.departments;
+    else if (monthlyData?.departments?.length) base = monthlyData.departments;
+    else {
+      const depts = new Set<string>();
+      rawLogs.forEach((l) => {
+        if (l.departmentName && l.departmentName.trim() !== '') {
+          depts.add(l.departmentName);
+        }
+      });
+      base = Array.from(depts).sort();
+    }
+    if (!activeCompanyDeptSet) return base;
+    return base.filter((d) => activeCompanyDeptSet.has(String(d || '').trim().toLowerCase()));
+  }, [dailyData, monthlyData, rawLogs, effectiveScopeDepts, activeCompanyDeptSet]);
 
-  // Phạm vi theo nhân viên & phòng ban (bao gồm kiêm nhiệm)
+  // Phạm vi theo nhân viên, công ty & phòng ban (bao gồm kiêm nhiệm)
   const matchUser = useCallback(
     (item: { machineUserId?: number | string | null }) =>
       !scopeMachineUserId || Number(item.machineUserId) === Number(scopeMachineUserId),
     [scopeMachineUserId],
   );
+  const matchCompany = useCallback(
+    (item: { departmentName?: string | null }) =>
+      !activeCompanyDeptSet ||
+      activeCompanyDeptSet.has(String(item?.departmentName || '').trim().toLowerCase()),
+    [activeCompanyDeptSet],
+  );
   const matchScopeDept = useCallback(
     (item: { departmentName?: string | null }) =>
-      !scopeDeptSet ||
-      scopeDeptSet.has(String(item?.departmentName || '').trim().toLowerCase()),
-    [scopeDeptSet],
+      (!scopeDeptSet ||
+        scopeDeptSet.has(String(item?.departmentName || '').trim().toLowerCase())) &&
+      matchCompany(item),
+    [scopeDeptSet, matchCompany],
   );
 
   // Filtered lists
@@ -587,9 +671,9 @@ export default function AttendanceWorkspace({
     });
   }, [rawLogs, selectedDept, searchQuery, matchUser, matchScopeDept]);
 
-  // Thống kê theo phạm vi (Quản lý chỉ thấy số liệu phòng mình + kiêm nhiệm)
+  // Thống kê theo phạm vi (Quản lý hoặc lọc theo Công ty)
   const scopedDailyData = useMemo<DailyDataResponse | null>(() => {
-    if (!dailyData || !scopeDeptSet) return dailyData;
+    if (!dailyData || (!scopeDeptSet && !activeCompanyDeptSet)) return dailyData;
     const recs = dailyData.records.filter((r) => !r.isSupport && matchScopeDept(r));
     const attended = recs.filter((r) =>
       ['present', 'confirmed', 'work_confirm'].includes(r.status),
@@ -606,10 +690,10 @@ export default function AttendanceWorkspace({
         attendanceRate: recs.length ? Math.round((attended / recs.length) * 100) : 0,
       },
     };
-  }, [dailyData, scopeDeptSet, matchScopeDept]);
+  }, [dailyData, scopeDeptSet, activeCompanyDeptSet, matchScopeDept]);
 
   const scopedMonthlyData = useMemo<MonthlyWorkspaceData | null>(() => {
-    if (!monthlyData || !scopeDeptSet) return monthlyData;
+    if (!monthlyData || (!scopeDeptSet && !activeCompanyDeptSet)) return monthlyData;
     const recs = monthlyData.records.filter((r) => !r.isSupportRow && matchScopeDept(r));
     const totalHours = recs.reduce((s, r) => s + (r.totalWorkHours || 0), 0);
     const totalDays = recs.reduce((s, r) => s + (r.totalDaysWorked || 0), 0);
@@ -664,6 +748,9 @@ export default function AttendanceWorkspace({
         selectedMonth={selectedMonth}
         onMonthChange={handleMonthChange}
         onThisMonthClick={() => handleMonthChange(getThisMonthStr())}
+        companies={companies}
+        selectedCompany={selectedCompany}
+        onCompanyChange={handleCompanyChange}
         departments={departments}
         selectedDept={selectedDept}
         onDeptChange={singleScopeDept ? () => {} : setSelectedDept}

@@ -11,6 +11,12 @@ import {
 } from '@/components/ui/select';
 
 const ALL_DEPTS_VALUE = '__all__';
+const ALL_COMPANIES_VALUE = '__all_companies__';
+
+export interface ToolbarCompanyOption {
+  code: string;
+  name: string;
+}
 
 export interface ToolbarProps {
   currentTab: string;
@@ -20,6 +26,9 @@ export interface ToolbarProps {
   selectedMonth: string;
   onMonthChange: (month: string) => void;
   onThisMonthClick: () => void;
+  companies?: ToolbarCompanyOption[];
+  selectedCompany?: string;
+  onCompanyChange?: (companyCode: string) => void;
   departments: string[];
   selectedDept: string;
   onDeptChange: (dept: string) => void;
@@ -37,6 +46,9 @@ export default function Toolbar({
   selectedMonth,
   onMonthChange,
   onThisMonthClick,
+  companies = [],
+  selectedCompany = '',
+  onCompanyChange,
   departments,
   selectedDept,
   onDeptChange,
@@ -94,6 +106,32 @@ export default function Toolbar({
             <Button type="button" variant="outline" size="sm" onClick={onThisMonthClick}>
               Tháng Này
             </Button>
+          </div>
+        )}
+
+        {!lockDept && companies.length > 0 && onCompanyChange && (
+          <div className="flex flex-wrap items-center gap-2">
+            <Label htmlFor="select-company" className="whitespace-nowrap text-muted-foreground">
+              Công ty:
+            </Label>
+            <Select
+              value={selectedCompany || ALL_COMPANIES_VALUE}
+              onValueChange={(val) =>
+                onCompanyChange(val === ALL_COMPANIES_VALUE ? '' : val)
+              }
+            >
+              <SelectTrigger id="select-company" className="min-w-[190px] bg-muted/50">
+                <SelectValue placeholder="-- Tất cả công ty --" />
+              </SelectTrigger>
+              <SelectContent position="popper">
+                <SelectItem value={ALL_COMPANIES_VALUE}>-- Tất cả công ty --</SelectItem>
+                {companies.map((c) => (
+                  <SelectItem key={c.code} value={c.code}>
+                    {c.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
         )}
 
