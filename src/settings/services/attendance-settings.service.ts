@@ -1242,7 +1242,17 @@ export class AttendanceSettingsService {
     ]);
 
     const shiftById = new Map(shifts.map((s) => [Number(s.id), s]));
-    const defaultShift = shifts.find((s) => s.isActive) || shifts[0] || null;
+    const defaultShift =
+      (general?.defaultShiftId ? shiftById.get(Number(general.defaultShiftId)) : null) ||
+      shifts.find(
+        (s) =>
+          s.isActive &&
+          (String(s.code || '').toUpperCase() === 'HC' ||
+            String(s.name || '').toLowerCase().includes('hành chính')),
+      ) ||
+      shifts.find((s) => s.isActive) ||
+      shifts[0] ||
+      null;
     const holidayByDate = new Map(holidays.map((h) => [String(h.date), h.name]));
 
     const [planRows] = await this.pool.query<RowDataPacket[]>(

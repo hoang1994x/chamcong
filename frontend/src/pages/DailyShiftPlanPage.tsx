@@ -347,9 +347,15 @@ export default function DailyShiftPlanPage({ embedded = false }: Props) {
       shiftType,
       shiftId: existing?.shiftId
         ? String(existing.shiftId)
-        : shifts[0]?.id
-          ? String(shifts[0].id)
-          : '',
+        : (() => {
+            const hc =
+              shifts.find(
+                (s) =>
+                  String(s.code || '').toUpperCase() === 'HC' ||
+                  String(s.name || '').toLowerCase().includes('hành chính'),
+              ) || shifts[0];
+            return hc?.id ? String(hc.id) : '';
+          })(),
       customStartTime: existing?.customStartTime || '12:00',
       customEndTime: existing?.customEndTime || '19:00',
       customBreakMinutes: existing?.customBreakMinutes ?? 0,
@@ -373,7 +379,15 @@ export default function DailyShiftPlanPage({ embedded = false }: Props) {
       employeeCode: '',
       employeeName: `${selectedEmpCodes.length} nhân sự đã chọn`,
       shiftType: 'FIXED',
-      shiftId: shifts[0]?.id ? String(shifts[0].id) : '',
+      shiftId: (() => {
+        const hc =
+          shifts.find(
+            (s) =>
+              String(s.code || '').toUpperCase() === 'HC' ||
+              String(s.name || '').toLowerCase().includes('hành chính'),
+          ) || shifts[0];
+        return hc?.id ? String(hc.id) : '';
+      })(),
       customStartTime: '12:00',
       customEndTime: '19:00',
       customBreakMinutes: 0,
