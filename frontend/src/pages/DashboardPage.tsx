@@ -24,6 +24,7 @@ import {
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import PageHeader from '../components/PageHeader';
+import HrAlertsBanner from '../components/HrAlertsBanner';
 import KpiCard from '../components/KpiCard';
 import { useAuth } from '../context/AuthContext';
 import { apiGet, formatDateTime, thisMonthStr, todayStr } from '../api';
@@ -1324,6 +1325,7 @@ export default function DashboardPage() {
   return (
     <div className="flex min-w-0 flex-col gap-4">
       <PageHeader title="Tổng quan" subtitle={subtitle} />
+      {role && role !== 'employee' && <HrAlertsBanner />}
       {role === 'employee' && <EmployeeDashboard />}
       {role === 'manager' && (
         <TeamDashboard

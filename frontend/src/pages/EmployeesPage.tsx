@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Briefcase,
+  Building2,
   Check,
   Download,
   Edit3,
@@ -16,6 +17,8 @@ import {
   Wallet,
 } from 'lucide-react';
 import PageHeader from '../components/PageHeader';
+import Employee360Dialog from '../components/Employee360Dialog';
+import OrganizationDialog, { type CompanyOption, type DepartmentOption } from '../components/OrganizationDialog';
 import { apiGet, apiPatch, apiPost } from '../api';
 import useToast from '../hooks/useToast';
 import { formatMoney } from '../utils/format';
@@ -64,6 +67,9 @@ interface Employee {
   gender?: string;
   birthDate?: string;
   machineUserId?: number | null;
+  companyCode?: string | null;
+  companyName?: string | null;
+  departmentCode?: string | null;
   departmentName?: string;
   title?: string;
   phone?: string;
@@ -89,7 +95,8 @@ interface DetailForm {
   gender: string;
   birthDate: string;
   machineUserId: string;
-  departmentName: string;
+  companyCode: string;
+  departmentCode: string;
   title: string;
   phone: string;
   email: string;
@@ -157,7 +164,8 @@ const INITIAL_DETAIL_FORM: DetailForm = {
   gender: 'Nam',
   birthDate: '',
   machineUserId: '',
-  departmentName: '',
+  companyCode: '',
+  departmentCode: '',
   title: '',
   phone: '',
   email: '',
@@ -325,7 +333,9 @@ interface EmployeeDetailModalProps {
   open: boolean;
   isNewEmp: boolean;
   detailForm: DetailForm;
-  departments: string[];
+  companies: CompanyOption[];
+  departments: DepartmentOption[];
+  catalogReady: boolean;
   isSavingDetail: boolean;
   onOpenChange: (open: boolean) => void;
   onChangeForm: React.Dispatch<React.SetStateAction<DetailForm>>;
@@ -336,12 +346,17 @@ function EmployeeDetailModal({
   open,
   isNewEmp,
   detailForm,
+  companies,
   departments,
+  catalogReady,
   isSavingDetail,
   onOpenChange,
   onChangeForm,
   onSubmit,
 }: EmployeeDetailModalProps) {
+  const companyDepartments = departments.filter((department) => department.companyCode === detailForm.companyCode);
+  const currentDepartment = departments.find((department) => department.departmentCode === detailForm.departmentCode);
+  const departmentOutsideCompany = Boolean(detailForm.departmentCode && !companyDepartments.some((department) => department.departmentCode === detailForm.departmentCode));
   const genderValue = detailForm.gender || 'Nam';
   const genderOptions =
     genderValue !== 'Nam' && genderValue !== 'Nữ' ? ['Nam', 'Nữ', genderValue] : ['Nam', 'Nữ'];
@@ -472,19 +487,46 @@ function EmployeeDetailModal({
               </div>
               <div className="grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-2">
                 <div className="grid gap-1.5">
-                  <Label htmlFor="emp-dept">Phòng ban</Label>
-                  <Input
-                    id="emp-dept"
-                    type="text"
-                    list="dept-options-list"
-                    value={detailForm.departmentName}
-                    onChange={(e) => onChangeForm({ ...detailForm, departmentName: e.target.value })}
-                  />
-                  <datalist id="dept-options-list">
-                    {departments.map((d) => (
-                      <option key={d} value={d} />
+                  <Label htmlFor="emp-company">Công ty</Label>
+                  <select
+                    id="emp-company"
+                    className="h-9 rounded-md border border-input bg-background px-3 text-sm disabled:opacity-50"
+                    value={detailForm.companyCode}
+                    disabled={!catalogReady}
+                    onChange={(event) => {
+                      const companyCode = event.currentTarget.value;
+                      onChangeForm({ ...detailForm, companyCode, departmentCode: '' });
+                    }}
+                  >
+                    <option value="">Chưa phân bổ</option>
+                    {detailForm.companyCode && !companies.some((company) => company.companyCode === detailForm.companyCode) && (
+                      <option value={detailForm.companyCode} disabled>{detailForm.companyCode}</option>
+                    )}
+                    {companies.map((company) => (
+                      <option key={company.companyCode} value={company.companyCode}>{company.companyName || company.companyCode}</option>
                     ))}
-                  </datalist>
+                  </select>
+                </div>
+                <div className="grid gap-1.5">
+                  <Label htmlFor="emp-dept">Phòng ban</Label>
+                  <select
+                    id="emp-dept"
+                    className="h-9 rounded-md border border-input bg-background px-3 text-sm disabled:opacity-50"
+                    value={detailForm.departmentCode}
+                    disabled={!catalogReady || !detailForm.companyCode}
+                    onChange={(event) => onChangeForm({ ...detailForm, departmentCode: event.currentTarget.value })}
+                  >
+                    <option value="">Chưa phân bổ</option>
+                    {departmentOutsideCompany && (
+                      <option value={detailForm.departmentCode} disabled>{currentDepartment?.departmentName || detailForm.departmentCode}</option>
+                    )}
+                    {companyDepartments.map((department) => (
+                      <option key={department.departmentCode} value={department.departmentCode}>{department.departmentName || department.departmentCode}</option>
+                    ))}
+                  </select>
+                  {departmentOutsideCompany && catalogReady && (
+                    <p className="text-xs text-warning">Phòng ban hiện tại chưa thuộc công ty trong hồ sơ.</p>
+                  )}
                 </div>
                 <div className="grid gap-1.5">
                   <Label htmlFor="emp-title">Chức vụ</Label>
@@ -889,12 +931,18 @@ export default function EmployeesPage() {
     [scopedDepts],
   );
   const readOnly = isReadOnly(user?.role, '/nhan-vien');
+  const canManageOrganization = !readOnly && (user?.role === 'admin' || (user?.role === 'hr' && !user.allowedDepartments?.length));
   const { showToast } = useToast();
 
   const [employees, setEmployees] = useState<Employee[]>([]);
   const [loading, setLoading] = useState<boolean>(false);
   const [search, setSearch] = useState<string>('');
   const [selectedDept, setSelectedDept] = useState<string>('');
+  const [selectedCompany, setSelectedCompany] = useState('');
+  const [companies, setCompanies] = useState<CompanyOption[]>([]);
+  const [organizationDepartments, setOrganizationDepartments] = useState<DepartmentOption[]>([]);
+  const [catalogReady, setCatalogReady] = useState(false);
+  const [organizationOpen, setOrganizationOpen] = useState(false);
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('active');
   const [isPulling] = useState<boolean>(false);
   const [isSyncingDevice, setIsSyncingDevice] = useState<boolean>(false);
@@ -915,6 +963,7 @@ export default function EmployeesPage() {
 
   // Modal đổi / gắn mã máy
   const [editingEmp, setEditingEmp] = useState<Employee | null>(null);
+  const [profile360Code, setProfile360Code] = useState<string | null>(null);
   const [inputMachineId, setInputMachineId] = useState<string>('');
   const [isSavingBind, setIsSavingBind] = useState<boolean>(false);
 
@@ -948,6 +997,22 @@ export default function EmployeesPage() {
       setLoading(false);
     }
   }, [loadNextMachineId, showToast]);
+
+  const loadOrganization = useCallback(async () => {
+    try {
+      const [companyOptions, departmentOptions] = await Promise.all([
+        apiGet<CompanyOption[]>('/api/v1/hrm/companies'),
+        apiGet<DepartmentOption[]>('/api/v1/hrm/departments'),
+      ]);
+      setCompanies(companyOptions || []);
+      setOrganizationDepartments(departmentOptions || []);
+      setCatalogReady(true);
+    } catch (error) {
+      showToast(`Lỗi tải danh mục tổ chức: ${getErrorMessage(error)}`, 'error');
+    }
+  }, [showToast]);
+
+  useEffect(() => { void loadOrganization(); }, [loadOrganization]);
 
   useEffect(() => {
     void loadEmployees();
@@ -1053,7 +1118,8 @@ export default function EmployeesPage() {
       gender: emp.gender || 'Nam',
       birthDate: emp.birthDate || '',
       machineUserId: emp.machineUserId ? String(emp.machineUserId) : '',
-      departmentName: emp.departmentName || '',
+      companyCode: emp.companyCode || '',
+      departmentCode: emp.departmentCode || '',
       title: emp.title || '',
       phone: emp.phone || '',
       email: emp.email || '',
@@ -1078,7 +1144,8 @@ export default function EmployeesPage() {
     setDetailForm({
       ...INITIAL_DETAIL_FORM,
       machineUserId: nextMachineId ? String(nextMachineId) : '',
-      departmentName: selectedDept || '',
+      companyCode: selectedCompany,
+      departmentCode: organizationDepartments.find((department) => department.companyCode === selectedCompany && department.departmentName === selectedDept)?.departmentCode || '',
       hireDate: new Date().toISOString().slice(0, 10),
     });
     setDetailModalOpen(true);
@@ -1090,6 +1157,17 @@ export default function EmployeesPage() {
       showToast('Vui lòng nhập đầy đủ Mã nhân viên và Họ tên!', 'warning');
       return;
     }
+    const previous = employees.find((employee) => employee.employeeCode === detailForm.employeeCode);
+    const organizationChanged = isNewEmp ||
+      (previous?.companyCode || '') !== detailForm.companyCode ||
+      (previous?.departmentCode || '') !== detailForm.departmentCode;
+    if (organizationChanged && previous?.departmentCode && !detailForm.departmentCode) {
+      showToast('Vui lòng chọn phòng ban của công ty đích.', 'warning');
+      return;
+    }
+    const organizationFields = organizationChanged
+      ? { companyCode: detailForm.companyCode, departmentCode: detailForm.departmentCode }
+      : {};
     try {
       setIsSavingDetail(true);
       if (isNewEmp) {
@@ -1106,11 +1184,11 @@ export default function EmployeesPage() {
           employeeCode: detailForm.employeeCode.trim(),
           employeeName: detailForm.employeeName.trim(),
           machineUserId: mcc,
-          departmentName: detailForm.departmentName.trim() || undefined,
+          ...organizationFields,
           title: detailForm.title.trim() || undefined,
           phone: detailForm.phone.trim() || undefined,
           email: detailForm.email.trim() || undefined,
-          status: detailForm.workState === 'Nghỉ việc' ? 'inactive' : 'active',
+          status: 'active',
           action: 'upsert',
         });
       }
@@ -1118,7 +1196,7 @@ export default function EmployeesPage() {
         employeeName: detailForm.employeeName.trim(),
         gender: detailForm.gender,
         birthDate: detailForm.birthDate || undefined,
-        departmentName: detailForm.departmentName.trim() || undefined,
+        ...(isNewEmp ? {} : organizationFields),
         title: detailForm.title.trim(),
         phone: detailForm.phone.trim(),
         email: detailForm.email.trim(),
@@ -1231,16 +1309,19 @@ export default function EmployeesPage() {
         statusFilter === 'all' ||
         (statusFilter === 'active' ? e.status !== 'inactive' : e.status === 'inactive');
       const matchDept = !selectedDept || e.departmentName === selectedDept;
+      const matchCompany = !selectedCompany || e.companyCode === selectedCompany;
       const q = search.trim().toLowerCase();
       const matchSearch =
         !q ||
         (e.employeeName && e.employeeName.toLowerCase().includes(q)) ||
         (e.employeeCode && e.employeeCode.toLowerCase().includes(q)) ||
         (e.title && e.title.toLowerCase().includes(q)) ||
+        (e.companyName && e.companyName.toLowerCase().includes(q)) ||
+        (e.departmentName && e.departmentName.toLowerCase().includes(q)) ||
         String(e.machineUserId || '').includes(q);
-      return matchStatus && matchDept && matchSearch;
+      return matchStatus && matchCompany && matchDept && matchSearch;
     });
-  }, [employees, statusFilter, selectedDept, search, scopeDeptSet, user?.employeeCode]);
+  }, [employees, statusFilter, selectedCompany, selectedDept, search, scopeDeptSet, user?.employeeCode]);
 
   const handleExportExcel = () => {
     if (!filtered.length) {
@@ -1253,6 +1334,7 @@ export default function EmployeesPage() {
       'Họ và tên',
       'Giới tính',
       'Ngày sinh',
+      'Công ty',
       'Phòng ban',
       'Chức vụ',
       'Ngày vào làm',
@@ -1277,6 +1359,7 @@ export default function EmployeesPage() {
       e.employeeName,
       e.gender || 'Nam',
       e.birthDate || '',
+      e.companyName || e.companyCode || '',
       e.departmentName || '',
       e.title || '',
       e.hireDate || '',
@@ -1323,7 +1406,7 @@ export default function EmployeesPage() {
       ? [selectedDept, ...departments]
       : departments;
 
-  const tableColSpan = readOnly ? 9 : 11;
+  const tableColSpan = readOnly ? 10 : 12;
 
   const kpiCards = [
     {
@@ -1371,7 +1454,7 @@ export default function EmployeesPage() {
   return (
     <div className="flex min-w-0 flex-col gap-4">
       <PageHeader
-        title="Hồ sơ Nhân viên & Phòng ban"
+        title="Hồ sơ nhân viên và tổ chức"
         subtitle="Hồ sơ nhân sự chi tiết (Thông tin cá nhân, Công việc, Lương & Phụ cấp, Mã máy chấm công) — tự động ẩn nhân sự Đã nghỉ việc khỏi bảng công/lương"
         actions={
           <div className="flex flex-wrap gap-2">
@@ -1386,6 +1469,12 @@ export default function EmployeesPage() {
               />
               Làm mới
             </Button>
+            {canManageOrganization && (
+              <Button type="button" variant="outline" onClick={() => setOrganizationOpen(true)}>
+                <Building2 className="size-4" aria-hidden="true" />
+                Công ty &amp; Phòng ban
+              </Button>
+            )}
             {!readOnly && (
               <>
                 <Button
@@ -1507,6 +1596,16 @@ export default function EmployeesPage() {
             />
           </div>
 
+          <select
+            className="h-9 max-w-full rounded-md border border-input bg-background px-3 text-sm"
+            aria-label="Lọc theo công ty"
+            value={selectedCompany}
+            onChange={(event) => { setSelectedCompany(event.currentTarget.value); setSelectedDept(''); }}
+          >
+            <option value="">Tất cả công ty</option>
+            {companies.map((company) => <option key={company.companyCode} value={company.companyCode}>{company.companyName || company.companyCode}</option>)}
+          </select>
+
           <Select
             value={selectedDept ? selectedDept : ALL_DEPTS_VALUE}
             onValueChange={(val) => setSelectedDept(val === ALL_DEPTS_VALUE ? '' : val)}
@@ -1521,7 +1620,7 @@ export default function EmployeesPage() {
               <SelectItem value={ALL_DEPTS_VALUE}>
                 Tất cả phòng ban ({departments.length})
               </SelectItem>
-              {deptSelectOptions.map((d) => (
+              {deptSelectOptions.filter((name) => !selectedCompany || employees.some((employee) => employee.companyCode === selectedCompany && employee.departmentName === name)).map((d) => (
                 <SelectItem key={d} value={d}>
                   {d}
                 </SelectItem>
@@ -1578,6 +1677,7 @@ export default function EmployeesPage() {
               )}
               <TableHead className="w-[85px]">Mã NV</TableHead>
               <TableHead>Họ và tên</TableHead>
+              <TableHead>Công ty</TableHead>
               <TableHead>Phòng ban</TableHead>
               <TableHead>Ngày vào</TableHead>
               <TableHead>Mã máy</TableHead>
@@ -1658,6 +1758,7 @@ export default function EmployeesPage() {
                         </div>
                       </div>
                     </TableCell>
+                    <TableCell>{e.companyName || e.companyCode || 'Chưa phân bổ'}</TableCell>
                     <TableCell>{e.departmentName || '-'}</TableCell>
                     <TableCell className="text-xs text-muted-foreground tabular-nums">
                       {e.hireDate || '—'}
@@ -1697,6 +1798,16 @@ export default function EmployeesPage() {
                         onClick={(ev) => ev.stopPropagation()}
                       >
                         <div className="inline-flex items-center gap-1">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            className="h-7 px-2 text-xs font-semibold text-primary"
+                            onClick={() => setProfile360Code(e.employeeCode)}
+                            title="Mở Hồ sơ Nhân sự 360° (CV, Thử việc, Hợp đồng, Lịch sử)"
+                          >
+                            360°
+                          </Button>
                           <Button
                             type="button"
                             variant="outline"
@@ -1762,16 +1873,36 @@ export default function EmployeesPage() {
         onSubmit={handleSaveBindMachineId}
       />
 
+      <OrganizationDialog
+        open={organizationOpen}
+        companies={companies}
+        departments={organizationDepartments}
+        onOpenChange={setOrganizationOpen}
+        onSaved={async () => { await loadOrganization(); await loadEmployees(); }}
+      />
+
       {/* Modal Hồ Sơ Chi Tiết Nhân Viên 3 Phần */}
       <EmployeeDetailModal
         open={detailModalOpen}
         isNewEmp={isNewEmp}
         detailForm={detailForm}
-        departments={departments}
+        companies={companies}
+        departments={organizationDepartments}
+        catalogReady={catalogReady && canManageOrganization}
         isSavingDetail={isSavingDetail}
         onOpenChange={setDetailModalOpen}
         onChangeForm={setDetailForm}
         onSubmit={handleSaveDetail}
+      />
+
+      {/* Modal Hồ sơ Nhân sự 360° (Vòng đời đầy đủ) */}
+      <Employee360Dialog
+        employeeCode={profile360Code}
+        open={Boolean(profile360Code)}
+        onOpenChange={(open) => {
+          if (!open) setProfile360Code(null);
+        }}
+        canEdit={!readOnly}
       />
 
       {/* Modal Đồng bộ Nhân sự từ DKPharma App API */}

@@ -26,6 +26,7 @@ const AttendanceWorkspace = lazy(
 );
 const EmployeesPage = lazy(() => import('./pages/EmployeesPage'));
 const OrganizationPage = lazy(() => import('./pages/OrganizationPage'));
+const RecruitmentPage = lazy(() => import('./pages/RecruitmentPage'));
 const AboutPage = lazy(() => import('./pages/AboutPage'));
 const PayrollPage = lazy(() => import('./pages/PayrollPage'));
 const MyPayslipPage = lazy(() => import('./pages/MyPayslipPage'));
@@ -244,6 +245,16 @@ function RoleRoutes() {
             element={
               <ProtectedRoute path="/co-cau-to-chuc">
                 <OrganizationPage />
+              </ProtectedRoute>
+            }
+          />
+
+          {/* Tuyển dụng (ATS), Kho CV & Kết quả Thử việc */}
+          <Route
+            path="tuyen-dung"
+            element={
+              <ProtectedRoute path="/tuyen-dung">
+                <RecruitmentPage />
               </ProtectedRoute>
             }
           />
