@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import {
   AlertTriangle,
+  ArrowRightLeft,
   Building2,
   ChevronDown,
   ChevronRight,
@@ -115,6 +116,11 @@ export default function OrgChartTab({
   const [saving, setSaving] = useState(false);
   const [syncingHrm, setSyncingHrm] = useState(false);
   const [form, setForm] = useState<UnitFormState>(EMPTY_FORM);
+
+  // Quick Transfer Unit (Chuyển bộ phận / công ty con sang Công ty / Đơn vị cha khác)
+  const [transferUnit, setTransferUnit] = useState<OrgUnitNode | null>(null);
+  const [transferTargetParentId, setTransferTargetParentId] = useState('');
+  const [transferring, setTransferring] = useState(false);
 
   const flat = data?.flat || [];
 
@@ -241,6 +247,33 @@ export default function OrgChartTab({
     }
   };
 
+  const openTransferDialog = (unit: OrgUnitNode) => {
+    setTransferUnit(unit);
+    setTransferTargetParentId(unit.parentId != null ? String(unit.parentId) : '');
+  };
+
+  const handleTransfer = async () => {
+    if (!transferUnit) return;
+    setTransferring(true);
+    try {
+      await orgStructureApi.updateUnit(transferUnit.id, {
+        parentId: transferTargetParentId ? Number(transferTargetParentId) : null,
+      });
+      const targetName =
+        flat.find((u) => String(u.id) === transferTargetParentId)?.name || 'Đơn vị gốc';
+      showToast(
+        `Đã chuyển "${transferUnit.name}" trực thuộc "${targetName}" (đã đồng bộ phòng ban & nhân sự).`,
+        'success',
+      );
+      setTransferUnit(null);
+      await onRefresh();
+    } catch (err: any) {
+      showToast(err?.message || 'Không thể chuyển đơn vị trực thuộc.', 'error');
+    } finally {
+      setTransferring(false);
+    }
+  };
+
   const handleDelete = async (unit: OrgUnitNode) => {
     if (!window.confirm(`Vô hiệu hóa đơn vị "${unit.name}" (${unit.code})?`)) return;
     try {
@@ -348,6 +381,18 @@ export default function OrgChartTab({
                   <Plus className="size-3.5 mr-1" />
                   Đơn vị con
                 </Button>
+                {node.parentId != null && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="border-sky-200 text-sky-700 hover:bg-sky-50"
+                    onClick={() => openTransferDialog(node)}
+                    title="Chuyển bộ phận / công ty con này sang Công ty hoặc Đơn vị cha khác"
+                  >
+                    <ArrowRightLeft className="size-3.5 mr-1" />
+                    Chuyển
+                  </Button>
+                )}
                 <Button
                   size="icon-sm"
                   variant="ghost"
@@ -536,6 +581,67 @@ export default function OrgChartTab({
             </Button>
             <Button onClick={handleSave} disabled={saving}>
               {saving ? 'Đang lưu...' : form.id ? 'Lưu thay đổi' : 'Tạo đơn vị'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Quick Transfer Unit / Sub-company / Department Dialog */}
+      <Dialog
+        open={Boolean(transferUnit)}
+        onOpenChange={(open) => {
+          if (!open) setTransferUnit(null);
+        }}
+      >
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-sky-700">
+              <ArrowRightLeft className="size-5" />
+              Chuyển đơn vị trực thuộc
+            </DialogTitle>
+            <DialogDescription>
+              Chuyển <strong>{transferUnit?.name}</strong> ({transferUnit ? UNIT_TYPE_LABELS[transferUnit.unitType] : ''}) cùng toàn bộ đơn vị con sang Công ty / Khối / Phòng ban khác.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-3 py-2">
+            <div className="space-y-1.5">
+              <Label>Chọn Công ty / Đơn vị cha mới *</Label>
+              <NativeSelect
+                value={transferTargetParentId}
+                onChange={(e) => setTransferTargetParentId(e.target.value)}
+              >
+                <option value="">— Đưa lên cấp gốc (không có đơn vị cha) —</option>
+                {flat
+                  .filter(
+                    (u) =>
+                      transferUnit &&
+                      u.id !== transferUnit.id &&
+                      !u.treePath.startsWith(transferUnit.treePath),
+                  )
+                  .map((u) => (
+                    <option key={u.id} value={u.id}>
+                      {'— '.repeat(u.treeLevel)}
+                      {u.name} ({UNIT_TYPE_LABELS[u.unitType]})
+                    </option>
+                  ))}
+              </NativeSelect>
+            </div>
+            <p className="rounded-lg border border-sky-200 bg-sky-50/60 p-2.5 text-xs text-sky-900">
+              Hệ thống sẽ tự động cập nhật lại cây <code>tree_path</code>, <code>phongban.MaCongTy</code> và <code>nhanvien.MaCongTy</code> cho toàn bộ phòng ban và nhân sự trong nhánh này.
+            </p>
+          </div>
+
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setTransferUnit(null)}>
+              Hủy
+            </Button>
+            <Button
+              className="bg-sky-600 text-white hover:bg-sky-700"
+              onClick={handleTransfer}
+              disabled={transferring}
+            >
+              {transferring ? 'Đang chuyển...' : 'Xác nhận chuyển'}
             </Button>
           </DialogFooter>
         </DialogContent>

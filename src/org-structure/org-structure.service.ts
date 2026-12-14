@@ -755,6 +755,12 @@ export class OrgStructureService {
     let updated = 0;
     const synced: Array<{ code: string; name: string }> = [];
 
+    // Find root holding company (CT00001 or top-level unit) so synced HRM companies become level-2 children
+    const [rootRows] = await this.pool.query<RowDataPacket[]>(
+      `SELECT id FROM org_units WHERE code = 'CT00001' OR parent_id IS NULL ORDER BY (code = 'CT00001') DESC, id ASC LIMIT 1`,
+    );
+    const rootCompanyId: number | null = rootRows[0]?.id != null ? Number(rootRows[0].id) : null;
+
     for (const item of rawList) {
       const rawName = String(
         item?.name || item?.companyName || item?.TenCongTy || item?.title || '',
@@ -788,7 +794,7 @@ export class OrgStructureService {
           code: rawCode,
           name: rawName,
           unitType: 'COMPANY',
-          parentId: null,
+          parentId: rootCompanyId,
           autoCreateDefaultPositions: false,
         });
         await this.syncUnitToLegacyTables(createdUnit.id);
