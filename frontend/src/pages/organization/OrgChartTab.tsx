@@ -31,6 +31,7 @@ import { Input } from '../../components/ui/input';
 import { Label } from '../../components/ui/label';
 import { NativeSelect } from '../../components/ui/native-select';
 import { Textarea } from '../../components/ui/textarea';
+import { invalidateOrgFilterCache } from '../../hooks/useOrgFilter';
 import {
   orgStructureApi,
   UNIT_TYPE_LABELS,
@@ -228,6 +229,7 @@ export default function OrgChartTab({
         showToast('Đã thêm đơn vị tổ chức mới.', 'success');
       }
       setDialogOpen(false);
+      invalidateOrgFilterCache();
       await onRefresh();
     } catch (err: any) {
       showToast(err?.message || 'Không thể lưu đơn vị.', 'error');
@@ -271,6 +273,7 @@ export default function OrgChartTab({
         'success',
       );
       setTransferUnit(null);
+      invalidateOrgFilterCache();
       await onRefresh();
     } catch (err: any) {
       showToast(err?.message || 'Không thể chuyển đơn vị trực thuộc.', 'error');
@@ -301,6 +304,7 @@ export default function OrgChartTab({
         `Đã chuyển "${source.name}" trực thuộc "${target.name}" (đã đồng bộ phòng ban & nhân sự).`,
         'success',
       );
+      invalidateOrgFilterCache();
       await onRefresh();
     } catch (err: any) {
       showToast(err?.message || 'Không thể chuyển đơn vị trực thuộc.', 'error');

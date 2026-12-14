@@ -12,6 +12,7 @@ import {
 import PageHeader from '../components/PageHeader';
 import { apiGet } from '../api';
 import useToast from '../hooks/useToast';
+import { useOrgFilter } from '../hooks/useOrgFilter';
 import { formatMoney } from '../utils/format';
 import { exportToExcel } from '../utils/export';
 import { cn } from '@/lib/utils';
@@ -96,6 +97,7 @@ function getErrorMessage(err: unknown): string {
 
 export default function AnnualTaxReportPage() {
   const { showToast } = useToast();
+  const { companies, selectedCompany, setSelectedCompany, matchesCompany } = useOrgFilter();
   const [year, setYear] = useState<string>('2026');
   const [reportData, setReportData] = useState<AnnualTaxReportData | null>(null);
   const [loading, setLoading] = useState<boolean>(false);
@@ -120,6 +122,7 @@ export default function AnnualTaxReportPage() {
 
   const monthlySummaries = reportData?.monthlySummaries || [];
   const employeeRecords = (reportData?.employeeRecords || []).filter((r) => {
+    if (!matchesCompany(r.departmentName)) return false;
     const q = searchQuery.toLowerCase().trim();
     if (!q) return true;
     return (
@@ -306,6 +309,32 @@ export default function AnnualTaxReportPage() {
                 </SelectContent>
               </Select>
             </div>
+
+            {companies.length > 0 && (
+              <div className="flex items-center gap-1.5">
+                <Label htmlFor="tax-company-select" className="text-muted-foreground">
+                  Công ty:
+                </Label>
+                <Select
+                  value={selectedCompany || '__all_companies__'}
+                  onValueChange={(val) =>
+                    setSelectedCompany(val === '__all_companies__' ? '' : val)
+                  }
+                >
+                  <SelectTrigger id="tax-company-select" className="min-w-[180px]">
+                    <SelectValue placeholder="Tất cả công ty" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="__all_companies__">Tất cả công ty</SelectItem>
+                    {companies.map((c) => (
+                      <SelectItem key={c.code} value={c.code}>
+                        {c.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
 
             <TabsList>
               <TabsTrigger value="monthly">Tổng hợp 12 Tháng</TabsTrigger>

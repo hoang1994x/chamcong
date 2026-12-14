@@ -50,6 +50,7 @@ import { cn } from '@/lib/utils';
 import { apiGet, apiPost } from '../api';
 import PageHeader from '../components/PageHeader';
 import useToast from '../hooks/useToast';
+import { useOrgFilter } from '../hooks/useOrgFilter';
 import { exportToExcel } from '../utils/export';
 import { formatMoney, formatVND } from '../utils/format';
 
@@ -737,6 +738,14 @@ function PayslipPreviewDialog({ month, payslip, onClose }: PayslipPreviewDialogP
 
 export default function PayrollPage(_props: Props) {
   const { showToast } = useToast();
+  const {
+    companies,
+    selectedCompany,
+    setSelectedCompany,
+    matchesCompany,
+    filterDepartments,
+    isDeptInCompany,
+  } = useOrgFilter();
   const [month, setMonth] = useState<string>(() => new Date().toISOString().slice(0, 7));
   const [department, setDepartment] = useState<string>('');
   const [departments, setDepartments] = useState<string[]>([]);
@@ -882,6 +891,7 @@ export default function PayrollPage(_props: Props) {
   const filteredRecords = useMemo(
     () =>
       (payrollData?.records || []).filter((r) => {
+        if (!matchesCompany(r.departmentName)) return false;
         const q = searchQuery.toLowerCase().trim();
         if (!q) return true;
         return (
@@ -890,7 +900,7 @@ export default function PayrollPage(_props: Props) {
           r.departmentName?.toLowerCase().includes(q)
         );
       }),
-    [payrollData?.records, searchQuery],
+    [payrollData?.records, searchQuery, matchesCompany],
   );
 
   const handleExportCSV = () => {
@@ -1108,6 +1118,39 @@ export default function PayrollPage(_props: Props) {
             />
           </div>
 
+          {companies.length > 0 && (
+            <div className="flex items-center gap-1.5">
+              <Label
+                htmlFor="payroll-company"
+                className="text-[0.85rem] font-semibold whitespace-nowrap text-muted-foreground"
+              >
+                Công ty:
+              </Label>
+              <Select
+                value={selectedCompany || '__all_companies__'}
+                onValueChange={(val) => {
+                  const next = val === '__all_companies__' ? '' : val;
+                  setSelectedCompany(next);
+                  if (next && department && !isDeptInCompany(next, department)) {
+                    setDepartment('');
+                  }
+                }}
+              >
+                <SelectTrigger id="payroll-company" className="min-w-[180px] bg-muted/50">
+                  <SelectValue placeholder="Tất cả công ty" />
+                </SelectTrigger>
+                <SelectContent position="popper">
+                  <SelectItem value="__all_companies__">Tất cả công ty</SelectItem>
+                  {companies.map((c) => (
+                    <SelectItem key={c.code} value={c.code}>
+                      {c.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          )}
+
           <div className="flex items-center gap-1.5">
             <Label
               htmlFor="payroll-dept"
@@ -1124,7 +1167,7 @@ export default function PayrollPage(_props: Props) {
               </SelectTrigger>
               <SelectContent position="popper">
                 <SelectItem value={ALL_DEPTS_VALUE}>Tất cả phòng ban</SelectItem>
-                {deptOptions.map((d) => (
+                {filterDepartments(deptOptions).map((d) => (
                   <SelectItem key={d} value={d}>
                     {d}
                   </SelectItem>

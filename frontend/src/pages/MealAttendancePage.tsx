@@ -19,6 +19,7 @@ import KpiCard from '../components/KpiCard';
 import PageHeader from '../components/PageHeader';
 import { useAuth } from '../context/AuthContext';
 import useToast from '../hooks/useToast';
+import { useOrgFilter } from '../hooks/useOrgFilter';
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -319,6 +320,14 @@ export default function MealAttendancePage() {
   const singleScopeDept =
     Array.isArray(scopedDepts) && scopedDepts.length === 1 ? scopedDepts[0] : null;
   const { showToast } = useToast();
+  const {
+    companies,
+    selectedCompany,
+    setSelectedCompany,
+    matchesCompany,
+    filterDepartments,
+    isDeptInCompany,
+  } = useOrgFilter();
   const canViewMatrix = hasPermission?.('meal_attendance.matrix', 'view') ?? true;
   const canViewCost = hasPermission?.('meal_attendance.cost', 'view') ?? true;
   const canViewRegimes = hasPermission?.('meal_attendance.regimes', 'view') ?? true;
@@ -411,9 +420,12 @@ export default function MealAttendancePage() {
   }, [loadRegimes]);
 
   const availableDepartments = useMemo<string[]>(() => {
-    if (Array.isArray(scopedDepts) && scopedDepts.length > 0) return scopedDepts;
-    return report?.departments || [];
-  }, [scopedDepts, report?.departments]);
+    const base =
+      Array.isArray(scopedDepts) && scopedDepts.length > 0
+        ? scopedDepts
+        : report?.departments || [];
+    return singleScopeDept ? base : filterDepartments(base);
+  }, [scopedDepts, report?.departments, singleScopeDept, filterDepartments]);
 
   const cleanDepartments = useMemo(
     () => availableDepartments.filter((d) => Boolean(d && d.trim() !== '')),
@@ -436,6 +448,9 @@ export default function MealAttendancePage() {
 
   const filteredRecords = useMemo<MealEmployeeRecord[]>(() => {
     let list = report?.records || [];
+    if (!singleScopeDept && selectedCompany) {
+      list = list.filter((r) => matchesCompany(r.departmentName));
+    }
     if (scopeDeptSet) {
       list = list.filter((r) => {
         const dept = String(r.departmentName || '').trim().toLowerCase();
@@ -719,6 +734,34 @@ export default function MealAttendancePage() {
               <CardContent className="px-[18px]">
                 <div className="mb-3.5 flex flex-wrap items-center justify-between gap-3">
                   <div className="flex flex-wrap items-center gap-2.5">
+                    {!singleScopeDept && companies.length > 0 && (
+                      <Select
+                        value={selectedCompany || '__all_companies__'}
+                        onValueChange={(val) => {
+                          const next = val === '__all_companies__' ? '' : val;
+                          setSelectedCompany(next);
+                          if (next && departmentFilter && !isDeptInCompany(next, departmentFilter)) {
+                            setDepartmentFilter('');
+                          }
+                        }}
+                      >
+                        <SelectTrigger
+                          className="w-[195px] bg-muted/50"
+                          aria-label="Lọc theo công ty"
+                        >
+                          <SelectValue placeholder="Tất cả công ty" />
+                        </SelectTrigger>
+                        <SelectContent position="popper">
+                          <SelectItem value="__all_companies__">Tất cả công ty</SelectItem>
+                          {companies.map((c) => (
+                            <SelectItem key={c.code} value={c.code}>
+                              {c.name}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    )}
+
                     <Select
                       value={departmentSelectValue}
                       onValueChange={(val) =>

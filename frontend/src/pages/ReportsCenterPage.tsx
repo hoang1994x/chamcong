@@ -21,6 +21,7 @@ import { Badge } from '../components/ui/badge';
 import { Button } from '../components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../components/ui/card';
 import { Input } from '../components/ui/input';
+import { NativeSelect } from '../components/ui/native-select';
 import {
   Table,
   TableBody,
@@ -31,6 +32,7 @@ import {
 } from '../components/ui/table';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../components/ui/tabs';
 import useToast from '../hooks/useToast';
+import { useOrgFilter } from '../hooks/useOrgFilter';
 import {
   hrLifecycleApi,
   STAGE_LABELS,
@@ -48,6 +50,7 @@ import { exportToExcel } from '../utils/export';
 
 export default function ReportsCenterPage() {
   const { showToast } = useToast();
+  const { companies, selectedCompany, setSelectedCompany, matchesCompany } = useOrgFilter();
   const [monthStr, setMonthStr] = useState(thisMonthStr());
   const [loading, setLoading] = useState(true);
 
@@ -112,6 +115,7 @@ export default function ReportsCenterPage() {
     >();
     for (const r of monthlyAttendance) {
       const dept = String(r.departmentName || r.department || 'Chưa phân bổ');
+      if (!matchesCompany(dept)) continue;
       if (!map.has(dept)) {
         map.set(dept, { dept, headcount: 0, totalWorkDays: 0, totalOtHours: 0, totalLate: 0 });
       }
@@ -122,7 +126,7 @@ export default function ReportsCenterPage() {
       cur.totalLate += Number(r.lateCount ?? r.lateDays ?? 0);
     }
     return Array.from(map.values()).sort((a, b) => b.headcount - a.headcount);
-  }, [monthlyAttendance]);
+  }, [monthlyAttendance, matchesCompany]);
 
   // Aggregate Meal by Department
   const mealByDept = useMemo(() => {
@@ -134,6 +138,7 @@ export default function ReportsCenterPage() {
     const map = new Map<string, { dept: string; headcount: number; totalMeals: number; totalAmount: number }>();
     for (const r of rows) {
       const dept = String(r.departmentName || r.department || 'Chưa phân bổ');
+      if (!matchesCompany(dept)) continue;
       if (!map.has(dept)) {
         map.set(dept, { dept, headcount: 0, totalMeals: 0, totalAmount: 0 });
       }
@@ -143,7 +148,7 @@ export default function ReportsCenterPage() {
       cur.totalAmount += Number(r.totalAmount ?? r.mealAmount ?? 0);
     }
     return Array.from(map.values()).sort((a, b) => b.totalMeals - a.totalMeals);
-  }, [mealReport]);
+  }, [mealReport, matchesCompany]);
 
   // Candidate pipeline funnel
   const candidateFunnel = useMemo(() => {
@@ -198,6 +203,21 @@ export default function ReportsCenterPage() {
         subtitle="Xem tập trung toàn bộ báo cáo Nhân sự, Tổ chức, Tuyển dụng, Thử việc, Hợp đồng, Chấm công, Công ăn & Thuế TNCN tại một nơi duy nhất."
         actions={
           <div className="flex flex-wrap items-center gap-2">
+            {companies.length > 0 && (
+              <NativeSelect
+                className="w-52 bg-card"
+                value={selectedCompany}
+                onChange={(e) => setSelectedCompany(e.target.value)}
+                aria-label="Lọc báo cáo theo công ty"
+              >
+                <option value="">— Tất cả công ty —</option>
+                {companies.map((c) => (
+                  <option key={c.code} value={c.code}>
+                    {c.name}
+                  </option>
+                ))}
+              </NativeSelect>
+            )}
             <Input
               type="month"
               value={monthStr}

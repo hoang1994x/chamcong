@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import PageHeader from '../components/PageHeader';
 import useToast from '../hooks/useToast';
+import { useOrgFilter } from '../hooks/useOrgFilter';
 import { apiDelete, apiGet, apiPost, thisMonthStr } from '../api';
 import { useAuth } from '../context/AuthContext';
 import { cn } from '@/lib/utils';
@@ -191,6 +192,14 @@ export default function DailyShiftPlanPage({ embedded = false }: Props) {
   const isManager = role === 'manager';
   const managerDept: string = user?.departmentName || '';
   const { showToast } = useToast();
+  const {
+    companies,
+    selectedCompany,
+    setSelectedCompany,
+    matchesCompany,
+    filterDepartments,
+    isDeptInCompany,
+  } = useOrgFilter();
 
   const [month, setMonth] = useState<string>(() => thisMonthStr());
   const [employees, setEmployees] = useState<EmployeeRecord[]>([]);
@@ -292,11 +301,12 @@ export default function DailyShiftPlanPage({ embedded = false }: Props) {
       const code = getEmployeeCode(e);
       const name = getEmployeeName(e);
       const dept = getEmployeeDept(e);
+      if (!isManager && !matchesCompany(dept)) return false;
       const matchDept = !activeDept || dept === activeDept;
       const matchQ = !q || code.toLowerCase().includes(q) || name.toLowerCase().includes(q);
       return matchDept && matchQ;
     });
-  }, [employees, isManager, managerDept, selectedDept, searchText]);
+  }, [employees, isManager, managerDept, selectedDept, searchText, matchesCompany]);
 
   const shiftMap = useMemo(() => {
     const m = new Map<number, ShiftRecord>();
@@ -308,8 +318,8 @@ export default function DailyShiftPlanPage({ embedded = false }: Props) {
     if (isManager && managerDept && !departments.includes(managerDept)) {
       return [managerDept, ...departments];
     }
-    return departments;
-  }, [departments, isManager, managerDept]);
+    return isManager ? departments : filterDepartments(departments);
+  }, [departments, isManager, managerDept, filterDepartments]);
 
   const supportDeptOptions = useMemo(() => {
     if (form.supportDepartment && !departments.includes(form.supportDepartment)) {
@@ -516,6 +526,31 @@ export default function DailyShiftPlanPage({ embedded = false }: Props) {
                 <ChevronRight className="size-4" aria-hidden="true" />
               </Button>
             </div>
+
+            {!isManager && companies.length > 0 && (
+              <Select
+                value={selectedCompany || '__all_companies__'}
+                onValueChange={(val) => {
+                  const next = val === '__all_companies__' ? '' : val;
+                  setSelectedCompany(next);
+                  if (next && selectedDept && !isDeptInCompany(next, selectedDept)) {
+                    setSelectedDept('');
+                  }
+                }}
+              >
+                <SelectTrigger size="sm" className="w-[185px]" aria-label="Lọc theo công ty">
+                  <SelectValue placeholder="-- Tất cả công ty --" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="__all_companies__">-- Tất cả công ty --</SelectItem>
+                  {companies.map((c) => (
+                    <SelectItem key={c.code} value={c.code}>
+                      {c.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
 
             <Select
               value={activeDeptValue || (isManager ? undefined : ALL_DEPTS_VALUE)}
