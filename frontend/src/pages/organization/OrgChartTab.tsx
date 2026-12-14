@@ -8,6 +8,7 @@ import {
   CloudDownload,
   Edit3,
   FolderTree,
+  GripVertical,
   Layers,
   Plus,
   Search,
@@ -121,6 +122,10 @@ export default function OrgChartTab({
   const [transferUnit, setTransferUnit] = useState<OrgUnitNode | null>(null);
   const [transferTargetParentId, setTransferTargetParentId] = useState('');
   const [transferring, setTransferring] = useState(false);
+
+  // Drag & Drop state
+  const [draggingUnit, setDraggingUnit] = useState<OrgUnitNode | null>(null);
+  const [dragOverUnitId, setDragOverUnitId] = useState<number | null>(null);
 
   const flat = data?.flat || [];
 
@@ -274,6 +279,34 @@ export default function OrgChartTab({
     }
   };
 
+  const canDropOnto = (source: OrgUnitNode | null, target: OrgUnitNode): boolean => {
+    if (!source) return false;
+    if (source.id === target.id) return false;
+    if (source.parentId === target.id) return false;
+    // Prevent dropping a parent into its own descendant
+    if (target.treePath.startsWith(source.treePath)) return false;
+    return true;
+  };
+
+  const handleDropOnUnit = async (target: OrgUnitNode) => {
+    const source = draggingUnit;
+    setDraggingUnit(null);
+    setDragOverUnitId(null);
+    if (!source || !canDropOnto(source, target)) return;
+
+    try {
+      await orgStructureApi.updateUnit(source.id, { parentId: target.id });
+      setExpanded((prev) => new Set([...prev, target.id]));
+      showToast(
+        `Đã chuyển "${source.name}" trực thuộc "${target.name}" (đã đồng bộ phòng ban & nhân sự).`,
+        'success',
+      );
+      await onRefresh();
+    } catch (err: any) {
+      showToast(err?.message || 'Không thể chuyển đơn vị trực thuộc.', 'error');
+    }
+  };
+
   const handleDelete = async (unit: OrgUnitNode) => {
     if (!window.confirm(`Vô hiệu hóa đơn vị "${unit.name}" (${unit.code})?`)) return;
     try {
@@ -289,11 +322,60 @@ export default function OrgChartTab({
     const isExpanded = search.trim().length > 0 || expanded.has(node.id);
     const hasChildren = node.children.length > 0;
     const isVacantHead = node.headPositionId != null && node.headAssignees.length === 0;
+    const isDraggable = canEdit && node.parentId != null;
+    const isDraggingThis = draggingUnit?.id === node.id;
+    const isValidTarget = canDropOnto(draggingUnit, node);
+    const isDragOverThis = dragOverUnitId === node.id && isValidTarget;
 
     return (
       <div key={node.id} className={depth > 0 ? 'ml-5 border-l border-border pl-4 mt-2' : 'mt-2'}>
-        <div className="group flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card px-4 py-3 shadow-xs transition-colors hover:border-primary/40">
+        <div
+          draggable={isDraggable}
+          onDragStart={(e) => {
+            if (!isDraggable) return;
+            e.stopPropagation();
+            e.dataTransfer.effectAllowed = 'move';
+            e.dataTransfer.setData('text/plain', String(node.id));
+            setDraggingUnit(node);
+          }}
+          onDragEnd={() => {
+            setDraggingUnit(null);
+            setDragOverUnitId(null);
+          }}
+          onDragOver={(e) => {
+            if (!canEdit || !isValidTarget) return;
+            e.preventDefault();
+            e.stopPropagation();
+            e.dataTransfer.dropEffect = 'move';
+            if (dragOverUnitId !== node.id) setDragOverUnitId(node.id);
+          }}
+          onDragLeave={(e) => {
+            e.stopPropagation();
+            if (dragOverUnitId === node.id) setDragOverUnitId(null);
+          }}
+          onDrop={(e) => {
+            if (!canEdit || !isValidTarget) return;
+            e.preventDefault();
+            e.stopPropagation();
+            void handleDropOnUnit(node);
+          }}
+          className={`group flex flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-3 shadow-xs transition-all ${
+            isDraggingThis
+              ? 'border-primary/50 bg-primary/5 opacity-50'
+              : isDragOverThis
+                ? 'border-2 border-dashed border-sky-500 bg-sky-50/80 ring-2 ring-sky-200'
+                : 'border-border bg-card hover:border-primary/40'
+          }`}
+        >
           <div className="flex min-w-0 flex-1 items-start gap-2.5">
+            {isDraggable && (
+              <span
+                className="mt-1 shrink-0 cursor-grab text-muted-foreground/60 hover:text-foreground active:cursor-grabbing"
+                title="Kéo thả vào Công ty / Đơn vị khác để chuyển trực thuộc"
+              >
+                <GripVertical className="size-4" />
+              </span>
+            )}
             <button
               type="button"
               onClick={() => hasChildren && toggleExpand(node.id)}
@@ -324,6 +406,11 @@ export default function OrgChartTab({
                 {node.functionalTag && (
                   <Badge variant="secondary" className="text-[11px]">
                     {node.functionalTag}
+                  </Badge>
+                )}
+                {isDragOverThis && (
+                  <Badge className="bg-sky-600 text-white hover:bg-sky-600 text-[11px]">
+                    Thả để chuyển vào đây
                   </Badge>
                 )}
               </div>
