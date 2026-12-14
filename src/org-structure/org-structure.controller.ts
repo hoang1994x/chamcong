@@ -49,9 +49,44 @@ export class OrgStructureController {
     return this.orgService.deleteJobLevel(id);
   }
 
+  @Get('salary-grades')
+  listSalaryGrades() {
+    return this.orgService.listSalaryGrades();
+  }
+
+  @Post('salary-grades/init-range')
+  @RequireAttendanceRoles('admin', 'hr', 'director')
+  initSalaryGradeRange(@Body() body: { from?: number; to?: number; prefix?: string }) {
+    return this.orgService.initSalaryGradeRange(body?.from, body?.to, body?.prefix);
+  }
+
+  @Post('salary-grades')
+  @RequireAttendanceRoles('admin', 'hr', 'director')
+  createSalaryGrade(@Body() body: any) {
+    return this.orgService.saveSalaryGrade(null, body);
+  }
+
+  @Patch('salary-grades/:id')
+  @RequireAttendanceRoles('admin', 'hr', 'director')
+  updateSalaryGrade(@Param('id', ParseIntPipe) id: number, @Body() body: any) {
+    return this.orgService.saveSalaryGrade(id, body);
+  }
+
+  @Delete('salary-grades/:id')
+  @RequireAttendanceRoles('admin', 'hr', 'director')
+  deleteSalaryGrade(@Param('id', ParseIntPipe) id: number) {
+    return this.orgService.deleteSalaryGrade(id);
+  }
+
   @Get('job-profiles')
-  listJobProfiles() {
-    return this.orgService.listJobProfiles();
+  listJobProfiles(
+    @Query('orgUnitId') orgUnitId?: string,
+    @Query('salaryGradeId') salaryGradeId?: string,
+  ) {
+    return this.orgService.listJobProfiles({
+      orgUnitId: orgUnitId ? Number(orgUnitId) : undefined,
+      salaryGradeId: salaryGradeId ? Number(salaryGradeId) : undefined,
+    });
   }
 
   @Post('job-profiles')
@@ -164,6 +199,8 @@ export class OrgStructureController {
       title: string;
       orgUnitId: number;
       jobLevelId: number;
+      jobProfileId?: number | null;
+      salaryGradeId?: number | null;
       reportsToPositionId?: number | null;
       dottedReportsToPositionId?: number | null;
       headcountLimit?: number;
@@ -186,6 +223,8 @@ export class OrgStructureController {
       title?: string;
       orgUnitId?: number;
       jobLevelId?: number;
+      jobProfileId?: number | null;
+      salaryGradeId?: number | null;
       reportsToPositionId?: number | null;
       dottedReportsToPositionId?: number | null;
       headcountLimit?: number;

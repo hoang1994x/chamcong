@@ -28,6 +28,21 @@ export interface OrgJobLevel {
   isActive: boolean;
 }
 
+export interface SalaryGradeRecord {
+  id: number;
+  gradeNumber: number | null;
+  code: string;
+  name: string;
+  salaryP1: number | null;
+  salaryMin: number | null;
+  salaryMax: number | null;
+  workdaySalary: number | null;
+  performanceSalary: number | null;
+  description: string | null;
+  isActive: boolean;
+  profileCount?: number;
+}
+
 export interface JobProfileCompetency {
   competencyCode: string;
   competencyName: string;
@@ -42,10 +57,21 @@ export interface JobProfileRecord {
   code: string;
   title: string;
   jobFamily: string;
+  orgUnitId: number | null;
+  orgUnitCode: string | null;
+  orgUnitName: string | null;
   jobLevelId: number;
   jobLevelCode: string;
   jobLevelName: string;
+  salaryGradeId: number | null;
+  gradeNumber: number | null;
   gradeCode: string | null;
+  gradeName: string | null;
+  gradeSalaryMin: number | null;
+  gradeSalaryMax: number | null;
+  gradeWorkdaySalary: number | null;
+  gradePerformanceSalary: number | null;
+  gradeSalaryP1: number | null;
   careerTrack: CareerTrack;
   rankOrder: number;
   nextProfileId: number | null;
@@ -90,6 +116,10 @@ export interface OrgPositionRecord {
   jobProfileId?: number | null;
   jobProfileCode?: string | null;
   jobProfileTitle?: string | null;
+  salaryGradeId?: number | null;
+  gradeNumber?: number | null;
+  gradeCode?: string | null;
+  gradeName?: string | null;
   reportsToPositionId: number | null;
   reportsToPositionCode: string | null;
   reportsToPositionTitle: string | null;

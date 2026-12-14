@@ -401,9 +401,16 @@ export default function PositionsTab({
                   </TableCell>
 
                   <TableCell>
-                    <Badge variant="outline" className="text-xs">
-                      {p.jobLevelName} ({p.rankOrder})
-                    </Badge>
+                    <div className="flex flex-col items-start gap-1">
+                      <Badge variant="outline" className="text-xs">
+                        {p.jobLevelName} ({p.rankOrder})
+                      </Badge>
+                      {p.gradeName && (
+                        <Badge className="bg-emerald-600 hover:bg-emerald-600 text-white text-[10px]">
+                          {p.gradeName} {p.gradeCode ? `(${p.gradeCode})` : ''}
+                        </Badge>
+                      )}
+                    </div>
                   </TableCell>
 
                   <TableCell>
@@ -563,7 +570,8 @@ export default function PositionsTab({
                 <option value="">— Không gắn JD chuẩn (cấu hình riêng) —</option>
                 {jobProfiles.map((jp) => (
                   <option key={jp.id} value={jp.id}>
-                    [{jp.gradeCode || jp.jobLevelCode}] {jp.title} ({jp.code} • {jp.competencies.length} P2)
+                    [{jp.gradeName || jp.jobLevelName}] {jp.title}
+                    {jp.orgUnitName ? ` — ${jp.orgUnitName}` : ''} ({jp.competencies.length} P2)
                   </option>
                 ))}
               </NativeSelect>

@@ -13,6 +13,7 @@ import {
   type OrgJobLevel,
   type OrgPositionRecord,
   type OrgTreeResponse,
+  type SalaryGradeRecord,
 } from '../services/orgStructureApi';
 import CareerLadderTab from './organization/CareerLadderTab';
 import DelegationSimulatorTab from './organization/DelegationSimulatorTab';
@@ -30,6 +31,7 @@ export default function OrganizationPage() {
   const [treeData, setTreeData] = useState<OrgTreeResponse | null>(null);
   const [positions, setPositions] = useState<OrgPositionRecord[]>([]);
   const [jobLevels, setJobLevels] = useState<OrgJobLevel[]>([]);
+  const [salaryGrades, setSalaryGrades] = useState<SalaryGradeRecord[]>([]);
   const [jobProfiles, setJobProfiles] = useState<JobProfileRecord[]>([]);
   const [delegations, setDelegations] = useState<OrgDelegationRecord[]>([]);
   const [employees, setEmployees] = useState<EmployeeOption[]>([]);
@@ -38,10 +40,11 @@ export default function OrganizationPage() {
   const loadAll = useCallback(async () => {
     setLoading(true);
     try {
-      const [treeRes, posRes, levelsRes, profilesRes, delegRes, empRes] = await Promise.all([
+      const [treeRes, posRes, levelsRes, gradesRes, profilesRes, delegRes, empRes] = await Promise.all([
         orgStructureApi.getOrgTree(false),
         orgStructureApi.listPositions(),
         orgStructureApi.getJobLevels(),
+        orgStructureApi.listSalaryGrades(),
         orgStructureApi.listJobProfiles(),
         orgStructureApi.listDelegations(false),
         orgStructureApi.listEmployees(),
@@ -49,6 +52,7 @@ export default function OrganizationPage() {
       setTreeData(treeRes);
       setPositions(posRes);
       setJobLevels(levelsRes);
+      setSalaryGrades(gradesRes);
       setJobProfiles(profilesRes);
       setDelegations(delegRes);
       setEmployees(Array.isArray(empRes) ? empRes : []);
@@ -128,7 +132,9 @@ export default function OrganizationPage() {
 
         <TabsContent value="career">
           <CareerLadderTab
+            flatUnits={treeData?.flat || []}
             jobLevels={jobLevels}
+            salaryGrades={salaryGrades}
             jobProfiles={jobProfiles}
             canEdit={canEdit}
             canSetSalary={canSetSalary}

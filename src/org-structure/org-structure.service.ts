@@ -20,6 +20,7 @@ import type {
   OrgPositionRecord,
   OrgUnitNode,
   OrgUnitType,
+  SalaryGradeRecord,
   SimulatedApprovalStep,
 } from './org-structure.types';
 
@@ -1114,12 +1115,17 @@ export class OrgStructureService {
               jl.rank_order AS rank_order,
               jp.code AS job_profile_code,
               jp.title AS job_profile_title,
+              COALESCE(p.salary_grade_id, jp.salary_grade_id) AS eff_salary_grade_id,
+              sg.grade_number AS grade_number,
+              sg.code AS grade_code,
+              sg.name AS grade_name,
               rp.code AS reports_to_code,
               rp.title AS reports_to_title
        FROM org_positions p
        INNER JOIN org_units u ON u.id = p.org_unit_id
        INNER JOIN org_job_levels jl ON jl.id = p.job_level_id
        LEFT JOIN hr_job_profiles jp ON jp.id = p.job_profile_id
+       LEFT JOIN att_salary_grades sg ON sg.id = COALESCE(p.salary_grade_id, jp.salary_grade_id)
        LEFT JOIN org_positions rp ON rp.id = p.reports_to_position_id
        ${whereSql}
        ORDER BY jl.rank_order DESC, u.sort_order ASC, p.title ASC`,
@@ -1193,6 +1199,10 @@ export class OrgStructureService {
         jobProfileId: r.job_profile_id != null ? Number(r.job_profile_id) : null,
         jobProfileCode: r.job_profile_code ? String(r.job_profile_code) : null,
         jobProfileTitle: r.job_profile_title ? String(r.job_profile_title) : null,
+        salaryGradeId: r.eff_salary_grade_id != null ? Number(r.eff_salary_grade_id) : null,
+        gradeNumber: r.grade_number != null ? Number(r.grade_number) : null,
+        gradeCode: r.grade_code ? String(r.grade_code) : null,
+        gradeName: r.grade_name ? String(r.grade_name) : null,
         reportsToPositionId: r.reports_to_position_id != null ? Number(r.reports_to_position_id) : null,
         reportsToPositionCode: r.reports_to_code ? String(r.reports_to_code) : null,
         reportsToPositionTitle: r.reports_to_title ? String(r.reports_to_title) : null,
@@ -1240,6 +1250,7 @@ export class OrgStructureService {
     orgUnitId: number;
     jobLevelId: number;
     jobProfileId?: number | null;
+    salaryGradeId?: number | null;
     reportsToPositionId?: number | null;
     dottedReportsToPositionId?: number | null;
     headcountLimit?: number;
@@ -1257,15 +1268,16 @@ export class OrgStructureService {
 
     const [ins] = await this.pool.query<ResultSetHeader>(
       `INSERT INTO org_positions
-         (code, title, org_unit_id, job_level_id, job_profile_id, reports_to_position_id, dotted_reports_to_position_id,
+         (code, title, org_unit_id, job_level_id, job_profile_id, salary_grade_id, reports_to_position_id, dotted_reports_to_position_id,
           headcount_limit, financial_approval_limit, role_tags, is_unit_head, is_unit_deputy, description)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         code,
         title,
         Number(dto.orgUnitId),
         Number(dto.jobLevelId),
         dto.jobProfileId != null ? Number(dto.jobProfileId) : null,
+        dto.salaryGradeId != null ? Number(dto.salaryGradeId) : null,
         dto.reportsToPositionId != null ? Number(dto.reportsToPositionId) : null,
         dto.dottedReportsToPositionId != null ? Number(dto.dottedReportsToPositionId) : null,
         Number(dto.headcountLimit || 1),
@@ -1301,6 +1313,7 @@ export class OrgStructureService {
       orgUnitId?: number;
       jobLevelId?: number;
       jobProfileId?: number | null;
+      salaryGradeId?: number | null;
       reportsToPositionId?: number | null;
       dottedReportsToPositionId?: number | null;
       headcountLimit?: number;
@@ -1346,6 +1359,10 @@ export class OrgStructureService {
     if (dto.jobProfileId !== undefined) {
       updates.push('job_profile_id = ?');
       params.push(dto.jobProfileId != null ? Number(dto.jobProfileId) : null);
+    }
+    if (dto.salaryGradeId !== undefined) {
+      updates.push('salary_grade_id = ?');
+      params.push(dto.salaryGradeId != null ? Number(dto.salaryGradeId) : null);
     }
     if (dto.reportsToPositionId !== undefined) {
       updates.push('reports_to_position_id = ?');
@@ -1549,25 +1566,188 @@ export class OrgStructureService {
   }
 
   // =========================================================================
-  // 3B. JOB PROFILES (THƯ VIỆN CHỨC DANH, MÔ TẢ CÔNG VIỆC CHUẨN & KHUNG P2)
+  // 3A. SALARY GRADES (BẢNG NGẠCH LƯƠNG 1..N: MIN/MAX + NGÀY CÔNG + HIỆU QUẢ)
   // =========================================================================
 
-  async listJobProfiles(): Promise<JobProfileRecord[]> {
+  async listSalaryGrades(): Promise<SalaryGradeRecord[]> {
+    const [rows] = await this.pool.query<RowDataPacket[]>(
+      `SELECT sg.*,
+              (SELECT COUNT(*) FROM hr_job_profiles jp WHERE jp.salary_grade_id = sg.id AND jp.is_active = 1) AS profile_count
+       FROM att_salary_grades sg
+       WHERE sg.is_active = 1
+       ORDER BY COALESCE(sg.grade_number, 9999) ASC, sg.code ASC, sg.id ASC`,
+    );
+    return rows.map((r) => ({
+      id: Number(r.id),
+      gradeNumber: r.grade_number != null ? Number(r.grade_number) : null,
+      code: String(r.code),
+      name: String(r.name),
+      salaryP1: r.salaryP1 != null ? Number(r.salaryP1) : null,
+      salaryMin: r.salary_min != null ? Number(r.salary_min) : null,
+      salaryMax: r.salary_max != null ? Number(r.salary_max) : null,
+      workdaySalary: r.workday_salary != null ? Number(r.workday_salary) : null,
+      performanceSalary: r.performance_salary != null ? Number(r.performance_salary) : null,
+      description: r.description ? String(r.description) : null,
+      isActive: Boolean(r.is_active ?? 1),
+      profileCount: Number(r.profile_count || 0),
+    }));
+  }
+
+  async initSalaryGradeRange(from = 1, to = 50, prefix = 'N') {
+    const start = Math.max(1, Math.min(200, Math.floor(Number(from) || 1)));
+    const end = Math.max(start, Math.min(200, Math.floor(Number(to) || 50)));
+    const cleanPrefix = String(prefix || 'N').trim().toUpperCase() || 'N';
+
+    const [existing] = await this.pool.query<RowDataPacket[]>(
+      'SELECT code, grade_number FROM att_salary_grades',
+    );
+    const existingCodes = new Set(existing.map((r) => String(r.code).toUpperCase()));
+    const existingNums = new Set(
+      existing.filter((r) => r.grade_number != null).map((r) => Number(r.grade_number)),
+    );
+
+    let created = 0;
+    for (let n = start; n <= end; n++) {
+      const code = `${cleanPrefix}${String(n).padStart(2, '0')}`;
+      if (existingCodes.has(code) || existingNums.has(n)) continue;
+      await this.pool.query(
+        `INSERT INTO att_salary_grades
+           (grade_number, code, name, salaryP1, salary_min, salary_max, workday_salary, performance_salary, is_active)
+         VALUES (?, ?, ?, NULL, NULL, NULL, NULL, NULL, 1)`,
+        [n, code, `Ngạch ${n}`],
+      );
+      created++;
+    }
+    return { ok: true, created, from: start, to: end };
+  }
+
+  async saveSalaryGrade(
+    id: number | null,
+    dto: {
+      gradeNumber?: number | null;
+      code?: string;
+      name: string;
+      salaryP1?: number | null;
+      salaryMin?: number | null;
+      salaryMax?: number | null;
+      workdaySalary?: number | null;
+      performanceSalary?: number | null;
+      description?: string | null;
+    },
+  ) {
+    const name = String(dto.name || '').trim();
+    if (!name) throw new BadRequestException('Tên ngạch là bắt buộc.');
+
+    const workday = dto.workdaySalary != null ? Number(dto.workdaySalary) : null;
+    const perf = dto.performanceSalary != null ? Number(dto.performanceSalary) : null;
+    const computedTotal =
+      dto.salaryP1 != null
+        ? Number(dto.salaryP1)
+        : workday != null || perf != null
+          ? (workday || 0) + (perf || 0)
+          : null;
+
+    if (id == null) {
+      const num = dto.gradeNumber != null ? Number(dto.gradeNumber) : null;
+      const code = String(dto.code || (num != null ? `N${String(num).padStart(2, '0')}` : ''))
+        .trim()
+        .toUpperCase();
+      if (!code) throw new BadRequestException('Mã ngạch (VD: N12) là bắt buộc.');
+      const [ins] = await this.pool.query<ResultSetHeader>(
+        `INSERT INTO att_salary_grades
+           (grade_number, code, name, salaryP1, salary_min, salary_max, workday_salary, performance_salary, description, is_active)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
+        [
+          num,
+          code,
+          name,
+          computedTotal,
+          dto.salaryMin != null ? Number(dto.salaryMin) : null,
+          dto.salaryMax != null ? Number(dto.salaryMax) : null,
+          workday,
+          perf,
+          dto.description?.trim() || null,
+        ],
+      );
+      return { ok: true, id: ins.insertId };
+    }
+
+    await this.pool.query(
+      `UPDATE att_salary_grades
+       SET grade_number = ?,
+           name = ?,
+           salaryP1 = ?,
+           salary_min = ?,
+           salary_max = ?,
+           workday_salary = ?,
+           performance_salary = ?,
+           description = ?
+       WHERE id = ?`,
+      [
+        dto.gradeNumber != null ? Number(dto.gradeNumber) : null,
+        name,
+        computedTotal,
+        dto.salaryMin != null ? Number(dto.salaryMin) : null,
+        dto.salaryMax != null ? Number(dto.salaryMax) : null,
+        workday,
+        perf,
+        dto.description?.trim() || null,
+        id,
+      ],
+    );
+    return { ok: true, id };
+  }
+
+  async deleteSalaryGrade(id: number) {
+    await this.pool.query('UPDATE att_salary_grades SET is_active = 0 WHERE id = ?', [id]);
+    await this.pool.query('UPDATE hr_job_profiles SET salary_grade_id = NULL WHERE salary_grade_id = ?', [id]);
+    await this.pool.query('UPDATE org_positions SET salary_grade_id = NULL WHERE salary_grade_id = ?', [id]);
+    return { ok: true, id };
+  }
+
+  // =========================================================================
+  // 3B. JOB PROFILES (THƯ VIỆN CHỨC DANH GẮN BỘ PHẬN + NGẠCH + JD & KHUNG P2)
+  // =========================================================================
+
+  async listJobProfiles(filters?: { orgUnitId?: number; salaryGradeId?: number }): Promise<JobProfileRecord[]> {
+    const conds: string[] = ['jp.is_active = 1'];
+    const params: any[] = [];
+    if (filters?.orgUnitId != null) {
+      conds.push('jp.org_unit_id = ?');
+      params.push(Number(filters.orgUnitId));
+    }
+    if (filters?.salaryGradeId != null) {
+      conds.push('jp.salary_grade_id = ?');
+      params.push(Number(filters.salaryGradeId));
+    }
+
     const [rows] = await this.pool.query<RowDataPacket[]>(
       `SELECT jp.*,
+              u.code AS org_unit_code,
+              u.name AS org_unit_name,
               jl.code AS job_level_code,
               jl.name AS job_level_name,
-              jl.grade_code,
               jl.career_track,
               jl.rank_order,
+              sg.grade_number AS sg_grade_number,
+              sg.code AS sg_grade_code,
+              sg.name AS sg_grade_name,
+              sg.salary_min AS sg_salary_min,
+              sg.salary_max AS sg_salary_max,
+              sg.workday_salary AS sg_workday_salary,
+              sg.performance_salary AS sg_performance_salary,
+              sg.salaryP1 AS sg_salary_p1,
               np.code AS next_profile_code,
               np.title AS next_profile_title,
               (SELECT COUNT(*) FROM org_positions op WHERE op.job_profile_id = jp.id AND op.is_active = 1) AS position_count
        FROM hr_job_profiles jp
        INNER JOIN org_job_levels jl ON jl.id = jp.job_level_id
+       LEFT JOIN org_units u ON u.id = jp.org_unit_id
+       LEFT JOIN att_salary_grades sg ON sg.id = jp.salary_grade_id
        LEFT JOIN hr_job_profiles np ON np.id = jp.next_profile_id
-       WHERE jp.is_active = 1
-       ORDER BY jp.job_family ASC, jl.rank_order ASC, jp.title ASC`,
+       WHERE ${conds.join(' AND ')}
+       ORDER BY COALESCE(u.name, 'ZZZ') ASC, COALESCE(sg.grade_number, 9999) ASC, jl.rank_order ASC, jp.title ASC`,
+      params,
     );
 
     const ids = rows.map((r) => Number(r.id));
@@ -1601,10 +1781,21 @@ export class OrgStructureService {
       code: String(r.code),
       title: String(r.title),
       jobFamily: String(r.job_family || 'Chung'),
+      orgUnitId: r.org_unit_id != null ? Number(r.org_unit_id) : null,
+      orgUnitCode: r.org_unit_code ? String(r.org_unit_code) : null,
+      orgUnitName: r.org_unit_name ? String(r.org_unit_name) : null,
       jobLevelId: Number(r.job_level_id),
       jobLevelCode: String(r.job_level_code),
       jobLevelName: String(r.job_level_name),
-      gradeCode: r.grade_code ? String(r.grade_code) : null,
+      salaryGradeId: r.salary_grade_id != null ? Number(r.salary_grade_id) : null,
+      gradeNumber: r.sg_grade_number != null ? Number(r.sg_grade_number) : null,
+      gradeCode: r.sg_grade_code ? String(r.sg_grade_code) : null,
+      gradeName: r.sg_grade_name ? String(r.sg_grade_name) : null,
+      gradeSalaryMin: r.sg_salary_min != null ? Number(r.sg_salary_min) : null,
+      gradeSalaryMax: r.sg_salary_max != null ? Number(r.sg_salary_max) : null,
+      gradeWorkdaySalary: r.sg_workday_salary != null ? Number(r.sg_workday_salary) : null,
+      gradePerformanceSalary: r.sg_performance_salary != null ? Number(r.sg_performance_salary) : null,
+      gradeSalaryP1: r.sg_salary_p1 != null ? Number(r.sg_salary_p1) : null,
       careerTrack: (r.career_track === 'MANAGEMENT' ? 'MANAGEMENT' : 'IC') as CareerTrack,
       rankOrder: Number(r.rank_order),
       nextProfileId: r.next_profile_id != null ? Number(r.next_profile_id) : null,
@@ -1628,7 +1819,9 @@ export class OrgStructureService {
       code?: string;
       title: string;
       jobFamily?: string;
+      orgUnitId?: number | null;
       jobLevelId: number;
+      salaryGradeId?: number | null;
       nextProfileId?: number | null;
       salaryP1Default?: number | null;
       summary?: string | null;
@@ -1652,14 +1845,16 @@ export class OrgStructureService {
         if (!code) throw new BadRequestException('Mã hồ sơ chức danh (VD: JD_CV_KTD) là bắt buộc.');
         const [ins] = await conn.query<ResultSetHeader>(
           `INSERT INTO hr_job_profiles
-             (code, title, job_family, job_level_id, next_profile_id, salary_p1_default,
+             (code, title, job_family, org_unit_id, job_level_id, salary_grade_id, next_profile_id, salary_p1_default,
               summary, responsibilities, requirements, kpis, promotion_requirements, is_active)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
           [
             code,
             title,
             dto.jobFamily?.trim() || 'Chung',
+            dto.orgUnitId != null ? Number(dto.orgUnitId) : null,
             Number(dto.jobLevelId),
+            dto.salaryGradeId != null ? Number(dto.salaryGradeId) : null,
             dto.nextProfileId != null ? Number(dto.nextProfileId) : null,
             dto.salaryP1Default != null ? Number(dto.salaryP1Default) : null,
             dto.summary?.trim() || null,
@@ -1676,14 +1871,16 @@ export class OrgStructureService {
         }
         await conn.query(
           `UPDATE hr_job_profiles
-           SET title = ?, job_family = ?, job_level_id = ?, next_profile_id = ?,
+           SET title = ?, job_family = ?, org_unit_id = ?, job_level_id = ?, salary_grade_id = ?, next_profile_id = ?,
                salary_p1_default = ?, summary = ?, responsibilities = ?,
                requirements = ?, kpis = ?, promotion_requirements = ?
            WHERE id = ?`,
           [
             title,
             dto.jobFamily?.trim() || 'Chung',
+            dto.orgUnitId != null ? Number(dto.orgUnitId) : null,
             Number(dto.jobLevelId),
+            dto.salaryGradeId != null ? Number(dto.salaryGradeId) : null,
             dto.nextProfileId != null ? Number(dto.nextProfileId) : null,
             dto.salaryP1Default != null ? Number(dto.salaryP1Default) : null,
             dto.summary?.trim() || null,

@@ -48,6 +48,21 @@ export interface OrgJobLevel {
   isActive: boolean;
 }
 
+export interface SalaryGradeRecord {
+  id: number;
+  gradeNumber: number | null;
+  code: string;
+  name: string;
+  salaryP1: number | null;
+  salaryMin: number | null;
+  salaryMax: number | null;
+  workdaySalary: number | null;
+  performanceSalary: number | null;
+  description: string | null;
+  isActive: boolean;
+  profileCount?: number;
+}
+
 export interface JobProfileCompetency {
   competencyCode: string;
   competencyName: string;
@@ -62,10 +77,21 @@ export interface JobProfileRecord {
   code: string;
   title: string;
   jobFamily: string;
+  orgUnitId: number | null;
+  orgUnitCode: string | null;
+  orgUnitName: string | null;
   jobLevelId: number;
   jobLevelCode: string;
   jobLevelName: string;
+  salaryGradeId: number | null;
+  gradeNumber: number | null;
   gradeCode: string | null;
+  gradeName: string | null;
+  gradeSalaryMin: number | null;
+  gradeSalaryMax: number | null;
+  gradeWorkdaySalary: number | null;
+  gradePerformanceSalary: number | null;
+  gradeSalaryP1: number | null;
   careerTrack: CareerTrack;
   rankOrder: number;
   nextProfileId: number | null;
@@ -110,6 +136,10 @@ export interface OrgPositionRecord {
   jobProfileId?: number | null;
   jobProfileCode?: string | null;
   jobProfileTitle?: string | null;
+  salaryGradeId?: number | null;
+  gradeNumber?: number | null;
+  gradeCode?: string | null;
+  gradeName?: string | null;
   reportsToPositionId: number | null;
   reportsToPositionCode: string | null;
   reportsToPositionTitle: string | null;
@@ -254,7 +284,24 @@ export const orgStructureApi = {
   updateJobLevel: (id: number, body: Record<string, any>) =>
     apiPatch(`/api/v1/org-structure/job-levels/${id}`, body),
   deleteJobLevel: (id: number) => apiDelete(`/api/v1/org-structure/job-levels/${id}`),
-  listJobProfiles: () => apiGet<JobProfileRecord[]>('/api/v1/org-structure/job-profiles'),
+  listSalaryGrades: () => apiGet<SalaryGradeRecord[]>('/api/v1/org-structure/salary-grades'),
+  initSalaryGradeRange: (body: { from?: number; to?: number; prefix?: string }) =>
+    apiPost<{ ok: boolean; created: number; from: number; to: number }>(
+      '/api/v1/org-structure/salary-grades/init-range',
+      body,
+    ),
+  createSalaryGrade: (body: Record<string, any>) =>
+    apiPost('/api/v1/org-structure/salary-grades', body),
+  updateSalaryGrade: (id: number, body: Record<string, any>) =>
+    apiPatch(`/api/v1/org-structure/salary-grades/${id}`, body),
+  deleteSalaryGrade: (id: number) => apiDelete(`/api/v1/org-structure/salary-grades/${id}`),
+  listJobProfiles: (filters?: { orgUnitId?: number; salaryGradeId?: number }) => {
+    const qs = new URLSearchParams();
+    if (filters?.orgUnitId != null) qs.set('orgUnitId', String(filters.orgUnitId));
+    if (filters?.salaryGradeId != null) qs.set('salaryGradeId', String(filters.salaryGradeId));
+    const q = qs.toString();
+    return apiGet<JobProfileRecord[]>(`/api/v1/org-structure/job-profiles${q ? `?${q}` : ''}`);
+  },
   createJobProfile: (body: Record<string, any>) =>
     apiPost('/api/v1/org-structure/job-profiles', body),
   updateJobProfile: (id: number, body: Record<string, any>) =>
@@ -303,6 +350,7 @@ export const orgStructureApi = {
     orgUnitId: number;
     jobLevelId: number;
     jobProfileId?: number | null;
+    salaryGradeId?: number | null;
     reportsToPositionId?: number | null;
     headcountLimit?: number;
     financialApprovalLimit?: number | null;
@@ -317,6 +365,7 @@ export const orgStructureApi = {
       orgUnitId?: number;
       jobLevelId?: number;
       jobProfileId?: number | null;
+      salaryGradeId?: number | null;
       reportsToPositionId?: number | null;
       headcountLimit?: number;
       financialApprovalLimit?: number | null;
