@@ -10,13 +10,56 @@ export type OrgUnitType =
 
 export type AssignmentType = 'PRIMARY' | 'CONCURRENT' | 'ACTING' | 'SECONDMENT';
 
+export type CareerTrack = 'IC' | 'MANAGEMENT';
+
 export interface OrgJobLevel {
   id: number;
   code: string;
+  careerTrack: CareerTrack;
+  gradeCode: string | null;
   name: string;
   rankOrder: number;
+  salaryP1Min: number | null;
+  salaryP1Max: number | null;
+  nextLevelId: number | null;
+  nextLevelName?: string | null;
   description: string | null;
+  promotionCriteria: string | null;
   isActive: boolean;
+}
+
+export interface JobProfileCompetency {
+  competencyCode: string;
+  competencyName: string;
+  groupCode: string;
+  weight: number;
+  targetLevel: number;
+  sortOrder: number;
+}
+
+export interface JobProfileRecord {
+  id: number;
+  code: string;
+  title: string;
+  jobFamily: string;
+  jobLevelId: number;
+  jobLevelCode: string;
+  jobLevelName: string;
+  gradeCode: string | null;
+  careerTrack: CareerTrack;
+  rankOrder: number;
+  nextProfileId: number | null;
+  nextProfileCode: string | null;
+  nextProfileTitle: string | null;
+  salaryP1Default: number | null;
+  summary: string | null;
+  responsibilities: string | null;
+  requirements: string | null;
+  kpis: string | null;
+  promotionRequirements: string | null;
+  isActive: boolean;
+  positionCount: number;
+  competencies: JobProfileCompetency[];
 }
 
 export interface OrgAssigneeSummary {
@@ -44,6 +87,9 @@ export interface OrgPositionRecord {
   jobLevelCode: string;
   jobLevelName: string;
   rankOrder: number;
+  jobProfileId?: number | null;
+  jobProfileCode?: string | null;
+  jobProfileTitle?: string | null;
   reportsToPositionId: number | null;
   reportsToPositionCode: string | null;
   reportsToPositionTitle: string | null;

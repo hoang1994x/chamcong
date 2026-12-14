@@ -33,18 +33,13 @@ export class OrgStructureController {
 
   @Post('job-levels')
   @RequireAttendanceRoles('admin', 'hr', 'director')
-  createJobLevel(
-    @Body() body: { code: string; name: string; rankOrder: number; description?: string | null },
-  ) {
+  createJobLevel(@Body() body: any) {
     return this.orgService.createJobLevel(body);
   }
 
   @Patch('job-levels/:id')
   @RequireAttendanceRoles('admin', 'hr', 'director')
-  updateJobLevel(
-    @Param('id', ParseIntPipe) id: number,
-    @Body() body: { name?: string; rankOrder?: number; description?: string | null },
-  ) {
+  updateJobLevel(@Param('id', ParseIntPipe) id: number, @Body() body: any) {
     return this.orgService.updateJobLevel(id, body);
   }
 
@@ -52,6 +47,29 @@ export class OrgStructureController {
   @RequireAttendanceRoles('admin', 'hr', 'director')
   deleteJobLevel(@Param('id', ParseIntPipe) id: number) {
     return this.orgService.deleteJobLevel(id);
+  }
+
+  @Get('job-profiles')
+  listJobProfiles() {
+    return this.orgService.listJobProfiles();
+  }
+
+  @Post('job-profiles')
+  @RequireAttendanceRoles('admin', 'hr', 'director')
+  createJobProfile(@Body() body: any) {
+    return this.orgService.saveJobProfile(null, body);
+  }
+
+  @Patch('job-profiles/:id')
+  @RequireAttendanceRoles('admin', 'hr', 'director')
+  updateJobProfile(@Param('id', ParseIntPipe) id: number, @Body() body: any) {
+    return this.orgService.saveJobProfile(id, body);
+  }
+
+  @Delete('job-profiles/:id')
+  @RequireAttendanceRoles('admin', 'hr', 'director')
+  deleteJobProfile(@Param('id', ParseIntPipe) id: number) {
+    return this.orgService.deleteJobProfile(id);
   }
 
   @Get('tree')

@@ -165,11 +165,14 @@ export class HrLifecycleService {
               p.title AS position_title,
               p.code AS position_code,
               p.description AS position_description,
+              jp.responsibilities AS profile_responsibilities,
+              jp.requirements AS profile_requirements,
               COALESCE(iv.TenNhanVien, '') AS interviewer_name
        FROM hr_candidates c
        LEFT JOIN recruitment_requests rr ON rr.id = c.recruitment_request_id
        LEFT JOIN org_units u ON u.id = c.org_unit_id
        LEFT JOIN org_positions p ON p.id = c.position_id
+       LEFT JOIN hr_job_profiles jp ON jp.id = p.job_profile_id
        LEFT JOIN nhanvien iv ON iv.id = c.interviewer_user_id
        ${whereSql}
        ORDER BY c.created_at DESC, c.id DESC`,
@@ -202,6 +205,10 @@ export class HrLifecycleService {
         jobDescription:
           (r.job_description && String(r.job_description)) ||
           (r.request_job_description && String(r.request_job_description)) ||
+          (r.profile_responsibilities &&
+            `${String(r.profile_responsibilities)}${
+              r.profile_requirements ? `\n\nYêu cầu:\n${String(r.profile_requirements)}` : ''
+            }`) ||
           (r.position_description && String(r.position_description)) ||
           null,
         requestEducationLevel: r.request_education_level ? String(r.request_education_level) : null,
@@ -413,11 +420,28 @@ export class HrLifecycleService {
          ORDER BY sortOrder ASC, id ASC`,
         [positionCode.trim()],
       );
-      positionCompetencies = posRows.map((r) => ({
-        competencyCode: String(r.competencyCode),
-        weight: Number(r.weight || 1),
-        targetLevel: Number(r.targetLevel || 3),
-      }));
+      if (posRows.length > 0) {
+        positionCompetencies = posRows.map((r) => ({
+          competencyCode: String(r.competencyCode),
+          weight: Number(r.weight || 1),
+          targetLevel: Number(r.targetLevel || 3),
+        }));
+      } else {
+        // Kế thừa tự động Khung P2 từ Bản Mô tả Công việc chuẩn (hr_job_profiles) gắn trên vị trí
+        const [jpRows] = await this.pool.query<RowDataPacket[]>(
+          `SELECT jpc.competency_code AS competencyCode, jpc.weight, jpc.target_level AS targetLevel
+           FROM org_positions op
+           INNER JOIN hr_job_profile_competencies jpc ON jpc.job_profile_id = op.job_profile_id
+           WHERE op.code = ?
+           ORDER BY jpc.sort_order ASC, jpc.id ASC`,
+          [positionCode.trim()],
+        );
+        positionCompetencies = jpRows.map((r) => ({
+          competencyCode: String(r.competencyCode),
+          weight: Number(r.weight || 1),
+          targetLevel: Number(r.targetLevel || 3),
+        }));
+      }
     }
 
     return { dictionary, positionCompetencies };

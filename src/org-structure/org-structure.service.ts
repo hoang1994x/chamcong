@@ -10,7 +10,10 @@ import type {
   ApprovalRuleStep,
   ApprovalSimulationResult,
   AssignmentType,
+  CareerTrack,
   EmployeeAssignmentDetail,
+  JobProfileCompetency,
+  JobProfileRecord,
   OrgAssigneeSummary,
   OrgDelegationRecord,
   OrgJobLevel,
@@ -72,17 +75,28 @@ export class OrgStructureService {
 
   async listJobLevels(): Promise<OrgJobLevel[]> {
     const [rows] = await this.pool.query<RowDataPacket[]>(
-      `SELECT id, code, name, rank_order, description, is_active
-       FROM org_job_levels
-       WHERE is_active = 1
-       ORDER BY rank_order ASC, id ASC`,
+      `SELECT jl.id, jl.code, jl.career_track, jl.grade_code, jl.name, jl.rank_order,
+              jl.salary_p1_min, jl.salary_p1_max, jl.next_level_id, jl.description,
+              jl.promotion_criteria, jl.is_active,
+              nl.name AS next_level_name
+       FROM org_job_levels jl
+       LEFT JOIN org_job_levels nl ON nl.id = jl.next_level_id
+       WHERE jl.is_active = 1
+       ORDER BY jl.rank_order ASC, jl.id ASC`,
     );
     return rows.map((r) => ({
       id: Number(r.id),
       code: String(r.code),
+      careerTrack: (r.career_track === 'MANAGEMENT' ? 'MANAGEMENT' : 'IC') as CareerTrack,
+      gradeCode: r.grade_code ? String(r.grade_code) : null,
       name: String(r.name),
       rankOrder: Number(r.rank_order),
+      salaryP1Min: r.salary_p1_min != null ? Number(r.salary_p1_min) : null,
+      salaryP1Max: r.salary_p1_max != null ? Number(r.salary_p1_max) : null,
+      nextLevelId: r.next_level_id != null ? Number(r.next_level_id) : null,
+      nextLevelName: r.next_level_name ? String(r.next_level_name) : null,
       description: r.description ? String(r.description) : null,
+      promotionCriteria: r.promotion_criteria ? String(r.promotion_criteria) : null,
       isActive: Boolean(r.is_active),
     }));
   }
@@ -91,7 +105,13 @@ export class OrgStructureService {
     code: string;
     name: string;
     rankOrder: number;
+    careerTrack?: CareerTrack;
+    gradeCode?: string | null;
+    salaryP1Min?: number | null;
+    salaryP1Max?: number | null;
+    nextLevelId?: number | null;
     description?: string | null;
+    promotionCriteria?: string | null;
   }) {
     const code = String(dto.code || '').trim().toUpperCase();
     const name = String(dto.name || '').trim();
@@ -99,16 +119,38 @@ export class OrgStructureService {
       throw new BadRequestException('Mã cấp bậc và tên chức vụ là bắt buộc.');
     }
     const [ins] = await this.pool.query<ResultSetHeader>(
-      `INSERT INTO org_job_levels (code, name, rank_order, description, is_active)
-       VALUES (?, ?, ?, ?, 1)`,
-      [code, name, Number(dto.rankOrder || 10), dto.description?.trim() || null],
+      `INSERT INTO org_job_levels
+         (code, career_track, grade_code, name, rank_order, salary_p1_min, salary_p1_max, next_level_id, description, promotion_criteria, is_active)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
+      [
+        code,
+        dto.careerTrack === 'MANAGEMENT' ? 'MANAGEMENT' : 'IC',
+        dto.gradeCode?.trim().toUpperCase() || null,
+        name,
+        Number(dto.rankOrder || 10),
+        dto.salaryP1Min != null ? Number(dto.salaryP1Min) : null,
+        dto.salaryP1Max != null ? Number(dto.salaryP1Max) : null,
+        dto.nextLevelId != null ? Number(dto.nextLevelId) : null,
+        dto.description?.trim() || null,
+        dto.promotionCriteria?.trim() || null,
+      ],
     );
     return { id: ins.insertId, code, name, rankOrder: Number(dto.rankOrder || 10) };
   }
 
   async updateJobLevel(
     id: number,
-    dto: { name?: string; rankOrder?: number; description?: string | null },
+    dto: {
+      name?: string;
+      rankOrder?: number;
+      careerTrack?: CareerTrack;
+      gradeCode?: string | null;
+      salaryP1Min?: number | null;
+      salaryP1Max?: number | null;
+      nextLevelId?: number | null;
+      description?: string | null;
+      promotionCriteria?: string | null;
+    },
   ) {
     const sets: string[] = [];
     const params: any[] = [];
@@ -122,9 +164,33 @@ export class OrgStructureService {
       sets.push('rank_order = ?');
       params.push(Number(dto.rankOrder));
     }
+    if (dto.careerTrack !== undefined) {
+      sets.push('career_track = ?');
+      params.push(dto.careerTrack === 'MANAGEMENT' ? 'MANAGEMENT' : 'IC');
+    }
+    if (dto.gradeCode !== undefined) {
+      sets.push('grade_code = ?');
+      params.push(dto.gradeCode ? String(dto.gradeCode).trim().toUpperCase() : null);
+    }
+    if (dto.salaryP1Min !== undefined) {
+      sets.push('salary_p1_min = ?');
+      params.push(dto.salaryP1Min != null ? Number(dto.salaryP1Min) : null);
+    }
+    if (dto.salaryP1Max !== undefined) {
+      sets.push('salary_p1_max = ?');
+      params.push(dto.salaryP1Max != null ? Number(dto.salaryP1Max) : null);
+    }
+    if (dto.nextLevelId !== undefined) {
+      sets.push('next_level_id = ?');
+      params.push(dto.nextLevelId != null ? Number(dto.nextLevelId) : null);
+    }
     if (dto.description !== undefined) {
       sets.push('description = ?');
       params.push(dto.description ? String(dto.description).trim() : null);
+    }
+    if (dto.promotionCriteria !== undefined) {
+      sets.push('promotion_criteria = ?');
+      params.push(dto.promotionCriteria ? String(dto.promotionCriteria).trim() : null);
     }
     if (sets.length === 0) return { ok: true, id };
     params.push(id);
@@ -1046,11 +1112,14 @@ export class OrgStructureService {
               jl.code AS job_level_code,
               jl.name AS job_level_name,
               jl.rank_order AS rank_order,
+              jp.code AS job_profile_code,
+              jp.title AS job_profile_title,
               rp.code AS reports_to_code,
               rp.title AS reports_to_title
        FROM org_positions p
        INNER JOIN org_units u ON u.id = p.org_unit_id
        INNER JOIN org_job_levels jl ON jl.id = p.job_level_id
+       LEFT JOIN hr_job_profiles jp ON jp.id = p.job_profile_id
        LEFT JOIN org_positions rp ON rp.id = p.reports_to_position_id
        ${whereSql}
        ORDER BY jl.rank_order DESC, u.sort_order ASC, p.title ASC`,
@@ -1121,6 +1190,9 @@ export class OrgStructureService {
         jobLevelCode: String(r.job_level_code),
         jobLevelName: String(r.job_level_name),
         rankOrder: Number(r.rank_order),
+        jobProfileId: r.job_profile_id != null ? Number(r.job_profile_id) : null,
+        jobProfileCode: r.job_profile_code ? String(r.job_profile_code) : null,
+        jobProfileTitle: r.job_profile_title ? String(r.job_profile_title) : null,
         reportsToPositionId: r.reports_to_position_id != null ? Number(r.reports_to_position_id) : null,
         reportsToPositionCode: r.reports_to_code ? String(r.reports_to_code) : null,
         reportsToPositionTitle: r.reports_to_title ? String(r.reports_to_title) : null,
@@ -1167,6 +1239,7 @@ export class OrgStructureService {
     title: string;
     orgUnitId: number;
     jobLevelId: number;
+    jobProfileId?: number | null;
     reportsToPositionId?: number | null;
     dottedReportsToPositionId?: number | null;
     headcountLimit?: number;
@@ -1184,14 +1257,15 @@ export class OrgStructureService {
 
     const [ins] = await this.pool.query<ResultSetHeader>(
       `INSERT INTO org_positions
-         (code, title, org_unit_id, job_level_id, reports_to_position_id, dotted_reports_to_position_id,
+         (code, title, org_unit_id, job_level_id, job_profile_id, reports_to_position_id, dotted_reports_to_position_id,
           headcount_limit, financial_approval_limit, role_tags, is_unit_head, is_unit_deputy, description)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         code,
         title,
         Number(dto.orgUnitId),
         Number(dto.jobLevelId),
+        dto.jobProfileId != null ? Number(dto.jobProfileId) : null,
         dto.reportsToPositionId != null ? Number(dto.reportsToPositionId) : null,
         dto.dottedReportsToPositionId != null ? Number(dto.dottedReportsToPositionId) : null,
         Number(dto.headcountLimit || 1),
@@ -1226,6 +1300,7 @@ export class OrgStructureService {
       title?: string;
       orgUnitId?: number;
       jobLevelId?: number;
+      jobProfileId?: number | null;
       reportsToPositionId?: number | null;
       dottedReportsToPositionId?: number | null;
       headcountLimit?: number;
@@ -1267,6 +1342,10 @@ export class OrgStructureService {
     if (dto.jobLevelId !== undefined) {
       updates.push('job_level_id = ?');
       params.push(Number(dto.jobLevelId));
+    }
+    if (dto.jobProfileId !== undefined) {
+      updates.push('job_profile_id = ?');
+      params.push(dto.jobProfileId != null ? Number(dto.jobProfileId) : null);
     }
     if (dto.reportsToPositionId !== undefined) {
       updates.push('reports_to_position_id = ?');
@@ -1339,7 +1418,7 @@ export class OrgStructureService {
    */
   async getPositionP2Framework(positionId: number) {
     const [posRows] = await this.pool.query<RowDataPacket[]>(
-      `SELECT p.id, p.code, p.title, u.name AS org_unit_name
+      `SELECT p.id, p.code, p.title, p.job_profile_id, u.name AS org_unit_name
        FROM org_positions p
        INNER JOIN org_units u ON u.id = p.org_unit_id
        WHERE p.id = ? LIMIT 1`,
@@ -1350,7 +1429,7 @@ export class OrgStructureService {
     }
     const pos = posRows[0];
 
-    const [items] = await this.pool.query<RowDataPacket[]>(
+    let [items] = await this.pool.query<RowDataPacket[]>(
       `SELECT pc.competencyCode, pc.weight, pc.targetLevel, pc.sortOrder,
               d.groupCode, d.name AS competencyName
        FROM att_position_competencies pc
@@ -1359,6 +1438,23 @@ export class OrgStructureService {
        ORDER BY pc.sortOrder ASC, pc.id ASC`,
       [String(pos.code)],
     );
+
+    let inheritedFromProfile = false;
+    if (items.length === 0 && pos.job_profile_id != null) {
+      const [jpItems] = await this.pool.query<RowDataPacket[]>(
+        `SELECT jpc.competency_code AS competencyCode, jpc.weight, jpc.target_level AS targetLevel,
+                jpc.sort_order AS sortOrder, d.groupCode, d.name AS competencyName
+         FROM hr_job_profile_competencies jpc
+         LEFT JOIN att_competency_dictionary d ON d.code = jpc.competency_code
+         WHERE jpc.job_profile_id = ?
+         ORDER BY jpc.sort_order ASC, jpc.id ASC`,
+        [Number(pos.job_profile_id)],
+      );
+      if (jpItems.length > 0) {
+        items = jpItems;
+        inheritedFromProfile = true;
+      }
+    }
 
     const [dictRows] = await this.pool.query<RowDataPacket[]>(
       `SELECT id, code, groupCode, name, definition, levelsJson
@@ -1374,6 +1470,7 @@ export class OrgStructureService {
         title: String(pos.title),
         orgUnitName: String(pos.org_unit_name),
       },
+      inheritedFromProfile,
       items: items.map((r) => ({
         competencyCode: String(r.competencyCode),
         competencyName: String(r.competencyName || r.competencyCode),
@@ -1449,6 +1546,192 @@ export class OrgStructureService {
     } finally {
       conn.release();
     }
+  }
+
+  // =========================================================================
+  // 3B. JOB PROFILES (THƯ VIỆN CHỨC DANH, MÔ TẢ CÔNG VIỆC CHUẨN & KHUNG P2)
+  // =========================================================================
+
+  async listJobProfiles(): Promise<JobProfileRecord[]> {
+    const [rows] = await this.pool.query<RowDataPacket[]>(
+      `SELECT jp.*,
+              jl.code AS job_level_code,
+              jl.name AS job_level_name,
+              jl.grade_code,
+              jl.career_track,
+              jl.rank_order,
+              np.code AS next_profile_code,
+              np.title AS next_profile_title,
+              (SELECT COUNT(*) FROM org_positions op WHERE op.job_profile_id = jp.id AND op.is_active = 1) AS position_count
+       FROM hr_job_profiles jp
+       INNER JOIN org_job_levels jl ON jl.id = jp.job_level_id
+       LEFT JOIN hr_job_profiles np ON np.id = jp.next_profile_id
+       WHERE jp.is_active = 1
+       ORDER BY jp.job_family ASC, jl.rank_order ASC, jp.title ASC`,
+    );
+
+    const ids = rows.map((r) => Number(r.id));
+    const compMap = new Map<number, JobProfileCompetency[]>();
+    if (ids.length > 0) {
+      const [cRows] = await this.pool.query<RowDataPacket[]>(
+        `SELECT jpc.job_profile_id, jpc.competency_code, jpc.weight, jpc.target_level, jpc.sort_order,
+                d.name AS competency_name, d.groupCode AS group_code
+         FROM hr_job_profile_competencies jpc
+         LEFT JOIN att_competency_dictionary d ON d.code = jpc.competency_code
+         WHERE jpc.job_profile_id IN (?)
+         ORDER BY jpc.sort_order ASC, jpc.id ASC`,
+        [ids],
+      );
+      for (const c of cRows) {
+        const pid = Number(c.job_profile_id);
+        if (!compMap.has(pid)) compMap.set(pid, []);
+        compMap.get(pid)!.push({
+          competencyCode: String(c.competency_code),
+          competencyName: String(c.competency_name || c.competency_code),
+          groupCode: String(c.group_code || ''),
+          weight: Number(c.weight || 20),
+          targetLevel: Number(c.target_level || 3),
+          sortOrder: Number(c.sort_order || 0),
+        });
+      }
+    }
+
+    return rows.map((r) => ({
+      id: Number(r.id),
+      code: String(r.code),
+      title: String(r.title),
+      jobFamily: String(r.job_family || 'Chung'),
+      jobLevelId: Number(r.job_level_id),
+      jobLevelCode: String(r.job_level_code),
+      jobLevelName: String(r.job_level_name),
+      gradeCode: r.grade_code ? String(r.grade_code) : null,
+      careerTrack: (r.career_track === 'MANAGEMENT' ? 'MANAGEMENT' : 'IC') as CareerTrack,
+      rankOrder: Number(r.rank_order),
+      nextProfileId: r.next_profile_id != null ? Number(r.next_profile_id) : null,
+      nextProfileCode: r.next_profile_code ? String(r.next_profile_code) : null,
+      nextProfileTitle: r.next_profile_title ? String(r.next_profile_title) : null,
+      salaryP1Default: r.salary_p1_default != null ? Number(r.salary_p1_default) : null,
+      summary: r.summary ? String(r.summary) : null,
+      responsibilities: r.responsibilities ? String(r.responsibilities) : null,
+      requirements: r.requirements ? String(r.requirements) : null,
+      kpis: r.kpis ? String(r.kpis) : null,
+      promotionRequirements: r.promotion_requirements ? String(r.promotion_requirements) : null,
+      isActive: Boolean(r.is_active),
+      positionCount: Number(r.position_count || 0),
+      competencies: compMap.get(Number(r.id)) || [],
+    }));
+  }
+
+  async saveJobProfile(
+    id: number | null,
+    dto: {
+      code?: string;
+      title: string;
+      jobFamily?: string;
+      jobLevelId: number;
+      nextProfileId?: number | null;
+      salaryP1Default?: number | null;
+      summary?: string | null;
+      responsibilities?: string | null;
+      requirements?: string | null;
+      kpis?: string | null;
+      promotionRequirements?: string | null;
+      competencies?: Array<{ competencyCode: string; weight: number; targetLevel: number }>;
+    },
+  ) {
+    const title = String(dto.title || '').trim();
+    if (!title) throw new BadRequestException('Tên chức danh / JD là bắt buộc.');
+
+    const conn = await this.pool.getConnection();
+    try {
+      await conn.beginTransaction();
+      let profileId = id;
+
+      if (profileId == null) {
+        const code = String(dto.code || '').trim().toUpperCase();
+        if (!code) throw new BadRequestException('Mã hồ sơ chức danh (VD: JD_CV_KTD) là bắt buộc.');
+        const [ins] = await conn.query<ResultSetHeader>(
+          `INSERT INTO hr_job_profiles
+             (code, title, job_family, job_level_id, next_profile_id, salary_p1_default,
+              summary, responsibilities, requirements, kpis, promotion_requirements, is_active)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
+          [
+            code,
+            title,
+            dto.jobFamily?.trim() || 'Chung',
+            Number(dto.jobLevelId),
+            dto.nextProfileId != null ? Number(dto.nextProfileId) : null,
+            dto.salaryP1Default != null ? Number(dto.salaryP1Default) : null,
+            dto.summary?.trim() || null,
+            dto.responsibilities?.trim() || null,
+            dto.requirements?.trim() || null,
+            dto.kpis?.trim() || null,
+            dto.promotionRequirements?.trim() || null,
+          ],
+        );
+        profileId = ins.insertId;
+      } else {
+        if (dto.nextProfileId != null && Number(dto.nextProfileId) === profileId) {
+          throw new BadRequestException('Chức danh không thể trỏ thăng tiến tới chính nó.');
+        }
+        await conn.query(
+          `UPDATE hr_job_profiles
+           SET title = ?, job_family = ?, job_level_id = ?, next_profile_id = ?,
+               salary_p1_default = ?, summary = ?, responsibilities = ?,
+               requirements = ?, kpis = ?, promotion_requirements = ?
+           WHERE id = ?`,
+          [
+            title,
+            dto.jobFamily?.trim() || 'Chung',
+            Number(dto.jobLevelId),
+            dto.nextProfileId != null ? Number(dto.nextProfileId) : null,
+            dto.salaryP1Default != null ? Number(dto.salaryP1Default) : null,
+            dto.summary?.trim() || null,
+            dto.responsibilities?.trim() || null,
+            dto.requirements?.trim() || null,
+            dto.kpis?.trim() || null,
+            dto.promotionRequirements?.trim() || null,
+            profileId,
+          ],
+        );
+      }
+
+      if (Array.isArray(dto.competencies)) {
+        await conn.query('DELETE FROM hr_job_profile_competencies WHERE job_profile_id = ?', [
+          profileId,
+        ]);
+        const valid = dto.competencies.filter((c) => c?.competencyCode?.trim());
+        for (let i = 0; i < valid.length; i++) {
+          const c = valid[i];
+          await conn.query(
+            `INSERT INTO hr_job_profile_competencies
+               (job_profile_id, competency_code, weight, target_level, sort_order)
+             VALUES (?, ?, ?, ?, ?)`,
+            [
+              profileId,
+              String(c.competencyCode).trim(),
+              Math.max(1, Number(c.weight || 20)),
+              Math.max(1, Math.min(5, Number(c.targetLevel || 3))),
+              i + 1,
+            ],
+          );
+        }
+      }
+
+      await conn.commit();
+      return { ok: true, id: profileId };
+    } catch (err) {
+      await conn.rollback();
+      throw err;
+    } finally {
+      conn.release();
+    }
+  }
+
+  async deleteJobProfile(id: number) {
+    await this.pool.query('UPDATE hr_job_profiles SET is_active = 0 WHERE id = ?', [id]);
+    await this.pool.query('UPDATE org_positions SET job_profile_id = NULL WHERE job_profile_id = ?', [id]);
+    return { ok: true, id };
   }
 
   // =========================================================================

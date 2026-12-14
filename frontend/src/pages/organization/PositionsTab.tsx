@@ -40,6 +40,7 @@ import {
   UNIT_TYPE_LABELS,
   type AssignmentType,
   type EmployeeOption,
+  type JobProfileRecord,
   type OrgJobLevel,
   type OrgPositionRecord,
   type OrgUnitNode,
@@ -49,6 +50,7 @@ interface Props {
   units: OrgUnitNode[];
   positions: OrgPositionRecord[];
   jobLevels: OrgJobLevel[];
+  jobProfiles?: JobProfileRecord[];
   employees: EmployeeOption[];
   selectedUnitId: number | null;
   onSelectUnitId: (id: number | null) => void;
@@ -68,6 +70,7 @@ export default function PositionsTab({
   units,
   positions,
   jobLevels,
+  jobProfiles = [],
   employees,
   selectedUnitId,
   onSelectUnitId,
@@ -88,6 +91,7 @@ export default function PositionsTab({
     title: '',
     orgUnitId: '',
     jobLevelId: '',
+    jobProfileId: '',
     reportsToPositionId: '',
     headcountLimit: '1',
     financialApprovalLimit: '',
@@ -155,6 +159,7 @@ export default function PositionsTab({
       title: '',
       orgUnitId: selectedUnitId ? String(selectedUnitId) : String(units[0]?.id || ''),
       jobLevelId: defaultLevel ? String(defaultLevel.id) : '',
+      jobProfileId: '',
       reportsToPositionId: '',
       headcountLimit: '1',
       financialApprovalLimit: '',
@@ -171,6 +176,7 @@ export default function PositionsTab({
       title: p.title,
       orgUnitId: String(p.orgUnitId),
       jobLevelId: String(p.jobLevelId),
+      jobProfileId: p.jobProfileId != null ? String(p.jobProfileId) : '',
       reportsToPositionId: p.reportsToPositionId != null ? String(p.reportsToPositionId) : '',
       headcountLimit: String(p.headcountLimit || 1),
       financialApprovalLimit: p.financialApprovalLimit != null ? String(p.financialApprovalLimit) : '',
@@ -191,6 +197,7 @@ export default function PositionsTab({
         title: posForm.title.trim(),
         orgUnitId: Number(posForm.orgUnitId),
         jobLevelId: Number(posForm.jobLevelId),
+        jobProfileId: posForm.jobProfileId ? Number(posForm.jobProfileId) : null,
         reportsToPositionId: posForm.reportsToPositionId ? Number(posForm.reportsToPositionId) : null,
         headcountLimit: Number(posForm.headcountLimit || 1),
         financialApprovalLimit: posForm.financialApprovalLimit ? Number(posForm.financialApprovalLimit) : null,
@@ -353,6 +360,14 @@ export default function PositionsTab({
                     </div>
                     <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
                       <code>{p.code}</code>
+                      {p.jobProfileCode && (
+                        <>
+                          <span>•</span>
+                          <span className="font-medium text-sky-700" title={`Kế thừa JD & P2 từ ${p.jobProfileTitle}`}>
+                            JD: {p.jobProfileCode}
+                          </span>
+                        </>
+                      )}
                       <span>•</span>
                       <span>
                         Định biên: {p.assignees.length}/{p.headcountLimit}
@@ -528,6 +543,30 @@ export default function PositionsTab({
                 onChange={(e) => setPosForm({ ...posForm, title: e.target.value })}
                 placeholder="VD: Phó Giám đốc Nhà máy, Tổ trưởng Tổ Cơ điện..."
               />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label>Gắn Hồ sơ Chức danh chuẩn (JD & Khung P2 yêu cầu)</Label>
+              <NativeSelect
+                value={posForm.jobProfileId}
+                onChange={(e) => {
+                  const id = e.target.value;
+                  const jp = jobProfiles.find((x) => String(x.id) === id);
+                  setPosForm((prev) => ({
+                    ...prev,
+                    jobProfileId: id,
+                    jobLevelId: jp ? String(jp.jobLevelId) : prev.jobLevelId,
+                    title: prev.title || jp?.title || '',
+                  }));
+                }}
+              >
+                <option value="">— Không gắn JD chuẩn (cấu hình riêng) —</option>
+                {jobProfiles.map((jp) => (
+                  <option key={jp.id} value={jp.id}>
+                    [{jp.gradeCode || jp.jobLevelCode}] {jp.title} ({jp.code} • {jp.competencies.length} P2)
+                  </option>
+                ))}
+              </NativeSelect>
             </div>
 
             <div className="space-y-1.5">

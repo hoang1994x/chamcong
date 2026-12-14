@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { GitBranch, Layers, Network, RefreshCw } from 'lucide-react';
+import { GitBranch, Layers, Network, RefreshCw, TrendingUp } from 'lucide-react';
 import PageHeader from '../components/PageHeader';
 import { Button } from '../components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../components/ui/tabs';
@@ -8,11 +8,13 @@ import useToast from '../hooks/useToast';
 import {
   orgStructureApi,
   type EmployeeOption,
+  type JobProfileRecord,
   type OrgDelegationRecord,
   type OrgJobLevel,
   type OrgPositionRecord,
   type OrgTreeResponse,
 } from '../services/orgStructureApi';
+import CareerLadderTab from './organization/CareerLadderTab';
 import DelegationSimulatorTab from './organization/DelegationSimulatorTab';
 import OrgChartTab from './organization/OrgChartTab';
 import PositionsTab from './organization/PositionsTab';
@@ -21,12 +23,14 @@ export default function OrganizationPage() {
   const { user } = useAuth();
   const { showToast } = useToast();
   const canEdit = ['admin', 'hr', 'director'].includes(String(user?.role || ''));
+  const canSetSalary = ['admin', 'hr', 'director'].includes(String(user?.role || ''));
 
   const [activeTab, setActiveTab] = useState('tree');
   const [loading, setLoading] = useState(true);
   const [treeData, setTreeData] = useState<OrgTreeResponse | null>(null);
   const [positions, setPositions] = useState<OrgPositionRecord[]>([]);
   const [jobLevels, setJobLevels] = useState<OrgJobLevel[]>([]);
+  const [jobProfiles, setJobProfiles] = useState<JobProfileRecord[]>([]);
   const [delegations, setDelegations] = useState<OrgDelegationRecord[]>([]);
   const [employees, setEmployees] = useState<EmployeeOption[]>([]);
   const [selectedUnitId, setSelectedUnitId] = useState<number | null>(null);
@@ -34,16 +38,18 @@ export default function OrganizationPage() {
   const loadAll = useCallback(async () => {
     setLoading(true);
     try {
-      const [treeRes, posRes, levelsRes, delegRes, empRes] = await Promise.all([
+      const [treeRes, posRes, levelsRes, profilesRes, delegRes, empRes] = await Promise.all([
         orgStructureApi.getOrgTree(false),
         orgStructureApi.listPositions(),
         orgStructureApi.getJobLevels(),
+        orgStructureApi.listJobProfiles(),
         orgStructureApi.listDelegations(false),
         orgStructureApi.listEmployees(),
       ]);
       setTreeData(treeRes);
       setPositions(posRes);
       setJobLevels(levelsRes);
+      setJobProfiles(profilesRes);
       setDelegations(delegRes);
       setEmployees(Array.isArray(empRes) ? empRes : []);
     } catch (err: any) {
@@ -85,6 +91,10 @@ export default function OrganizationPage() {
             <Layers className="size-4" />
             Vị trí, Tuyến báo cáo & Kiêm nhiệm ({positions.length})
           </TabsTrigger>
+          <TabsTrigger value="career" className="gap-1.5">
+            <TrendingUp className="size-4" />
+            Sơ đồ Ngạch bậc, JD & P2 ({jobProfiles.length})
+          </TabsTrigger>
           <TabsTrigger value="simulator" className="gap-1.5">
             <GitBranch className="size-4" />
             Mô phỏng Luồng duyệt & Ủy quyền
@@ -106,10 +116,22 @@ export default function OrganizationPage() {
             units={treeData?.flat || []}
             positions={positions}
             jobLevels={jobLevels}
+            jobProfiles={jobProfiles}
             employees={employees}
             selectedUnitId={selectedUnitId}
             onSelectUnitId={setSelectedUnitId}
             canEdit={canEdit}
+            onRefresh={loadAll}
+            showToast={showToast}
+          />
+        </TabsContent>
+
+        <TabsContent value="career">
+          <CareerLadderTab
+            jobLevels={jobLevels}
+            jobProfiles={jobProfiles}
+            canEdit={canEdit}
+            canSetSalary={canSetSalary}
             onRefresh={loadAll}
             showToast={showToast}
           />

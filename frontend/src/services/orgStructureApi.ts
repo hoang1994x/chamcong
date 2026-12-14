@@ -30,13 +30,56 @@ export const ASSIGNMENT_TYPE_LABELS: Record<AssignmentType, string> = {
   SECONDMENT: 'Biệt phái',
 };
 
+export type CareerTrack = 'IC' | 'MANAGEMENT';
+
 export interface OrgJobLevel {
   id: number;
   code: string;
+  careerTrack: CareerTrack;
+  gradeCode: string | null;
   name: string;
   rankOrder: number;
+  salaryP1Min: number | null;
+  salaryP1Max: number | null;
+  nextLevelId: number | null;
+  nextLevelName?: string | null;
   description: string | null;
+  promotionCriteria: string | null;
   isActive: boolean;
+}
+
+export interface JobProfileCompetency {
+  competencyCode: string;
+  competencyName: string;
+  groupCode: string;
+  weight: number;
+  targetLevel: number;
+  sortOrder: number;
+}
+
+export interface JobProfileRecord {
+  id: number;
+  code: string;
+  title: string;
+  jobFamily: string;
+  jobLevelId: number;
+  jobLevelCode: string;
+  jobLevelName: string;
+  gradeCode: string | null;
+  careerTrack: CareerTrack;
+  rankOrder: number;
+  nextProfileId: number | null;
+  nextProfileCode: string | null;
+  nextProfileTitle: string | null;
+  salaryP1Default: number | null;
+  summary: string | null;
+  responsibilities: string | null;
+  requirements: string | null;
+  kpis: string | null;
+  promotionRequirements: string | null;
+  isActive: boolean;
+  positionCount: number;
+  competencies: JobProfileCompetency[];
 }
 
 export interface OrgAssigneeSummary {
@@ -64,6 +107,9 @@ export interface OrgPositionRecord {
   jobLevelCode: string;
   jobLevelName: string;
   rankOrder: number;
+  jobProfileId?: number | null;
+  jobProfileCode?: string | null;
+  jobProfileTitle?: string | null;
   reportsToPositionId: number | null;
   reportsToPositionCode: string | null;
   reportsToPositionTitle: string | null;
@@ -203,11 +249,17 @@ export interface EmployeeOption {
 
 export const orgStructureApi = {
   getJobLevels: () => apiGet<OrgJobLevel[]>('/api/v1/org-structure/job-levels'),
-  createJobLevel: (body: { code: string; name: string; rankOrder: number; description?: string | null }) =>
+  createJobLevel: (body: Record<string, any>) =>
     apiPost('/api/v1/org-structure/job-levels', body),
-  updateJobLevel: (id: number, body: { name?: string; rankOrder?: number; description?: string | null }) =>
+  updateJobLevel: (id: number, body: Record<string, any>) =>
     apiPatch(`/api/v1/org-structure/job-levels/${id}`, body),
   deleteJobLevel: (id: number) => apiDelete(`/api/v1/org-structure/job-levels/${id}`),
+  listJobProfiles: () => apiGet<JobProfileRecord[]>('/api/v1/org-structure/job-profiles'),
+  createJobProfile: (body: Record<string, any>) =>
+    apiPost('/api/v1/org-structure/job-profiles', body),
+  updateJobProfile: (id: number, body: Record<string, any>) =>
+    apiPatch(`/api/v1/org-structure/job-profiles/${id}`, body),
+  deleteJobProfile: (id: number) => apiDelete(`/api/v1/org-structure/job-profiles/${id}`),
   getOrgTree: (includeInactive = false) =>
     apiGet<OrgTreeResponse>(`/api/v1/org-structure/tree?includeInactive=${includeInactive}`),
   syncHrmCompanies: () =>
@@ -250,6 +302,7 @@ export const orgStructureApi = {
     title: string;
     orgUnitId: number;
     jobLevelId: number;
+    jobProfileId?: number | null;
     reportsToPositionId?: number | null;
     headcountLimit?: number;
     financialApprovalLimit?: number | null;
@@ -263,6 +316,7 @@ export const orgStructureApi = {
       title?: string;
       orgUnitId?: number;
       jobLevelId?: number;
+      jobProfileId?: number | null;
       reportsToPositionId?: number | null;
       headcountLimit?: number;
       financialApprovalLimit?: number | null;
