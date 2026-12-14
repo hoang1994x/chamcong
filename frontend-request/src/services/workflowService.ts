@@ -36,3 +36,28 @@ export async function resetWorkflowService(requestTypeId: number | string): Prom
 }
 
 export const resetWorkflowToDefaultService = resetWorkflowService;
+
+/**
+ * Lấy danh mục Cấp bậc & Vị trí định biên từ sơ đồ tổ chức HRMS VIP
+ */
+export async function getWorkflowOrgMetadataService(): Promise<{
+    jobLevels: Array<{ id: number; code: string; name: string; rankOrder: number }>;
+    positions: Array<{ id: number; code: string; title: string; orgUnitName: string; rankOrder: number }>;
+}> {
+    const response = await axios.get('/workflows/org-metadata');
+    return response.data?.result || response.data || { jobLevels: [], positions: [] };
+}
+
+/**
+ * Chạy thử luồng phê duyệt động trực tiếp từ Sơ đồ tổ chức & Kiêm nhiệm
+ */
+export async function simulateWorkflowService(payload: {
+    userIdOrCode: number | string;
+    steps: any[];
+    amount?: number;
+    leaveDays?: number;
+    requestTypeId?: number;
+}): Promise<any> {
+    const response = await axios.post('/workflows/simulate', payload);
+    return response.data?.result || response.data;
+}

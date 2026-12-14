@@ -4,6 +4,34 @@ import {
   FUNCTIONAL_DEPARTMENTS,
   WORKFLOW_ROLE_IDENTIFIERS,
 } from '../constants/organization.constants';
+import type { OrgStructureService } from '../org-structure/org-structure.service';
+import type { ApprovalRuleStep } from '../org-structure/org-structure.types';
+
+let orgStructureServiceRef: OrgStructureService | null = null;
+
+export const registerOrgStructureService = (service: OrgStructureService) => {
+  orgStructureServiceRef = service;
+};
+
+export const getOrgStructureService = (): OrgStructureService | null =>
+  orgStructureServiceRef;
+
+const ORG_V2_STEP_TYPES = new Set([
+  'REPORTING_LINE',
+  'REPORTING_CHAIN_UNTIL_RANK',
+  'ANCESTOR_UNIT_HEAD',
+  'POSITION_CODE',
+  'FUNCTIONAL_UNIT_HEAD',
+  'FINANCIAL_APPROVER',
+]);
+
+const ORG_V2_COMPATIBLE_TYPES = new Set([
+  ...ORG_V2_STEP_TYPES,
+  'DIRECT_MANAGER',
+  'DEPARTMENT_LEADER',
+  'FUNCTIONAL_LEADER',
+  'CEO',
+]);
 
 export const USER_BASIC_ATTRIBUTES = [
   'id',
@@ -519,10 +547,13 @@ export const resolveStepApprover = async (
 
 /**
  * Giải quyết danh sách người phê duyệt từ cấu hình quy trình động trong DB.
+ * Ưu tiên động cơ Org-Aware V2 (tuyến báo cáo, kiêm nhiệm, gộp trùng, ủy quyền, chống tự duyệt),
+ * tự động fallback sang resolver cũ nếu vị trí trong sơ đồ tổ chức chưa được gán người.
  */
 export const resolveApproversFromDbWorkflow = async (
   requestTypeId: number | string,
   userId: number | string,
+  context?: { amount?: number; leaveDays?: number; preferredPositionId?: number | null },
 ): Promise<any[] | null> => {
   try {
     const numericTypeId = Number(requestTypeId);
@@ -543,25 +574,123 @@ export const resolveApproversFromDbWorkflow = async (
       return null;
     }
 
-    const stepPromises = workflow.steps.map(async (step: any) => {
-      const approverUser = await resolveStepApprover(step, userId);
-      if (!approverUser) return null;
+    const numericUserId = Number(userId);
+    const resolvedEntries: any[] = [];
+    const seenUserIds = new Map<number, number>();
+
+    const appendUser = (
+      userObj: any,
+      stepTitle: string,
+      meta?: { positionTitles?: string[]; delegatedFromName?: string | null },
+    ) => {
+      if (!userObj || !userObj.id) return;
+      const uid = Number(userObj.id);
+      if (uid === numericUserId) return; // Chống tự duyệt
+
+      // Tự động gộp trùng nếu cùng 1 người duyệt xuất hiện ở nhiều bước (kiêm nhiệm)
+      if (seenUserIds.has(uid)) {
+        const idx = seenUserIds.get(uid)!;
+        const existing = resolvedEntries[idx];
+        const mergedTitles = new Set<string>([
+          ...(existing.mergedStepTitles || [existing.stepTitle].filter(Boolean)),
+          stepTitle,
+        ]);
+        existing.mergedStepTitles = Array.from(mergedTitles);
+        existing.stepTitle = existing.mergedStepTitles.join(' / ');
+        if (meta?.positionTitles?.length) {
+          existing.positionTitles = Array.from(
+            new Set([...(existing.positionTitles || []), ...meta.positionTitles]),
+          );
+        }
+        return;
+      }
 
       const plain =
-        typeof approverUser.get === 'function'
-          ? approverUser.get({ plain: true })
-          : approverUser;
-      return {
+        typeof userObj.get === 'function' ? userObj.get({ plain: true }) : userObj;
+      seenUserIds.set(uid, resolvedEntries.length);
+      resolvedEntries.push({
         ...plain,
-        stepTitle: step.title,
-      };
-    });
+        stepTitle,
+        ...(meta?.positionTitles?.length ? { positionTitles: meta.positionTitles } : {}),
+        ...(meta?.delegatedFromName ? { delegatedFromName: meta.delegatedFromName } : {}),
+      });
+    };
 
-    const resolved = await Promise.all(stepPromises);
-    const validApprovers = resolved.filter(Boolean);
+    for (const step of workflow.steps as any[]) {
+      const stepType = String(step?.approver_type || '').toUpperCase();
+      const stepTitle = step?.title || step?.name || stepType;
+      let handledByOrgV2 = false;
 
-    return validApprovers.length > 0
-      ? processApproversList(validApprovers)
+      if (orgStructureServiceRef && ORG_V2_COMPATIBLE_TYPES.has(stepType)) {
+        try {
+          const ruleStep: ApprovalRuleStep = {
+            name: stepTitle,
+            approver_type: stepType as ApprovalRuleStep['approver_type'],
+            level: step?.level != null ? Number(step.level) : undefined,
+            target_rank: step?.target_rank != null ? Number(step.target_rank) : undefined,
+            unit_type: step?.unit_type || undefined,
+            use_deputy: Boolean(step?.use_deputy),
+            position_code: step?.position_code || undefined,
+            functional_tag: step?.functional_tag || undefined,
+            department: step?.department || undefined,
+            conditions: step?.conditions || undefined,
+          };
+          const sim = await orgStructureServiceRef.simulateApprovalFlow({
+            userIdOrCode: numericUserId,
+            steps: [ruleStep],
+            amount: context?.amount,
+            leaveDays: context?.leaveDays,
+            requestTypeId: numericTypeId,
+            preferredPositionId: context?.preferredPositionId,
+          });
+
+          if (sim.finalSteps.length > 0) {
+            const ids = sim.finalSteps
+              .map((s) => s.userId)
+              .filter((id): id is number => id != null);
+            const users =
+              ids.length > 0
+                ? await prismaClient.users.findMany({
+                    where: { id: { in: ids }, deleted_at: null },
+                    select: USER_BASIC_SELECT,
+                  })
+                : [];
+            const userMap = new Map(users.map((u) => [Number(u.id), u]));
+
+            for (const s of sim.finalSteps) {
+              if (s.userId != null && userMap.has(s.userId)) {
+                appendUser(userMap.get(s.userId), s.label || stepTitle, {
+                  positionTitles: s.positionTitles,
+                  delegatedFromName: s.delegatedFromName,
+                });
+                handledByOrgV2 = true;
+              }
+            }
+          } else if (
+            ORG_V2_STEP_TYPES.has(stepType) ||
+            sim.trace.some((t) => t.status === 'SKIPPED_SELF' || t.status === 'SKIPPED_CONDITION')
+          ) {
+            // Bước mới của Org V2 hoặc đã chủ đích bỏ qua (tự duyệt / không thỏa điều kiện) -> không fallback cũ
+            handledByOrgV2 = true;
+          }
+        } catch (orgErr) {
+          console.warn(
+            `[OrgV2 fallback] Step ${stepType} fell back to legacy resolver:`,
+            (orgErr as any)?.message || orgErr,
+          );
+        }
+      }
+
+      if (!handledByOrgV2) {
+        const approverUser = await resolveStepApprover(step, userId);
+        if (approverUser) {
+          appendUser(approverUser, stepTitle);
+        }
+      }
+    }
+
+    return resolvedEntries.length > 0
+      ? processApproversList(resolvedEntries)
       : null;
   } catch (error) {
     console.error(

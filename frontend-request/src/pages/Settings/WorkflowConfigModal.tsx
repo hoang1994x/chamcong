@@ -10,6 +10,8 @@ import {
     AlertCircle,
     AlertTriangle,
     X,
+    Play,
+    ArrowRight,
 } from 'lucide-react';
 import {
     Dialog,
@@ -32,7 +34,16 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
-import { APPROVER_TYPES, STANDARD_DEPARTMENTS } from '../../constants/workflow.constants';
+import {
+    APPROVER_TYPES,
+    ORG_FUNCTIONAL_TAGS,
+    ORG_UNIT_TYPES,
+    STANDARD_DEPARTMENTS,
+} from '../../constants/workflow.constants';
+import {
+    getWorkflowOrgMetadataService,
+    simulateWorkflowService,
+} from '../../services/workflowService';
 
 interface WorkflowConfigModalProps {
     open: boolean;
@@ -59,6 +70,22 @@ export default function WorkflowConfigModal({
     const [description, setDescription] = useState('');
     const [saving, setSaving] = useState(false);
     const [errorMsg, setErrorMsg] = useState('');
+    const [orgMetadata, setOrgMetadata] = useState<{
+        jobLevels: Array<{ id: number; code: string; name: string; rankOrder: number }>;
+        positions: Array<{ id: number; code: string; title: string; orgUnitName: string; rankOrder: number }>;
+    }>({ jobLevels: [], positions: [] });
+    const [simUserId, setSimUserId] = useState('');
+    const [simAmount, setSimAmount] = useState('');
+    const [simLoading, setSimLoading] = useState(false);
+    const [simResult, setSimResult] = useState<any>(null);
+
+    useEffect(() => {
+        if (open) {
+            getWorkflowOrgMetadataService()
+                .then((meta) => setOrgMetadata(meta))
+                .catch(() => {});
+        }
+    }, [open]);
 
     useEffect(() => {
         if (workflow) {
@@ -67,6 +94,7 @@ export default function WorkflowConfigModal({
             setApprovalType(workflow.approval_type || 'sequential');
             setDescription(workflow.description || '');
             setErrorMsg('');
+            setSimResult(null);
         }
     }, [workflow, open]);
 
@@ -117,7 +145,23 @@ export default function WorkflowConfigModal({
 
             // Tự động gán default title nếu đổi approver_type
             if (field === 'approver_type') {
-                if (value === 'DIRECT_MANAGER') updated[index].title = 'Quản lý trực tiếp';
+                if (value === 'REPORTING_LINE') {
+                    updated[index].title = 'Quản lý trực tiếp (Tuyến báo cáo)';
+                    updated[index].level = updated[index].level || 1;
+                } else if (value === 'REPORTING_CHAIN_UNTIL_RANK') {
+                    updated[index].title = 'Chuỗi quản lý đến Trưởng phòng';
+                    updated[index].target_rank = updated[index].target_rank || 40;
+                } else if (value === 'ANCESTOR_UNIT_HEAD') {
+                    updated[index].title = 'Lãnh đạo Nhà máy / Khối';
+                    updated[index].unit_type = updated[index].unit_type || 'FACTORY';
+                } else if (value === 'POSITION_CODE') {
+                    updated[index].title = 'Vị trí định biên';
+                } else if (value === 'FUNCTIONAL_UNIT_HEAD') {
+                    updated[index].title = 'Lãnh đạo bộ phận chức năng';
+                    updated[index].functional_tag = updated[index].functional_tag || 'TO_CHUC';
+                } else if (value === 'FINANCIAL_APPROVER') {
+                    updated[index].title = 'Cấp duyệt hạn mức tài chính';
+                } else if (value === 'DIRECT_MANAGER') updated[index].title = 'Quản lý trực tiếp';
                 else if (value === 'CEO') updated[index].title = 'Ban Giám Đốc (CEO)';
                 else if (value === 'FUNCTIONAL_LEADER') updated[index].title = 'Trưởng phòng chuyên trách';
                 else if (value === 'DEPARTMENT_LEADER') updated[index].title = 'Trưởng phòng đơn vị';
@@ -348,6 +392,119 @@ export default function WorkflowConfigModal({
                                             </Select>
                                         </div>
 
+                                        {/* Org V2: Tuyến báo cáo bậc 1/2/3 */}
+                                        {step.approver_type === 'REPORTING_LINE' && (
+                                            <div className="space-y-1.5">
+                                                <Label>Bậc báo cáo (1 = Quản lý trực tiếp, 2 = Cấp trên bậc 2...)</Label>
+                                                <Input
+                                                    type="number"
+                                                    min={1}
+                                                    max={5}
+                                                    value={step.level ?? 1}
+                                                    onChange={(e) => handleStepChange(idx, 'level', Number(e.target.value) || 1)}
+                                                    className="bg-card"
+                                                />
+                                            </div>
+                                        )}
+
+                                        {/* Org V2: Leo tuyến báo cáo đến cấp bậc */}
+                                        {step.approver_type === 'REPORTING_CHAIN_UNTIL_RANK' && (
+                                            <div className="space-y-1.5">
+                                                <Label>Dừng ở Cấp bậc mục tiêu</Label>
+                                                <Select
+                                                    value={String(step.target_rank ?? 40)}
+                                                    onValueChange={(val) => handleStepChange(idx, 'target_rank', Number(val))}
+                                                >
+                                                    <SelectTrigger className="w-full bg-card">
+                                                        <SelectValue placeholder="Chọn cấp bậc dừng" />
+                                                    </SelectTrigger>
+                                                    <SelectContent>
+                                                        {(orgMetadata.jobLevels.length > 0
+                                                            ? orgMetadata.jobLevels
+                                                            : [
+                                                                  { id: 3, code: 'TEAM_LEAD', name: 'Tổ trưởng / Trưởng nhóm', rankOrder: 20 },
+                                                                  { id: 4, code: 'DEPUTY_HEAD', name: 'Phó Trưởng phòng', rankOrder: 30 },
+                                                                  { id: 5, code: 'DEPT_HEAD', name: 'Trưởng phòng / Quản đốc', rankOrder: 40 },
+                                                                  { id: 6, code: 'FACTORY_VP', name: 'Phó Giám đốc Nhà máy / Khối', rankOrder: 50 },
+                                                                  { id: 7, code: 'FACTORY_DIR', name: 'Giám đốc Nhà máy / Khối', rankOrder: 60 },
+                                                                  { id: 9, code: 'CEO', name: 'Tổng Giám đốc (CEO)', rankOrder: 80 },
+                                                              ]
+                                                        ).map((l) => (
+                                                            <SelectItem key={l.code} value={String(l.rankOrder)}>
+                                                                {l.name} (rank {l.rankOrder})
+                                                            </SelectItem>
+                                                        ))}
+                                                    </SelectContent>
+                                                </Select>
+                                            </div>
+                                        )}
+
+                                        {/* Org V2: Lãnh đạo Đơn vị cấp trên (Phòng / Khối / Nhà máy / Chi nhánh) */}
+                                        {step.approver_type === 'ANCESTOR_UNIT_HEAD' && (
+                                            <div className="space-y-1.5">
+                                                <Label>Loại Đơn vị cấp trên</Label>
+                                                <Select
+                                                    value={step.unit_type || 'FACTORY'}
+                                                    onValueChange={(val) => handleStepChange(idx, 'unit_type', val)}
+                                                >
+                                                    <SelectTrigger className="w-full bg-card">
+                                                        <SelectValue placeholder="Chọn loại đơn vị" />
+                                                    </SelectTrigger>
+                                                    <SelectContent>
+                                                        {ORG_UNIT_TYPES.map((u) => (
+                                                            <SelectItem key={u.value} value={u.value}>
+                                                                {u.label}
+                                                            </SelectItem>
+                                                        ))}
+                                                    </SelectContent>
+                                                </Select>
+                                            </div>
+                                        )}
+
+                                        {/* Org V2: Theo Vị trí định biên */}
+                                        {step.approver_type === 'POSITION_CODE' && (
+                                            <div className="space-y-1.5">
+                                                <Label>Chọn Vị trí định biên</Label>
+                                                <Select
+                                                    value={step.position_code || undefined}
+                                                    onValueChange={(val) => handleStepChange(idx, 'position_code', val)}
+                                                >
+                                                    <SelectTrigger className="w-full bg-card">
+                                                        <SelectValue placeholder="Chọn vị trí từ Sơ đồ Tổ chức" />
+                                                    </SelectTrigger>
+                                                    <SelectContent>
+                                                        {orgMetadata.positions.map((p) => (
+                                                            <SelectItem key={p.code} value={p.code}>
+                                                                {p.title} — {p.orgUnitName} ({p.code})
+                                                            </SelectItem>
+                                                        ))}
+                                                    </SelectContent>
+                                                </Select>
+                                            </div>
+                                        )}
+
+                                        {/* Org V2: Lãnh đạo bộ phận chức năng theo nhãn */}
+                                        {step.approver_type === 'FUNCTIONAL_UNIT_HEAD' && (
+                                            <div className="space-y-1.5">
+                                                <Label>Nhãn đơn vị chức năng</Label>
+                                                <Select
+                                                    value={step.functional_tag || 'TO_CHUC'}
+                                                    onValueChange={(val) => handleStepChange(idx, 'functional_tag', val)}
+                                                >
+                                                    <SelectTrigger className="w-full bg-card">
+                                                        <SelectValue placeholder="Chọn nhãn chức năng" />
+                                                    </SelectTrigger>
+                                                    <SelectContent>
+                                                        {ORG_FUNCTIONAL_TAGS.map((t) => (
+                                                            <SelectItem key={t.value} value={t.value}>
+                                                                {t.label}
+                                                            </SelectItem>
+                                                        ))}
+                                                    </SelectContent>
+                                                </Select>
+                                            </div>
+                                        )}
+
                                         {/* Trường hợp chọn Trưởng phòng chuyên trách */}
                                         {step.approver_type === 'FUNCTIONAL_LEADER' && (
                                             <div className="space-y-1.5">
@@ -426,6 +583,112 @@ export default function WorkflowConfigModal({
                                     </div>
                                 </div>
                             ))}
+                        </div>
+                    )}
+
+                    {/* Công cụ chạy thử luồng duyệt trực tiếp từ Sơ đồ Tổ chức VIP */}
+                    {steps.length > 0 && (
+                        <div className="mt-6 rounded-xl border border-sky-200 bg-sky-50/50 p-4">
+                            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                                <div>
+                                    <h4 className="text-sm font-bold text-sky-900">
+                                        🧪 Chạy thử luồng phê duyệt (Org-Aware Simulator)
+                                    </h4>
+                                    <p className="text-xs text-sky-700">
+                                        Chọn 1 nhân sự để kiểm tra chuỗi duyệt thực tế (tự động gộp kiêm nhiệm, áp dụng ủy quyền & chống tự duyệt).
+                                    </p>
+                                </div>
+                            </div>
+                            <div className="grid grid-cols-1 gap-3 sm:grid-cols-12">
+                                <div className="sm:col-span-6">
+                                    <Select value={simUserId || undefined} onValueChange={setSimUserId}>
+                                        <SelectTrigger className="w-full bg-card">
+                                            <SelectValue placeholder="Chọn nhân sự giả lập tạo đơn..." />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            {users
+                                                .filter((u) => u.id != null)
+                                                .map((u) => (
+                                                    <SelectItem key={u.id} value={String(u.id)}>
+                                                        {u.name} ({u.employee_code || u.department || `#${u.id}`})
+                                                    </SelectItem>
+                                                ))}
+                                        </SelectContent>
+                                    </Select>
+                                </div>
+                                <div className="sm:col-span-3">
+                                    <Input
+                                        type="number"
+                                        placeholder="Số tiền (VNĐ)"
+                                        value={simAmount}
+                                        onChange={(e) => setSimAmount(e.target.value)}
+                                        className="bg-card"
+                                    />
+                                </div>
+                                <div className="sm:col-span-3">
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        disabled={!simUserId || simLoading}
+                                        onClick={async () => {
+                                            setSimLoading(true);
+                                            setErrorMsg('');
+                                            try {
+                                                const res = await simulateWorkflowService({
+                                                    userIdOrCode: Number(simUserId),
+                                                    steps,
+                                                    amount: simAmount ? Number(simAmount) : undefined,
+                                                    requestTypeId: workflow.request_type_id,
+                                                });
+                                                setSimResult(res);
+                                            } catch (err: any) {
+                                                setErrorMsg(err?.response?.data?.message || err?.message || 'Lỗi mô phỏng');
+                                            } finally {
+                                                setSimLoading(false);
+                                            }
+                                        }}
+                                        className="w-full border-sky-300 bg-card text-sky-800 hover:bg-sky-100"
+                                    >
+                                        <Play className="size-3.5" aria-hidden="true" />
+                                        {simLoading ? 'Đang chạy...' : 'Chạy thử'}
+                                    </Button>
+                                </div>
+                            </div>
+
+                            {simResult && (
+                                <div className="mt-3 space-y-2 rounded-lg border border-sky-200 bg-card p-3 text-xs">
+                                    <div className="text-muted-foreground">
+                                        Vị trí áp dụng của <strong>{simResult.requester?.employeeName}</strong>:{' '}
+                                        <Badge variant="secondary" className="ml-1">
+                                            {simResult.requester?.activePositionTitle || 'Chưa gán vị trí'} (
+                                            {simResult.requester?.activeOrgUnitName || '—'})
+                                        </Badge>
+                                    </div>
+                                    {simResult.finalSteps?.length > 0 ? (
+                                        <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                                            {simResult.finalSteps.map((fs: any, i: number) => (
+                                                <React.Fragment key={i}>
+                                                    <span className="inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-2 py-1 font-medium text-emerald-900">
+                                                        B{fs.stepOrder}: {fs.employeeName}
+                                                        {fs.mergedRoles?.length > 1 && (
+                                                            <Badge className="bg-amber-100 text-amber-800 text-[10px]">
+                                                                Gộp kiêm nhiệm
+                                                            </Badge>
+                                                        )}
+                                                    </span>
+                                                    {i < simResult.finalSteps.length - 1 && (
+                                                        <ArrowRight className="size-3.5 text-muted-foreground" />
+                                                    )}
+                                                </React.Fragment>
+                                            ))}
+                                        </div>
+                                    ) : (
+                                        <div className="text-amber-700">
+                                            Chưa tìm thấy người ngồi ghế cho các bước trên (hãy gán nhân sự vào vị trí trong mục Cơ cấu tổ chức VIP).
+                                        </div>
+                                    )}
+                                </div>
+                            )}
                         </div>
                     )}
                 </div>

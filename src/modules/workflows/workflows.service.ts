@@ -5,6 +5,8 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { PrismaService } from '../../database/prisma/prisma.service';
+import { OrgStructureService } from '../../org-structure/org-structure.service';
+import type { ApprovalRuleStep } from '../../org-structure/org-structure.types';
 import {
   DEFAULT_WORKFLOWS,
   DefaultWorkflowDefinition,
@@ -19,7 +21,10 @@ import {
 export class WorkflowsService implements OnModuleInit {
   private readonly logger = new Logger(WorkflowsService.name);
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly orgStructure: OrgStructureService,
+  ) {}
 
   async onModuleInit() {
     try {
@@ -295,5 +300,34 @@ export class WorkflowsService implements OnModuleInit {
       );
       return null;
     }
+  }
+
+  /**
+   * Trả về danh mục cấp bậc & vị trí định biên từ HRMS VIP để UI Request chọn cấu hình bước duyệt
+   */
+  async getOrgMetadata() {
+    const [jobLevels, positions] = await Promise.all([
+      this.orgStructure.listJobLevels(),
+      this.orgStructure.listPositions(),
+    ]);
+    return {
+      result: { jobLevels, positions },
+      jobLevels,
+      positions,
+    };
+  }
+
+  /**
+   * Chạy thử luồng phê duyệt ngay từ màn hình Cấu hình Workflow trên DK Request
+   */
+  async simulateWorkflowSteps(body: {
+    userIdOrCode: number | string;
+    steps: ApprovalRuleStep[];
+    amount?: number;
+    leaveDays?: number;
+    requestTypeId?: number;
+  }) {
+    const res = await this.orgStructure.simulateApprovalFlow(body);
+    return { result: res, data: res };
   }
 }

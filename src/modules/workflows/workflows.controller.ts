@@ -39,6 +39,24 @@ export class WorkflowsController {
     return this.workflowsService.getAllWorkflows();
   }
 
+  @Get('org-metadata')
+  @RequirePermissions('system:manage', 'request_type:manage')
+  @ApiOperation({
+    summary: 'Lấy danh mục Cấp bậc & Vị trí định biên từ sơ đồ tổ chức HRMS VIP',
+  })
+  async getOrgMetadata() {
+    return this.workflowsService.getOrgMetadata();
+  }
+
+  @Post('simulate')
+  @RequirePermissions('system:manage', 'request_type:manage')
+  @ApiOperation({
+    summary: 'Mô phỏng luồng phê duyệt động trực tiếp từ Sơ đồ tổ chức & Kiêm nhiệm',
+  })
+  async simulateWorkflow(@Body() body: any) {
+    return this.workflowsService.simulateWorkflowSteps(body);
+  }
+
   @Get(':requestTypeId')
   @RequirePermissions('system:manage', 'request_type:manage')
   @ApiOperation({
