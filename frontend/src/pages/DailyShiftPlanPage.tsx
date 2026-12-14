@@ -5,9 +5,11 @@ import {
   ChevronRight,
   Clock,
   Lightbulb,
+  Repeat,
   Save,
   Trash2,
 } from 'lucide-react';
+import ShiftRotationDialog from './attendance/ShiftRotationDialog';
 import PageHeader from '../components/PageHeader';
 import useToast from '../hooks/useToast';
 import { useOrgFilter } from '../hooks/useOrgFilter';
@@ -212,6 +214,7 @@ export default function DailyShiftPlanPage({ embedded = false }: Props) {
 
   // Modal state cho 1 ô (1 nhân sự - 1 ngày) hoặc gán hàng loạt
   const [modalOpen, setModalOpen] = useState<boolean>(false);
+  const [rotationOpen, setRotationOpen] = useState<boolean>(false);
   const [batchMode, setBatchMode] = useState<boolean>(false);
   const [selectedEmpCodes, setSelectedEmpCodes] = useState<string[]>([]);
   const [form, setForm] = useState<PlanFormState>({
@@ -588,7 +591,23 @@ export default function DailyShiftPlanPage({ embedded = false }: Props) {
             />
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="border-primary/40 text-primary hover:bg-primary/5"
+              onClick={() => {
+                if (selectedEmpCodes.length === 0) {
+                  showToast('Vui lòng tick chọn ít nhất 1 nhân sự (VD: 2 nhân viên xoay ca) rồi bấm Xoay ca nhanh!', 'warning');
+                  return;
+                }
+                setRotationOpen(true);
+              }}
+            >
+              <Repeat className="size-4" aria-hidden="true" />
+              <span>Xoay ca nhanh ({selectedEmpCodes.length})</span>
+            </Button>
             <Button type="button" size="sm" onClick={openBatchModal}>
               <CheckSquare className="size-4" aria-hidden="true" />
               <span>Phân ca hàng loạt ({selectedEmpCodes.length})</span>
@@ -961,6 +980,24 @@ export default function DailyShiftPlanPage({ embedded = false }: Props) {
           </form>
         </DialogContent>
       </Dialog>
+
+      <ShiftRotationDialog
+        open={rotationOpen}
+        onOpenChange={setRotationOpen}
+        month={month}
+        daysCount={daysList.length}
+        selectedEmployees={selectedEmpCodes.map((code) => {
+          const emp = employees.find((e) => String(e.employeeCode || e.MaNhanVien || '') === code);
+          return {
+            code,
+            name: String(emp?.employeeName || emp?.TenNhanVien || code),
+            dept: String(emp?.departmentName || emp?.TenPhongBan || ''),
+          };
+        })}
+        shifts={shifts}
+        onApplied={loadData}
+        showToast={showToast}
+      />
     </div>
   );
 }
