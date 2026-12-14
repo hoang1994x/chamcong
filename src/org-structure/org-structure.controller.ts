@@ -59,6 +59,12 @@ export class OrgStructureController {
     return this.orgService.getOrgTree(includeInactive === 'true');
   }
 
+  @Get('my-scope')
+  getMyOrgScope(@Req() req: any) {
+    const code = req?.user?.employeeCode || req?.user?.username || '';
+    return this.orgService.getUserOrgAuthorizationScope(code);
+  }
+
   @Post('sync-hrm-companies')
   @RequireAttendanceRoles('admin', 'hr', 'director')
   syncCompaniesFromHrm(

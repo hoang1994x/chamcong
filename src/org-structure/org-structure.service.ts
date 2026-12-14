@@ -812,6 +812,145 @@ export class OrgStructureService {
     };
   }
 
+  /**
+   * Tính toán phạm vi phân quyền tự động từ Cơ cấu Tổ chức VIP (bao gồm cả vị trí Chính thức & Kiêm nhiệm).
+   * - Cấp bậc >= 70 (VP/CEO): gợi ý role 'director' (xem toàn nhánh/toàn công ty)
+   * - Cấp bậc >= 20 (Tổ trưởng/Phó phòng/Trưởng phòng/Phó GĐ/GĐ Nhà máy) hoặc đứng đầu/cấp phó đơn vị: gợi ý role 'manager'
+   * - Gom toàn bộ tên đơn vị trong cây con (tree_path LIKE) của mọi vị trí quản lý -> allowedDepartments
+   */
+  async getUserOrgAuthorizationScope(employeeCodeOrUserId: string | number): Promise<{
+    derivedRole: 'employee' | 'manager' | 'director' | null;
+    highestRankOrder: number | null;
+    allowedDepartments: string[];
+    managedOrgUnitIds: number[];
+    managedCompanyCodes: string[];
+    activePositions: Array<{
+      positionId: number;
+      positionCode: string;
+      positionTitle: string;
+      orgUnitId: number;
+      orgUnitName: string;
+      unitType: OrgUnitType;
+      rankOrder: number;
+      assignmentType: AssignmentType;
+      isUnitHead: boolean;
+      isUnitDeputy: boolean;
+    }>;
+  }> {
+    const raw = String(employeeCodeOrUserId || '').trim();
+    if (!raw) {
+      return {
+        derivedRole: null,
+        highestRankOrder: null,
+        allowedDepartments: [],
+        managedOrgUnitIds: [],
+        managedCompanyCodes: [],
+        activePositions: [],
+      };
+    }
+
+    const isNumeric = /^\d+$/.test(raw);
+    const [rows] = await this.pool.query<RowDataPacket[]>(
+      `SELECT ea.assignment_type,
+              p.id AS position_id, p.code AS position_code, p.title AS position_title,
+              p.is_unit_head, p.is_unit_deputy,
+              jl.rank_order,
+              u.id AS org_unit_id, u.code AS org_unit_code, u.name AS org_unit_name,
+              u.unit_type, u.tree_path, u.legacy_company_code
+       FROM employee_assignments ea
+       INNER JOIN org_positions p ON p.id = ea.position_id AND p.is_active = 1
+       INNER JOIN org_job_levels jl ON jl.id = p.job_level_id
+       INNER JOIN org_units u ON u.id = ea.org_unit_id AND u.is_active = 1
+       WHERE ea.is_active = 1
+         AND (ea.effective_to IS NULL OR ea.effective_to >= CURDATE())
+         AND (${isNumeric ? 'ea.user_id = ? OR ea.employee_code = ?' : 'ea.employee_code = ?'})
+       ORDER BY jl.rank_order DESC, FIELD(ea.assignment_type, 'PRIMARY', 'ACTING', 'CONCURRENT', 'SECONDMENT')`,
+      isNumeric ? [Number(raw), raw] : [raw],
+    );
+
+    if (rows.length === 0) {
+      return {
+        derivedRole: null,
+        highestRankOrder: null,
+        allowedDepartments: [],
+        managedOrgUnitIds: [],
+        managedCompanyCodes: [],
+        activePositions: [],
+      };
+    }
+
+    const activePositions = rows.map((r) => ({
+      positionId: Number(r.position_id),
+      positionCode: String(r.position_code),
+      positionTitle: String(r.position_title),
+      orgUnitId: Number(r.org_unit_id),
+      orgUnitName: String(r.org_unit_name),
+      unitType: r.unit_type as OrgUnitType,
+      rankOrder: Number(r.rank_order),
+      assignmentType: r.assignment_type as AssignmentType,
+      isUnitHead: Boolean(r.is_unit_head),
+      isUnitDeputy: Boolean(r.is_unit_deputy),
+    }));
+
+    const highestRankOrder = Math.max(...activePositions.map((p) => p.rankOrder));
+    const hasManagementSeat = activePositions.some(
+      (p) => p.rankOrder >= 20 || p.isUnitHead || p.isUnitDeputy,
+    );
+
+    const derivedRole: 'employee' | 'manager' | 'director' =
+      highestRankOrder >= 70 ? 'director' : hasManagementSeat ? 'manager' : 'employee';
+
+    const managedUnitIds = new Set<number>();
+    const allowedDeptNames = new Set<string>();
+    const managedCompanyCodes = new Set<string>();
+
+    // Collect all subtree units for every management position (PRIMARY + CONCURRENT)
+    const managementRows = rows.filter(
+      (r) => Number(r.rank_order) >= 20 || Boolean(r.is_unit_head) || Boolean(r.is_unit_deputy),
+    );
+
+    for (const r of managementRows) {
+      const treePath = String(r.tree_path || `/${r.org_unit_id}/`);
+      const [subRows] = await this.pool.query<RowDataPacket[]>(
+        `SELECT id, code, name, unit_type, legacy_company_code
+         FROM org_units
+         WHERE is_active = 1 AND tree_path LIKE ?`,
+        [`${treePath}%`],
+      );
+      for (const s of subRows) {
+        managedUnitIds.add(Number(s.id));
+        if (s.unit_type === 'COMPANY') {
+          managedCompanyCodes.add(String(s.code));
+        } else if (s.unit_type !== 'GROUP') {
+          allowedDeptNames.add(String(s.name).trim());
+        }
+      }
+
+      // Also include enclosing COMPANY code of the managed unit
+      const ancestorIds = treePath
+        .split('/')
+        .filter(Boolean)
+        .map(Number)
+        .filter((n) => !Number.isNaN(n));
+      if (ancestorIds.length > 0) {
+        const [compRows] = await this.pool.query<RowDataPacket[]>(
+          `SELECT code FROM org_units WHERE id IN (?) AND unit_type = 'COMPANY' AND is_active = 1`,
+          [ancestorIds],
+        );
+        for (const c of compRows) managedCompanyCodes.add(String(c.code));
+      }
+    }
+
+    return {
+      derivedRole,
+      highestRankOrder,
+      allowedDepartments: Array.from(allowedDeptNames),
+      managedOrgUnitIds: Array.from(managedUnitIds),
+      managedCompanyCodes: Array.from(managedCompanyCodes),
+      activePositions,
+    };
+  }
+
   async deleteOrgUnit(id: number) {
     const [childRows] = await this.pool.query<RowDataPacket[]>(
       'SELECT COUNT(*) AS c FROM org_units WHERE parent_id = ? AND is_active = 1',

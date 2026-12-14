@@ -277,4 +277,75 @@ describe('OrgStructureService (Approval Simulation & Dual-Hat)', () => {
     expect(res.finalSteps).toHaveLength(0);
     expect(res.trace[0].status).toBe('SKIPPED_SELF');
   });
+
+  it('derives Org-Tree authorization scope automatically for Dual-Hat manager (Trưởng phòng KT kiêm Phó GĐ Nhà máy)', async () => {
+    const { service, mockPool } = createMockService();
+
+    // 1st query: active assignments (2 seats: Phó GĐ Nhà máy rank=50, Trưởng phòng KT rank=40)
+    mockPool.query
+      .mockResolvedValueOnce([
+        [
+          {
+            assignment_type: 'CONCURRENT',
+            position_id: 3,
+            position_code: 'POS_PGD_NM',
+            position_title: 'Phó Giám đốc Nhà máy',
+            is_unit_head: 1,
+            is_unit_deputy: 0,
+            rank_order: 50,
+            org_unit_id: 2,
+            org_unit_code: 'KHOI_SX',
+            org_unit_name: 'Khối Sản Xuất',
+            unit_type: 'DIVISION',
+            tree_path: '/1/32/2/',
+            legacy_company_code: 'CT1',
+          },
+          {
+            assignment_type: 'PRIMARY',
+            position_id: 2,
+            position_code: 'POS_TP_KT',
+            position_title: 'Trưởng phòng Kỹ thuật',
+            is_unit_head: 1,
+            is_unit_deputy: 0,
+            rank_order: 40,
+            org_unit_id: 4,
+            org_unit_code: 'PKT',
+            org_unit_name: 'Kỹ Thuật',
+            unit_type: 'DEPARTMENT',
+            tree_path: '/1/4/',
+            legacy_company_code: 'CT00001',
+          },
+        ],
+      ])
+      // 2nd query: subtree of Khối Sản Xuất (/1/32/2/%)
+      .mockResolvedValueOnce([
+        [
+          { id: 2, code: 'KHOI_SX', name: 'Khối Sản Xuất', unit_type: 'DIVISION' },
+          { id: 20, code: 'PX1', name: 'PX1', unit_type: 'DEPARTMENT' },
+          { id: 21, code: 'PX2', name: 'PX2', unit_type: 'DEPARTMENT' },
+        ],
+      ])
+      // 3rd query: enclosing companies of /1/32/2/
+      .mockResolvedValueOnce([[{ code: 'CT00001' }, { code: 'CT_1' }]])
+      // 4th query: subtree of Kỹ Thuật (/1/4/%)
+      .mockResolvedValueOnce([
+        [
+          { id: 4, code: 'PKT', name: 'Kỹ Thuật', unit_type: 'DEPARTMENT' },
+          { id: 5, code: 'PKT_CNTT', name: 'Nhóm CNTT', unit_type: 'TEAM' },
+          { id: 6, code: 'PKT_CD', name: 'Tổ Cơ Điện', unit_type: 'TEAM' },
+        ],
+      ])
+      // 5th query: enclosing companies of /1/4/
+      .mockResolvedValueOnce([[{ code: 'CT00001' }]]);
+
+    const scope = await service.getUserOrgAuthorizationScope('TPKT01');
+
+    expect(scope.derivedRole).toBe('manager');
+    expect(scope.highestRankOrder).toBe(50);
+    expect(scope.allowedDepartments).toEqual(
+      expect.arrayContaining(['Khối Sản Xuất', 'PX1', 'PX2', 'Kỹ Thuật', 'Nhóm CNTT', 'Tổ Cơ Điện']),
+    );
+    expect(scope.managedCompanyCodes).toEqual(expect.arrayContaining(['CT00001', 'CT_1']));
+    expect(scope.activePositions).toHaveLength(2);
+  });
 });

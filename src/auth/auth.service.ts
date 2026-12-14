@@ -1,6 +1,7 @@
-import { ForbiddenException, Injectable, UnauthorizedException } from '@nestjs/common';
+import { ForbiddenException, Injectable, Optional, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { HrmIntegrationService } from '../hrm/services/hrm-integration.service';
+import { OrgStructureService } from '../org-structure/org-structure.service';
 import { AttendanceSettingsService } from '../settings/services/attendance-settings.service';
 
 export interface AuthUserProfile {
@@ -11,6 +12,19 @@ export interface AuthUserProfile {
   title: string;
   role: 'employee' | 'manager' | 'hr' | 'director' | 'admin';
   allowedDepartments?: string[];
+  managedOrgUnitIds?: number[];
+  managedCompanyCodes?: string[];
+  highestRankOrder?: number | null;
+  activePositions?: Array<{
+    positionId: number;
+    positionCode: string;
+    positionTitle: string;
+    orgUnitId: number;
+    orgUnitName: string;
+    unitType: string;
+    rankOrder: number;
+    assignmentType: string;
+  }>;
   hrmId?: string | number | null;
   username?: string;
   avatar?: string | null;
@@ -22,6 +36,7 @@ export class AuthService {
     private readonly configService: ConfigService,
     private readonly hrmService: HrmIntegrationService,
     private readonly settingsService: AttendanceSettingsService,
+    @Optional() private readonly orgService?: OrgStructureService,
   ) {}
 
   private getHrmBaseUrl(): string {
@@ -170,6 +185,7 @@ export class AuthService {
     }
 
     let allowedDepartments: string[] = [];
+    let hasManualRole = false;
     try {
       const localAccounts = await this.settingsService.listUserAccounts();
       const matchedAcc = localAccounts.find((acc) => {
@@ -183,6 +199,7 @@ export class AuthService {
       });
       if (matchedAcc?.role) {
         role = this.mapHrmRole(matchedAcc.role);
+        hasManualRole = true;
       }
       if (matchedAcc?.allowedDepartments) {
         allowedDepartments = Array.from(
@@ -196,6 +213,40 @@ export class AuthService {
       }
     } catch {
       // Fallback to HRM role when local account table is unavailable
+    }
+
+    // Phân quyền tự động theo Cơ cấu Tổ chức VIP (bao gồm cả vị trí Chính thức & Kiêm nhiệm)
+    let managedOrgUnitIds: number[] = [];
+    let managedCompanyCodes: string[] = [];
+    let highestRankOrder: number | null = null;
+    let activePositions: AuthUserProfile['activePositions'] = [];
+    if (this.orgService && resolvedCode) {
+      try {
+        const orgScope = await this.orgService.getUserOrgAuthorizationScope(resolvedCode);
+        managedOrgUnitIds = orgScope.managedOrgUnitIds;
+        managedCompanyCodes = orgScope.managedCompanyCodes;
+        highestRankOrder = orgScope.highestRankOrder;
+        activePositions = orgScope.activePositions;
+
+        // Union allowedDepartments từ cây tổ chức (không ghi đè cấu hình tay)
+        if (orgScope.allowedDepartments.length > 0) {
+          allowedDepartments = Array.from(
+            new Set([...allowedDepartments, ...orgScope.allowedDepartments]),
+          );
+        }
+
+        // Tự động nâng vai trò từ employee -> manager/director nếu nắm giữ vị trí quản lý
+        // (giữ nguyên nếu tài khoản đã là admin / hr / hoặc được set tay)
+        if (!hasManualRole && role !== 'admin' && role !== 'hr') {
+          if (orgScope.derivedRole === 'director') {
+            role = 'director';
+          } else if (orgScope.derivedRole === 'manager' && role === 'employee') {
+            role = 'manager';
+          }
+        }
+      } catch {
+        // Fallback an toàn nếu bảng org_units chưa sẵn sàng
+      }
     }
 
     const adminOverrides = String(this.configService.get<string>('ADMIN_USERNAMES') || '')
@@ -241,6 +292,10 @@ export class AuthService {
       title: matchedEmp?.title || hrmUserData?.title || hrmUserData?.position || hrmUserData?.positionName || '',
       role,
       allowedDepartments,
+      managedOrgUnitIds,
+      managedCompanyCodes,
+      highestRankOrder,
+      activePositions,
       hrmId: hrmUserData?.id || hrmUserData?.hrmId || jwtPayload?.hrmId || jwtPayload?.sub || null,
       username: hrmUserData?.username || jwtPayload?.username || usernameOrCode,
       avatar: this.normalizeAvatarUrl(rawAvatar, primaryBase),

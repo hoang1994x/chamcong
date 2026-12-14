@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useAuth } from '../context/AuthContext';
 import { orgStructureApi, type OrgUnitNode } from '../services/orgStructureApi';
 
 export interface OrgCompanyOption {
@@ -20,6 +21,7 @@ export function invalidateOrgFilterCache() {
  * Tự động ánh xạ từng Công ty (bao gồm Công ty mẹ CT00001 và các Công ty con) tới tập tên phòng ban trực thuộc.
  */
 export function useOrgFilter() {
+  const { user } = useAuth();
   const [orgUnits, setOrgUnits] = useState<OrgUnitNode[]>(cachedUnits || []);
   const [selectedCompany, setSelectedCompany] = useState<string>('');
 
@@ -43,10 +45,20 @@ export function useOrgFilter() {
   }, []);
 
   const companies = useMemo<OrgCompanyOption[]>(() => {
-    return orgUnits
+    const all = orgUnits
       .filter((u) => u.unitType === 'COMPANY' && u.isActive)
       .map((u) => ({ code: u.code, name: u.name }));
-  }, [orgUnits]);
+    // Nếu là Quản lý có phạm vi giới hạn theo cơ cấu mới -> chỉ hiện các Công ty thuộc phạm vi quản lý
+    if (
+      user?.role === 'manager' &&
+      Array.isArray(user.managedCompanyCodes) &&
+      user.managedCompanyCodes.length > 0
+    ) {
+      const allowedSet = new Set(user.managedCompanyCodes);
+      return all.filter((c) => allowedSet.has(c.code));
+    }
+    return all;
+  }, [orgUnits, user?.role, user?.managedCompanyCodes]);
 
   const companyDeptSets = useMemo(() => {
     const unitById = new Map(orgUnits.map((u) => [u.id, u]));

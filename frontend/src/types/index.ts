@@ -49,6 +49,19 @@ export interface User {
   machineUserId?: number | string | null;
   departmentName?: string;
   allowedDepartments?: string[] | string | null;
+  managedOrgUnitIds?: number[];
+  managedCompanyCodes?: string[];
+  highestRankOrder?: number | null;
+  activePositions?: Array<{
+    positionId: number;
+    positionCode: string;
+    positionTitle: string;
+    orgUnitId: number;
+    orgUnitName: string;
+    unitType: string;
+    rankOrder: number;
+    assignmentType: string;
+  }>;
   role: RoleKey;
   title?: string;
   avatar?: string | null;
