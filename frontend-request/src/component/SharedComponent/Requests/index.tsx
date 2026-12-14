@@ -451,12 +451,12 @@ export default function Requests() {
                 <DialogContent
                     showCloseButton={false}
                     className={cn(
-                        'gap-0 overflow-hidden p-0',
+                        'flex flex-col gap-0 overflow-hidden p-0',
                         isMobile
                             ? 'h-dvh max-h-dvh w-screen max-w-none rounded-none border-0'
                             : isWideForm
-                            ? 'max-h-[92vh] w-[calc(100%-2rem)] sm:max-w-[1200px]'
-                            : 'max-h-[92vh] w-[calc(100%-2rem)] sm:max-w-[900px]',
+                            ? 'max-h-[90dvh] w-[calc(100%-2rem)] sm:max-w-[1200px]'
+                            : 'max-h-[90dvh] w-[calc(100%-2rem)] sm:max-w-[900px]',
                     )}
                 >
                     <DialogTitle className="sr-only">Tạo đề nghị mới</DialogTitle>

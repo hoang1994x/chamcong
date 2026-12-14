@@ -416,8 +416,8 @@ function Settings() {
                     onValueChange={(val) => setCurrentTab(Number(val))}
                     className="gap-0"
                 >
-                    <div className="overflow-x-auto border-b border-border bg-white px-4 pt-2">
-                        <TabsList variant="line" className="h-auto w-max justify-start gap-1 bg-transparent p-0">
+                    <div className="border-b border-border bg-white px-4 pt-2">
+                        <TabsList variant="line" className="h-auto w-full flex-wrap justify-start gap-1 bg-transparent p-0">
                             <TabsTrigger
                                 value="0"
                                 className="flex-none gap-2 px-3 py-2.5 text-sm font-semibold after:bottom-0 data-[state=active]:text-primary data-[state=active]:after:bg-primary"

@@ -160,7 +160,7 @@ export default function PayslipAccessTab({ role, showToast }: PayslipAccessTabPr
           <Input
             type="month"
             aria-label="Chọn tháng cấu hình phiếu lương"
-            className="w-40 bg-card"
+            className="w-52 bg-card"
             value={payslipMonth}
             onChange={(e) => setPayslipMonth(e.target.value)}
           />

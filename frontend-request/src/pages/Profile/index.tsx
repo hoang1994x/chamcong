@@ -222,9 +222,9 @@ function Profile() {
                                 </div>
 
                                 <div className="flex flex-col gap-3.5">
-                                    <div className="flex flex-wrap items-center gap-2 text-sm sm:text-base">
-                                        <span className="min-w-[100px] font-semibold text-foreground">Email:</span>
-                                        <span className="break-words text-muted-foreground">{user.email || 'N/A'}</span>
+                                    <div className="flex items-baseline gap-2 text-sm sm:text-base">
+                                        <span className="w-[100px] shrink-0 font-semibold text-foreground">Email:</span>
+                                        <span className="min-w-0 break-all text-muted-foreground">{user.email || 'N/A'}</span>
                                     </div>
                                     <div className="flex flex-wrap items-center gap-2 text-sm sm:text-base">
                                         <span className="min-w-[100px] font-semibold text-foreground">SĐT:</span>

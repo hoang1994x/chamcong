@@ -104,7 +104,7 @@ export default function PeriodLockPage({ embedded = false }: Props) {
               <Input
                 id="period-lock-month"
                 type="month"
-                className="w-44"
+                className="w-52"
                 value={selectedMonth}
                 onChange={(e) => setSelectedMonth(e.target.value)}
               />

@@ -502,8 +502,8 @@ function AddRequestForm({ onClose }: { onClose: () => void }) {
     }, [error]);
 
     return (
-        <form noValidate autoComplete="off" onSubmit={handleSubmit} className="flex w-full flex-col bg-card">
-            <header className="flex items-center justify-between gap-3 bg-primary px-4 py-3 text-primary-foreground sm:px-6">
+        <form noValidate autoComplete="off" onSubmit={handleSubmit} className="flex max-h-[90dvh] min-h-0 w-full flex-1 flex-col bg-card">
+            <header className="flex shrink-0 items-center justify-between gap-3 bg-primary px-4 py-3 text-primary-foreground sm:px-6">
                 <div className="flex min-w-0 items-center gap-3">
                     <span className="grid size-10 shrink-0 place-items-center rounded-md bg-white/15">
                         <ClipboardList className="size-5" aria-hidden="true" />
@@ -524,7 +524,7 @@ function AddRequestForm({ onClose }: { onClose: () => void }) {
                 </Button>
             </header>
 
-            <div className="grid max-h-[calc(90dvh-140px)] gap-4 overflow-y-auto p-4 sm:p-6">
+            <div className="grid min-h-0 flex-1 gap-4 overflow-y-auto p-4 sm:p-6">
                 <div className="grid items-start gap-2 sm:grid-cols-[130px_minmax(0,1fr)]">
                     <Label htmlFor={fieldId + '-name'} className="text-sm sm:min-h-9">Tên đề xuất (*):</Label>
                     <div className="grid gap-1">
@@ -597,7 +597,7 @@ function AddRequestForm({ onClose }: { onClose: () => void }) {
                 <RequestApprovers />
             </div>
 
-            <footer className="flex flex-wrap justify-end gap-2 border-t border-border bg-muted px-4 py-3 sm:px-6">
+            <footer className="flex shrink-0 flex-wrap justify-end gap-2 border-t border-border bg-muted px-4 py-3 sm:px-6">
                 <Button type="button" variant="outline" onClick={onClose}>Hủy bỏ</Button>
                 <Button type="submit" disabled={loading}>
                     <Send aria-hidden="true" />

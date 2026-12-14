@@ -144,7 +144,7 @@ export default function MyAttendancePage() {
           <Input
             type="month"
             aria-label="Chọn tháng xem công"
-            className="w-full bg-card sm:w-44"
+            className="w-full bg-card sm:w-52"
             value={month}
             onChange={(e) => setMonth(e.target.value)}
           />

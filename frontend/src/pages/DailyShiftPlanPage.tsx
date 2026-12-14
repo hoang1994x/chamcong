@@ -501,7 +501,7 @@ export default function DailyShiftPlanPage({ embedded = false }: Props) {
               </Button>
               <Input
                 type="month"
-                className="h-8 w-[155px]"
+                className="h-8 w-[205px]"
                 value={month}
                 onChange={(e) => setMonth(e.target.value)}
                 aria-label="Chọn tháng phân ca"
