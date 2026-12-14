@@ -15,7 +15,6 @@ import {
 } from 'lucide-react';
 import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
-import { Card, CardContent } from '../../components/ui/card';
 import { Checkbox } from '../../components/ui/checkbox';
 import {
   Dialog,
@@ -116,7 +115,6 @@ export default function OrgChartTab({
   const [form, setForm] = useState<UnitFormState>(EMPTY_FORM);
 
   const flat = data?.flat || [];
-  const stats = data?.stats;
 
   const filteredTree = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -365,43 +363,6 @@ export default function OrgChartTab({
 
   return (
     <div className="space-y-4">
-      {/* KPI strip */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
-        <Card>
-          <CardContent className="p-4">
-            <div className="text-xs text-muted-foreground">Tổng đơn vị</div>
-            <div className="mt-1 text-2xl font-bold text-foreground">{stats?.totalUnits ?? 0}</div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-4">
-            <div className="text-xs text-muted-foreground">Vị trí định biên</div>
-            <div className="mt-1 text-2xl font-bold text-foreground">{stats?.totalPositions ?? 0}</div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-4">
-            <div className="text-xs text-muted-foreground">Phân công hiệu lực</div>
-            <div className="mt-1 text-2xl font-bold text-emerald-700">{stats?.activeAssignments ?? 0}</div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-4">
-            <div className="text-xs text-muted-foreground">Vị trí kiêm nhiệm</div>
-            <div className="mt-1 text-2xl font-bold text-indigo-700">{stats?.concurrentAssignments ?? 0}</div>
-          </CardContent>
-        </Card>
-        <Card className={(stats?.vacantHeadUnits ?? 0) > 0 ? 'border-amber-300 bg-amber-50/40' : ''}>
-          <CardContent className="p-4">
-            <div className="text-xs text-muted-foreground">Đơn vị trống lãnh đạo</div>
-            <div className="mt-1 flex items-center gap-1.5 text-2xl font-bold text-amber-700">
-              {stats?.vacantHeadUnits ?? 0}
-              {(stats?.vacantHeadUnits ?? 0) > 0 && <AlertTriangle className="size-4" />}
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-
       {/* Toolbar */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="relative w-full max-w-sm">

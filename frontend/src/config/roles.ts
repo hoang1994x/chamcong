@@ -16,6 +16,7 @@ import {
   Utensils,
   Network,
   UserPlus,
+  BarChart3,
   type LucideIcon,
 } from 'lucide-react';
 import type { RoleAccessEntry, RoleDefinition, RoleKey } from '../types';
@@ -71,6 +72,7 @@ export const MENU_GROUPS: MenuGroup[] = [
       { path: '/nhan-vien', label: 'Nhân viên & phòng ban', icon: Users, roles: ['hr', 'admin'] },
       { path: '/co-cau-to-chuc', label: 'Cơ cấu tổ chức (VIP)', icon: Network, roles: ['manager', 'hr', 'director', 'admin'] },
       { path: '/tuyen-dung', label: 'Tuyển dụng & Thử việc', icon: UserPlus, roles: ['manager', 'hr', 'director', 'admin'] },
+      { path: '/bao-cao', label: 'Báo cáo tổng hợp', icon: BarChart3, roles: ['manager', 'hr', 'director', 'admin'] },
     ],
   },
   {
@@ -99,6 +101,7 @@ export const PATH_TO_MODULE: Record<string, string | null> = {
   '/nhan-vien': 'employees',
   '/co-cau-to-chuc': 'employees',
   '/tuyen-dung': 'employees',
+  '/bao-cao': 'dashboard',
   '/may-cham-cong': 'devices',
   '/cai-dat-he-thong': 'system_settings',
   '/thiet-lap': 'system_settings',

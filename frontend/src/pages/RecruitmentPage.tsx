@@ -20,7 +20,6 @@ import LiveInterviewModal from '../components/LiveInterviewModal';
 import PageHeader from '../components/PageHeader';
 import { Badge } from '../components/ui/badge';
 import { Button } from '../components/ui/button';
-import { Card, CardContent } from '../components/ui/card';
 import {
   Dialog,
   DialogContent,
@@ -481,8 +480,6 @@ export default function RecruitmentPage() {
     [candidates],
   );
 
-  const inProgressProbations = probations.filter((p) => p.result === 'IN_PROGRESS').length;
-
   return (
     <div className="space-y-4">
       <PageHeader
@@ -503,36 +500,6 @@ export default function RecruitmentPage() {
           </div>
         }
       />
-
-      {/* KPI Strip */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <Card>
-          <CardContent className="p-4">
-            <div className="text-xs text-muted-foreground">Đề nghị tuyển dụng (Request)</div>
-            <div className="mt-1 text-2xl font-bold">{openings.length}</div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-4">
-            <div className="text-xs text-muted-foreground">Tổng hồ sơ CV</div>
-            <div className="mt-1 text-2xl font-bold text-indigo-700">{candidates.length}</div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-4">
-            <div className="text-xs text-muted-foreground">Đã Pass PV & Tiếp nhận</div>
-            <div className="mt-1 text-2xl font-bold text-emerald-700">
-              {candidates.filter((c) => c.stage === 'HIRED').length}
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-4">
-            <div className="text-xs text-muted-foreground">Nhân sự đang thử việc</div>
-            <div className="mt-1 text-2xl font-bold text-amber-700">{inProgressProbations}</div>
-          </CardContent>
-        </Card>
-      </div>
 
       <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
         <TabsList className="flex h-auto flex-wrap justify-start gap-1 border border-border bg-card p-1">
