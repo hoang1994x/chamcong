@@ -1,0 +1,298 @@
+import { apiDelete, apiGet, apiPatch, apiPost } from '../api';
+
+export type OrgUnitType =
+  | 'GROUP'
+  | 'COMPANY'
+  | 'BRANCH'
+  | 'FACTORY'
+  | 'DIVISION'
+  | 'DEPARTMENT'
+  | 'SECTION'
+  | 'TEAM';
+
+export type AssignmentType = 'PRIMARY' | 'CONCURRENT' | 'ACTING' | 'SECONDMENT';
+
+export const UNIT_TYPE_LABELS: Record<OrgUnitType, string> = {
+  GROUP: 'Tập đoàn / Tổng Cty',
+  COMPANY: 'Công ty',
+  BRANCH: 'Chi nhánh',
+  FACTORY: 'Nhà máy',
+  DIVISION: 'Khối',
+  DEPARTMENT: 'Phòng / Ban',
+  SECTION: 'Mảng / Bộ phận',
+  TEAM: 'Tổ / Nhóm',
+};
+
+export const ASSIGNMENT_TYPE_LABELS: Record<AssignmentType, string> = {
+  PRIMARY: 'Chính thức',
+  CONCURRENT: 'Kiêm nhiệm',
+  ACTING: 'Quyền / Phụ trách',
+  SECONDMENT: 'Biệt phái',
+};
+
+export interface OrgJobLevel {
+  id: number;
+  code: string;
+  name: string;
+  rankOrder: number;
+  description: string | null;
+  isActive: boolean;
+}
+
+export interface OrgAssigneeSummary {
+  assignmentId: number;
+  employeeCode: string;
+  userId: number | null;
+  employeeName: string;
+  email: string | null;
+  avatar: string | null;
+  assignmentType: AssignmentType;
+  decisionNumber: string | null;
+  effectiveFrom: string;
+  effectiveTo: string | null;
+}
+
+export interface OrgPositionRecord {
+  id: number;
+  code: string;
+  title: string;
+  orgUnitId: number;
+  orgUnitCode: string;
+  orgUnitName: string;
+  orgUnitType: OrgUnitType;
+  jobLevelId: number;
+  jobLevelCode: string;
+  jobLevelName: string;
+  rankOrder: number;
+  reportsToPositionId: number | null;
+  reportsToPositionCode: string | null;
+  reportsToPositionTitle: string | null;
+  dottedReportsToPositionId: number | null;
+  headcountLimit: number;
+  financialApprovalLimit: number | null;
+  roleTags: string[];
+  isUnitHead: boolean;
+  isUnitDeputy: boolean;
+  description: string | null;
+  isActive: boolean;
+  assignees: OrgAssigneeSummary[];
+}
+
+export interface OrgUnitNode {
+  id: number;
+  code: string;
+  name: string;
+  shortName: string | null;
+  unitType: OrgUnitType;
+  parentId: number | null;
+  treePath: string;
+  treeLevel: number;
+  headPositionId: number | null;
+  headPositionTitle: string | null;
+  headAssignees: OrgAssigneeSummary[];
+  deputyPositionId: number | null;
+  deputyPositionTitle: string | null;
+  functionalTag: string | null;
+  legacyCompanyCode: string | null;
+  legacyDepartmentCode: string | null;
+  locationId: number | null;
+  costCenterCode: string | null;
+  description: string | null;
+  sortOrder: number;
+  isActive: boolean;
+  directEmployeeCount: number;
+  totalEmployeeCount: number;
+  positionCount: number;
+  children: OrgUnitNode[];
+}
+
+export interface OrgTreeResponse {
+  tree: OrgUnitNode[];
+  flat: OrgUnitNode[];
+  stats: {
+    totalUnits: number;
+    totalPositions: number;
+    activeAssignments: number;
+    concurrentAssignments: number;
+    vacantHeadUnits: number;
+  };
+}
+
+export interface OrgDelegationRecord {
+  id: number;
+  delegatorUserId: number;
+  delegatorCode: string | null;
+  delegatorName: string;
+  delegateUserId: number;
+  delegateCode: string | null;
+  delegateName: string;
+  positionId: number | null;
+  positionCode: string | null;
+  positionTitle: string | null;
+  requestTypeIds: number[] | null;
+  startAt: string;
+  endAt: string;
+  reason: string | null;
+  isActive: boolean;
+}
+
+export interface ApprovalRuleStep {
+  name?: string;
+  approver_type:
+    | 'REPORTING_LINE'
+    | 'REPORTING_CHAIN_UNTIL_RANK'
+    | 'ANCESTOR_UNIT_HEAD'
+    | 'POSITION_CODE'
+    | 'FUNCTIONAL_UNIT_HEAD'
+    | 'FINANCIAL_APPROVER'
+    | 'CEO';
+  level?: number;
+  target_rank?: number;
+  unit_type?: OrgUnitType;
+  use_deputy?: boolean;
+  position_code?: string;
+  functional_tag?: string;
+}
+
+export interface SimulatedApprovalStep {
+  stepOrder: number;
+  label: string;
+  approverType: string;
+  userId: number | null;
+  employeeCode: string | null;
+  employeeName: string | null;
+  positionTitles: string[];
+  delegatedFromUserId?: number | null;
+  delegatedFromName?: string | null;
+  mergedRoles?: string[];
+  status: 'RESOLVED' | 'SKIPPED_SELF' | 'MERGED_DUPLICATE' | 'SKIPPED_CONDITION' | 'VACANT_POSITION';
+  reason: string;
+}
+
+export interface ApprovalSimulationResult {
+  requester: {
+    userId: number;
+    employeeCode: string;
+    employeeName: string;
+    activePositionId: number | null;
+    activePositionCode: string | null;
+    activePositionTitle: string | null;
+    activeOrgUnitName: string | null;
+    rankOrder: number | null;
+    allActivePositions: Array<{
+      positionId: number;
+      positionCode: string;
+      positionTitle: string;
+      orgUnitName: string;
+      rankOrder: number;
+      assignmentType: AssignmentType;
+    }>;
+  };
+  finalSteps: SimulatedApprovalStep[];
+  trace: SimulatedApprovalStep[];
+}
+
+export interface EmployeeOption {
+  id?: number;
+  employeeCode: string;
+  employeeName: string;
+  departmentName?: string;
+  title?: string;
+}
+
+export const orgStructureApi = {
+  getJobLevels: () => apiGet<OrgJobLevel[]>('/api/v1/org-structure/job-levels'),
+  getOrgTree: (includeInactive = false) =>
+    apiGet<OrgTreeResponse>(`/api/v1/org-structure/tree?includeInactive=${includeInactive}`),
+  createUnit: (body: {
+    code: string;
+    name: string;
+    shortName?: string;
+    unitType: OrgUnitType;
+    parentId?: number | null;
+    functionalTag?: string | null;
+    description?: string | null;
+    autoCreateDefaultPositions?: boolean;
+  }) => apiPost('/api/v1/org-structure/units', body),
+  updateUnit: (
+    id: number,
+    body: {
+      name?: string;
+      shortName?: string | null;
+      unitType?: OrgUnitType;
+      parentId?: number | null;
+      functionalTag?: string | null;
+      description?: string | null;
+    },
+  ) => apiPatch(`/api/v1/org-structure/units/${id}`, body),
+  deleteUnit: (id: number) => apiDelete(`/api/v1/org-structure/units/${id}`),
+
+  listPositions: (orgUnitId?: number, includeSubtree = true) => {
+    const qs = new URLSearchParams();
+    if (orgUnitId != null) qs.set('orgUnitId', String(orgUnitId));
+    if (includeSubtree) qs.set('includeSubtree', 'true');
+    const q = qs.toString();
+    return apiGet<OrgPositionRecord[]>(`/api/v1/org-structure/positions${q ? `?${q}` : ''}`);
+  },
+  createPosition: (body: {
+    code: string;
+    title: string;
+    orgUnitId: number;
+    jobLevelId: number;
+    reportsToPositionId?: number | null;
+    headcountLimit?: number;
+    financialApprovalLimit?: number | null;
+    isUnitHead?: boolean;
+    isUnitDeputy?: boolean;
+    description?: string | null;
+  }) => apiPost('/api/v1/org-structure/positions', body),
+  updatePosition: (
+    id: number,
+    body: {
+      title?: string;
+      orgUnitId?: number;
+      jobLevelId?: number;
+      reportsToPositionId?: number | null;
+      headcountLimit?: number;
+      financialApprovalLimit?: number | null;
+      isUnitHead?: boolean;
+      isUnitDeputy?: boolean;
+      description?: string | null;
+    },
+  ) => apiPatch(`/api/v1/org-structure/positions/${id}`, body),
+  deletePosition: (id: number) => apiDelete(`/api/v1/org-structure/positions/${id}`),
+
+  assignEmployee: (body: {
+    employeeCode: string;
+    positionId: number;
+    assignmentType: AssignmentType;
+    decisionNumber?: string | null;
+    effectiveFrom?: string;
+    effectiveTo?: string | null;
+    note?: string | null;
+    replaceExistingPrimary?: boolean;
+  }) => apiPost('/api/v1/org-structure/assignments', body),
+  endAssignment: (id: number, effectiveTo?: string) =>
+    apiPatch(`/api/v1/org-structure/assignments/${id}/end`, { effectiveTo }),
+
+  listDelegations: (activeOnly = false) =>
+    apiGet<OrgDelegationRecord[]>(`/api/v1/org-structure/delegations?activeOnly=${activeOnly}`),
+  createDelegation: (body: {
+    delegatorUserId: number;
+    delegateUserId: number;
+    positionId?: number | null;
+    startAt: string;
+    endAt: string;
+    reason?: string | null;
+  }) => apiPost('/api/v1/org-structure/delegations', body),
+  revokeDelegation: (id: number) => apiDelete(`/api/v1/org-structure/delegations/${id}`),
+
+  simulateApproval: (body: {
+    userIdOrCode: string | number;
+    steps: ApprovalRuleStep[];
+    amount?: number;
+    leaveDays?: number;
+  }) => apiPost<ApprovalSimulationResult>('/api/v1/org-structure/simulate-approval', body),
+
+  listEmployees: () => apiGet<EmployeeOption[]>('/api/v1/employees?status=active'),
+};

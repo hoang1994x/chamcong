@@ -25,6 +25,7 @@ const AttendanceWorkspace = lazy(
     }>,
 );
 const EmployeesPage = lazy(() => import('./pages/EmployeesPage'));
+const OrganizationPage = lazy(() => import('./pages/OrganizationPage'));
 const AboutPage = lazy(() => import('./pages/AboutPage'));
 const PayrollPage = lazy(() => import('./pages/PayrollPage'));
 const MyPayslipPage = lazy(() => import('./pages/MyPayslipPage'));
@@ -233,6 +234,16 @@ function RoleRoutes() {
             element={
               <ProtectedRoute path="/nhan-vien">
                 <EmployeesPage />
+              </ProtectedRoute>
+            }
+          />
+
+          {/* Cơ cấu Tổ chức & Phê duyệt (HRMS VIP) */}
+          <Route
+            path="co-cau-to-chuc"
+            element={
+              <ProtectedRoute path="/co-cau-to-chuc">
+                <OrganizationPage />
               </ProtectedRoute>
             }
           />

@@ -14,6 +14,7 @@ import {
   FileSpreadsheet,
   Award,
   Utensils,
+  Network,
   type LucideIcon,
 } from 'lucide-react';
 import type { RoleAccessEntry, RoleDefinition, RoleKey } from '../types';
@@ -67,6 +68,7 @@ export const MENU_GROUPS: MenuGroup[] = [
       { path: '/tinh-gross-net', label: 'Tính Gross ⇄ Net & Thuế', icon: Calculator, roles: ['employee', 'manager', 'hr', 'director', 'admin'] },
       { path: '/nhat-ky', label: 'Log chấm công thô', icon: Activity, roles: ['hr', 'admin'] },
       { path: '/nhan-vien', label: 'Nhân viên & phòng ban', icon: Users, roles: ['hr', 'admin'] },
+      { path: '/co-cau-to-chuc', label: 'Cơ cấu tổ chức (VIP)', icon: Network, roles: ['manager', 'hr', 'director', 'admin'] },
     ],
   },
   {
@@ -93,6 +95,7 @@ export const PATH_TO_MODULE: Record<string, string | null> = {
   '/tinh-gross-net': 'gross_net',
   '/nhat-ky': 'raw_logs',
   '/nhan-vien': 'employees',
+  '/co-cau-to-chuc': 'employees',
   '/may-cham-cong': 'devices',
   '/cai-dat-he-thong': 'system_settings',
   '/thiet-lap': 'system_settings',
