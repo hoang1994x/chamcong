@@ -11,8 +11,10 @@ import {
   Post,
   Put,
   Query,
+  UseGuards,
 } from '@nestjs/common';
-import { ApiOperation, ApiParam, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiOperation, ApiParam, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { AttendanceAuthGuard } from '../../auth/guards/attendance-auth.guard';
 import {
   AssessCompetencyDto,
   EmployeeSalaryDto,
@@ -36,6 +38,8 @@ import {
 import { PayrollService } from '../services/payroll.service';
 
 @ApiTags('Payroll')
+@ApiBearerAuth('JWT-auth')
+@UseGuards(AttendanceAuthGuard)
 @Controller('payroll')
 export class PayrollController {
   constructor(private readonly payrollService: PayrollService) {}

@@ -3,22 +3,28 @@ import {
   Controller,
   Delete,
   Get,
+  Headers,
   HttpCode,
   HttpStatus,
   Param,
   Patch,
   Post,
   Query,
+  UseGuards,
 } from '@nestjs/common';
-import { ApiOperation, ApiParam, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
-import { SyncHrmEmployeeDto } from '../dto/sync-hrm-employee.dto';
+import { ApiBearerAuth, ApiOperation, ApiParam, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { AttendanceAuthGuard } from '../../auth/guards/attendance-auth.guard';
+import { SaveEmployeeDto } from '../dto/sync-hrm-employee.dto';
+import { AuthService } from '../../auth/auth.service';
 import { UpdateMachineUserIdDto } from '../dto/update-machine-user-id.dto';
 import { HrmIntegrationService } from '../services/hrm-integration.service';
 
 @ApiTags('Employees')
+@ApiBearerAuth('JWT-auth')
+@UseGuards(AttendanceAuthGuard)
 @Controller('employees')
 export class EmployeesController {
-  constructor(private readonly hrmService: HrmIntegrationService) {}
+  constructor(private readonly hrmService: HrmIntegrationService, private readonly auth: AuthService) {}
 
   @Get()
   @ApiOperation({
@@ -31,10 +37,11 @@ export class EmployeesController {
   @ApiResponse({ status: 200, description: 'Danh sách nhân viên' })
   async listEmployees(
     @Query('search') search?: string,
+    @Query('companyCode') companyCode?: string,
     @Query('department') department?: string,
     @Query('status') status?: string,
   ) {
-    return this.hrmService.listEmployees({ search, department, status });
+    return this.hrmService.listEmployees({ search, companyCode, department, status });
   }
 
   @Patch('batch-status')
@@ -75,7 +82,12 @@ export class EmployeesController {
     description: 'Thêm mới hoặc cập nhật hồ sơ nhân sự vào hệ thống chấm công',
   })
   @ApiResponse({ status: 201, description: 'Tạo / cập nhật nhân viên thành công' })
-  async createOrUpdateEmployee(@Body() dto: SyncHrmEmployeeDto) {
+  async createOrUpdateEmployee(
+    @Body() dto: SaveEmployeeDto,
+    @Headers('authorization') authorization?: string,
+    @Headers('cookie') cookie?: string,
+  ) {
+    if (dto.companyCode) await this.auth.requireOrganizationManager(authorization, cookie);
     return this.hrmService.syncEmployee(dto);
   }
 
@@ -116,7 +128,12 @@ export class EmployeesController {
   async updateDetails(
     @Param('code') code: string,
     @Body() dto: any,
+    @Headers('authorization') authorization?: string,
+    @Headers('cookie') cookie?: string,
   ) {
+    if (dto.companyCode !== undefined || dto.departmentCode !== undefined) {
+      await this.auth.requireOrganizationManager(authorization, cookie);
+    }
     return this.hrmService.updateEmployeeDetails(code, dto);
   }
 

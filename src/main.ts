@@ -29,8 +29,38 @@ async function bootstrap() {
   app.useBodyParser('json', { limit: '10mb' });
   app.useBodyParser('urlencoded', { limit: '10mb', extended: true });
 
+  const isProduction = process.env.NODE_ENV === 'production';
+  const configuredOrigins = String(process.env.CORS_ORIGINS || '')
+    .split(',')
+    .map((o) => o.trim())
+    .filter(Boolean);
+  const defaultOrigins = [
+    'http://localhost:3000',
+    'http://127.0.0.1:3000',
+    'http://localhost:3002',
+    'http://127.0.0.1:3002',
+    'http://localhost:5173',
+    'http://127.0.0.1:5173',
+    'capacitor://localhost',
+    'https://localhost',
+    'http://localhost',
+  ];
+  const allowedOrigins = new Set([...defaultOrigins, ...configuredOrigins]);
+
   app.enableCors({
-    origin: true,
+    origin: (origin, callback) => {
+      if (!origin) return callback(null, true);
+      if (
+        allowedOrigins.has(origin) ||
+        /^https:\/\/([a-z0-9-]+\.)?dkpharma\.io\.vn$/i.test(origin)
+      ) {
+        return callback(null, true);
+      }
+      if (!isProduction && /^https?:\/\/(localhost|127\.0\.0\.1|192\.168\.\d+\.\d+)(:\d+)?$/i.test(origin)) {
+        return callback(null, true);
+      }
+      return callback(new Error(`Origin ${origin} not allowed by CORS`), false);
+    },
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS', 'PATCH'],
     allowedHeaders: [
@@ -39,6 +69,9 @@ async function bootstrap() {
       'X-Custom-Header',
       'Accept',
       'x-sync-secret',
+      'x-user-role',
+      'x-user-department',
+      'x-user-code',
     ],
   });
 
@@ -91,37 +124,43 @@ async function bootstrap() {
     }),
   );
 
-  const swaggerConfig = new DocumentBuilder()
-    .setTitle('DK Pharma — Unified Attendance & Request API')
-    .setDescription(
-      'Backend hợp nhất cho Hệ thống Chấm công & Lương (MySQL mitacosql) và Hệ thống Quản lý Đề xuất Phê duyệt DK Request (Prisma 7 / MySQL dkdatabase). Phục vụ độc lập 2 Frontend tách biệt.',
-    )
-    .setVersion('2.0.0')
-    .addBearerAuth(
-      {
-        type: 'http',
-        scheme: 'bearer',
-        bearerFormat: 'JWT',
-        name: 'Authorization',
-        in: 'header',
-      },
-      'JWT-auth',
-    )
-    .build();
+  const enableSwagger =
+    process.env.ENABLE_SWAGGER === 'true' || !isProduction;
+  if (enableSwagger) {
+    const swaggerConfig = new DocumentBuilder()
+      .setTitle('DK Pharma — Unified Attendance & Request API')
+      .setDescription(
+        'Backend hợp nhất cho Hệ thống Chấm công & Lương và Hệ thống Quản lý Đề xuất Phê duyệt DK Request trên cơ sở dữ liệu hợp nhất dkpharma_db. Phục vụ độc lập 2 Frontend tách biệt.',
+      )
+      .setVersion('2.0.0')
+      .addBearerAuth(
+        {
+          type: 'http',
+          scheme: 'bearer',
+          bearerFormat: 'JWT',
+          name: 'Authorization',
+          in: 'header',
+        },
+        'JWT-auth',
+      )
+      .build();
 
-  const document = SwaggerModule.createDocument(app, swaggerConfig);
-  SwaggerModule.setup('docs', app, document, {
-    swaggerOptions: {
-      persistAuthorization: true,
-      filter: true,
-      docExpansion: 'none',
-    },
-  });
+    const document = SwaggerModule.createDocument(app, swaggerConfig);
+    SwaggerModule.setup('docs', app, document, {
+      swaggerOptions: {
+        persistAuthorization: true,
+        filter: true,
+        docExpansion: 'none',
+      },
+    });
+  }
 
   const port = Number(process.env.PORT ?? 3000);
   await app.listen(port);
   logger.log(`🚀 Unified DKPharma Backend (Attendance + Request) running on http://localhost:${port}/api/v1`);
-  logger.log(`📄 Swagger Docs available on http://localhost:${port}/docs`);
+  if (enableSwagger) {
+    logger.log(`📄 Swagger Docs available on http://localhost:${port}/docs`);
+  }
 }
 
 void bootstrap();

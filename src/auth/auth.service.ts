@@ -1,4 +1,4 @@
-import { Injectable, UnauthorizedException } from '@nestjs/common';
+import { ForbiddenException, Injectable, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { HrmIntegrationService } from '../hrm/services/hrm-integration.service';
 import { AttendanceSettingsService } from '../settings/services/attendance-settings.service';
@@ -354,14 +354,14 @@ export class AuthService {
     };
   }
 
-  async getMeFromHrmOrToken(token?: string, rawCookieHeader?: string): Promise<AuthUserProfile> {
+  async getMeFromHrmOrToken(token?: string, rawCookieHeader?: string, verifiedOnly = false): Promise<AuthUserProfile> {
     if (!token && !rawCookieHeader) {
       throw new UnauthorizedException('Chưa đăng nhập.');
     }
 
     const hrmUser = await this.fetchHrmProfile(token, rawCookieHeader);
     if (hrmUser) {
-      const payload = token ? this.decodeJwtPayload(token) : null;
+      const payload = !verifiedOnly && token ? this.decodeJwtPayload(token) : null;
       return this.resolveEmployeeProfile(
         hrmUser?.username || hrmUser?.employeeCode || '',
         hrmUser,
@@ -370,7 +370,7 @@ export class AuthService {
     }
 
     // Fallback: giải mã JWT hợp lệ còn hạn khi HRM tạm thời không phản hồi
-    if (token) {
+    if (token && !verifiedOnly) {
       const payload = this.decodeJwtPayload(token);
       if (payload && !this.isJwtExpired(payload)) {
         return this.resolveEmployeeProfile(
@@ -382,6 +382,14 @@ export class AuthService {
     }
 
     throw new UnauthorizedException('Không xác minh được phiên đăng nhập.');
+  }
+
+  async requireOrganizationManager(authorization?: string, cookie?: string) {
+    const token = authorization?.match(/^Bearer\s+(.+)$/i)?.[1];
+    const user = await this.getMeFromHrmOrToken(token, cookie, true);
+    if (!['admin', 'hr'].includes(user.role) || (user.role !== 'admin' && user.allowedDepartments?.length)) {
+      throw new ForbiddenException('Bạn không có quyền cập nhật tổ chức ngoài phạm vi được giao.');
+    }
   }
 
   async refreshFromHrm(rawCookieHeader?: string, existingToken?: string): Promise<{

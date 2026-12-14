@@ -11,8 +11,10 @@ import {
   Query,
   Req,
   Res,
+  UseGuards,
 } from '@nestjs/common';
-import { ApiOperation, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiOperation, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { AttendanceAuthGuard } from '../../auth/guards/attendance-auth.guard';
 import { ATTENDANCE_RECORD_REPOSITORY } from '../attendance.constants';
 import { DailyAttendanceQueryDto } from '../dto/daily-attendance-query.dto';
 import { ExportDailyAttendanceQueryDto } from '../dto/export-daily-attendance-query.dto';
@@ -32,6 +34,8 @@ type DownloadResponse = {
 };
 
 @ApiTags('Attendance Records')
+@ApiBearerAuth('JWT-auth')
+@UseGuards(AttendanceAuthGuard)
 @Controller('attendance-records')
 export class AttendanceController {
   constructor(

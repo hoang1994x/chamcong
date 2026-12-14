@@ -6,12 +6,16 @@ import {
   HttpStatus,
   Post,
   Query,
+  UseGuards,
 } from '@nestjs/common';
-import { ApiOperation, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiOperation, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { AttendanceAuthGuard } from '../../auth/guards/attendance-auth.guard';
 import { ApprovedRequestDto } from '../dto/approved-request.dto';
 import { RequestIntegrationService } from '../services/request-integration.service';
 
 @ApiTags('Attendance Requests Integration')
+@ApiBearerAuth('JWT-auth')
+@UseGuards(AttendanceAuthGuard)
 @Controller('attendance-requests')
 export class RequestIntegrationController {
   constructor(

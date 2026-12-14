@@ -9,12 +9,16 @@ import {
   ParseIntPipe,
   Post,
   Put,
+  UseGuards,
 } from '@nestjs/common';
-import { ApiOperation, ApiParam, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiOperation, ApiParam, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { AttendanceAuthGuard } from '../../auth/guards/attendance-auth.guard';
 import { LocationDto } from '../dto/location.dto';
 import { LocationService } from '../services/location.service';
 
 @ApiTags('Locations')
+@ApiBearerAuth('JWT-auth')
+@UseGuards(AttendanceAuthGuard)
 @Controller('locations')
 export class LocationController {
   constructor(private readonly locationService: LocationService) {}

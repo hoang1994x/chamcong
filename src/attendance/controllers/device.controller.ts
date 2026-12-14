@@ -1,5 +1,6 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Post } from '@nestjs/common';
-import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { Body, Controller, Get, HttpCode, HttpStatus, Post, UseGuards } from '@nestjs/common';
+import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { AttendanceAuthGuard } from '../../auth/guards/attendance-auth.guard';
 import { SyncAttendanceDto } from '../dto/sync-attendance.dto';
 import { AttendanceAutoSyncService } from '../services/attendance-auto-sync.service';
 import { AttendanceDailyFullSyncService } from '../services/attendance-daily-full-sync.service';
@@ -8,6 +9,8 @@ import { AttendanceSyncService } from '../services/attendance-sync.service';
 import { HrmIntegrationService } from '../../hrm/services/hrm-integration.service';
 
 @ApiTags('Devices')
+@ApiBearerAuth('JWT-auth')
+@UseGuards(AttendanceAuthGuard)
 @Controller('devices')
 export class DeviceController {
   constructor(

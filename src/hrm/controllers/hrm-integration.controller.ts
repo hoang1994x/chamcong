@@ -8,15 +8,19 @@ import {
   Post,
   Query,
   UnauthorizedException,
+  UseGuards,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { ApiHeader, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiHeader, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { AttendanceAuthGuard } from '../../auth/guards/attendance-auth.guard';
 import { SyncHrmBatchDto } from '../dto/sync-hrm-batch.dto';
 import { SyncHrmEmployeeDto } from '../dto/sync-hrm-employee.dto';
 import { UpdateMachineUserIdDto } from '../dto/update-machine-user-id.dto';
 import { HrmIntegrationService } from '../services/hrm-integration.service';
 
 @ApiTags('HRM Integration')
+@ApiBearerAuth('JWT-auth')
+@UseGuards(AttendanceAuthGuard)
 @Controller('hrm')
 export class HrmIntegrationController {
   private readonly expectedApiKey?: string;
@@ -93,6 +97,11 @@ export class HrmIntegrationController {
   })
   async listDepartments() {
     return this.hrmService.listDepartments();
+  }
+
+  @Get('companies')
+  async listCompanies() {
+    return this.hrmService.listCompanies();
   }
 
   @Get('config')

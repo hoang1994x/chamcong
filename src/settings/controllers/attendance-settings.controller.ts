@@ -13,8 +13,10 @@ import {
   Post,
   Put,
   Query,
+  UseGuards,
 } from '@nestjs/common';
-import { ApiOperation, ApiParam, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiOperation, ApiParam, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { AttendanceAuthGuard } from '../../auth/guards/attendance-auth.guard';
 import {
   BatchDailyShiftPlanDto,
   DailyShiftPlanDto,
@@ -29,6 +31,8 @@ import { AttendanceSettingsService } from '../services/attendance-settings.servi
  * Menu "Thiết lập chấm công" dành cho HR.
  */
 @ApiTags('Settings')
+@ApiBearerAuth('JWT-auth')
+@UseGuards(AttendanceAuthGuard)
 @Controller('settings')
 export class AttendanceSettingsController {
   constructor(private readonly settingsService: AttendanceSettingsService) {}
