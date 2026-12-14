@@ -1,4 +1,4 @@
-import { apiDelete, apiGet, apiPatch, apiPost } from '../api';
+import { apiDelete, apiGet, apiPatch, apiPost, apiPut } from '../api';
 
 export type OrgUnitType =
   | 'GROUP'
@@ -75,6 +75,7 @@ export interface OrgPositionRecord {
   isUnitDeputy: boolean;
   description: string | null;
   isActive: boolean;
+  p2CompetencyCount?: number;
   assignees: OrgAssigneeSummary[];
 }
 
@@ -202,6 +203,11 @@ export interface EmployeeOption {
 
 export const orgStructureApi = {
   getJobLevels: () => apiGet<OrgJobLevel[]>('/api/v1/org-structure/job-levels'),
+  createJobLevel: (body: { code: string; name: string; rankOrder: number; description?: string | null }) =>
+    apiPost('/api/v1/org-structure/job-levels', body),
+  updateJobLevel: (id: number, body: { name?: string; rankOrder?: number; description?: string | null }) =>
+    apiPatch(`/api/v1/org-structure/job-levels/${id}`, body),
+  deleteJobLevel: (id: number) => apiDelete(`/api/v1/org-structure/job-levels/${id}`),
   getOrgTree: (includeInactive = false) =>
     apiGet<OrgTreeResponse>(`/api/v1/org-structure/tree?includeInactive=${includeInactive}`),
   createUnit: (body: {
@@ -261,6 +267,30 @@ export const orgStructureApi = {
     },
   ) => apiPatch(`/api/v1/org-structure/positions/${id}`, body),
   deletePosition: (id: number) => apiDelete(`/api/v1/org-structure/positions/${id}`),
+  getPositionP2Framework: (id: number) =>
+    apiGet<{
+      position: { id: number; code: string; title: string; orgUnitName: string };
+      items: Array<{
+        competencyCode: string;
+        competencyName: string;
+        groupCode: string;
+        weight: number;
+        targetLevel: number;
+        sortOrder: number;
+      }>;
+      dictionary: Array<{
+        id: number;
+        code: string;
+        groupCode: string;
+        name: string;
+        definition: string;
+        levels: Array<{ level: number; title: string; concept: string }>;
+      }>;
+    }>(`/api/v1/org-structure/positions/${id}/p2-framework`),
+  savePositionP2Framework: (
+    id: number,
+    items: Array<{ competencyCode: string; weight: number; targetLevel: number }>,
+  ) => apiPut(`/api/v1/org-structure/positions/${id}/p2-framework`, { items }),
 
   assignEmployee: (body: {
     employeeCode: string;

@@ -7,6 +7,7 @@ import {
   ParseIntPipe,
   Patch,
   Post,
+  Put,
   Query,
   Req,
   UseGuards,
@@ -27,6 +28,29 @@ export class OrgStructureController {
   @Get('job-levels')
   listJobLevels() {
     return this.orgService.listJobLevels();
+  }
+
+  @Post('job-levels')
+  @RequireAttendanceRoles('admin', 'hr', 'director')
+  createJobLevel(
+    @Body() body: { code: string; name: string; rankOrder: number; description?: string | null },
+  ) {
+    return this.orgService.createJobLevel(body);
+  }
+
+  @Patch('job-levels/:id')
+  @RequireAttendanceRoles('admin', 'hr', 'director')
+  updateJobLevel(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() body: { name?: string; rankOrder?: number; description?: string | null },
+  ) {
+    return this.orgService.updateJobLevel(id, body);
+  }
+
+  @Delete('job-levels/:id')
+  @RequireAttendanceRoles('admin', 'hr', 'director')
+  deleteJobLevel(@Param('id', ParseIntPipe) id: number) {
+    return this.orgService.deleteJobLevel(id);
   }
 
   @Get('tree')
@@ -146,6 +170,20 @@ export class OrgStructureController {
   @RequireAttendanceRoles('admin', 'hr', 'director')
   deletePosition(@Param('id', ParseIntPipe) id: number) {
     return this.orgService.deletePosition(id);
+  }
+
+  @Get('positions/:id/p2-framework')
+  getPositionP2Framework(@Param('id', ParseIntPipe) id: number) {
+    return this.orgService.getPositionP2Framework(id);
+  }
+
+  @Put('positions/:id/p2-framework')
+  @RequireAttendanceRoles('admin', 'hr', 'director')
+  savePositionP2Framework(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() body: { items: Array<{ competencyCode: string; weight: number; targetLevel: number }> },
+  ) {
+    return this.orgService.savePositionP2Framework(id, body?.items || []);
   }
 
   @Get('assignments')

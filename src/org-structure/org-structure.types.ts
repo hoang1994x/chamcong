@@ -55,6 +55,7 @@ export interface OrgPositionRecord {
   isUnitDeputy: boolean;
   description: string | null;
   isActive: boolean;
+  p2CompetencyCount?: number;
   assignees: OrgAssigneeSummary[];
 }
 

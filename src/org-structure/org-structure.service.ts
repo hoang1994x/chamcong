@@ -87,6 +87,69 @@ export class OrgStructureService {
     }));
   }
 
+  async createJobLevel(dto: {
+    code: string;
+    name: string;
+    rankOrder: number;
+    description?: string | null;
+  }) {
+    const code = String(dto.code || '').trim().toUpperCase();
+    const name = String(dto.name || '').trim();
+    if (!code || !name) {
+      throw new BadRequestException('Mã cấp bậc và tên chức vụ là bắt buộc.');
+    }
+    const [ins] = await this.pool.query<ResultSetHeader>(
+      `INSERT INTO org_job_levels (code, name, rank_order, description, is_active)
+       VALUES (?, ?, ?, ?, 1)`,
+      [code, name, Number(dto.rankOrder || 10), dto.description?.trim() || null],
+    );
+    return { id: ins.insertId, code, name, rankOrder: Number(dto.rankOrder || 10) };
+  }
+
+  async updateJobLevel(
+    id: number,
+    dto: { name?: string; rankOrder?: number; description?: string | null },
+  ) {
+    const sets: string[] = [];
+    const params: any[] = [];
+    if (dto.name !== undefined) {
+      const name = String(dto.name).trim();
+      if (!name) throw new BadRequestException('Tên cấp bậc không được để trống.');
+      sets.push('name = ?');
+      params.push(name);
+    }
+    if (dto.rankOrder !== undefined) {
+      sets.push('rank_order = ?');
+      params.push(Number(dto.rankOrder));
+    }
+    if (dto.description !== undefined) {
+      sets.push('description = ?');
+      params.push(dto.description ? String(dto.description).trim() : null);
+    }
+    if (sets.length === 0) return { ok: true, id };
+    params.push(id);
+    const [res] = await this.pool.query<ResultSetHeader>(
+      `UPDATE org_job_levels SET ${sets.join(', ')} WHERE id = ?`,
+      params,
+    );
+    if (res.affectedRows === 0) {
+      throw new NotFoundException(`Không tìm thấy cấp bậc chức vụ #${id}.`);
+    }
+    return { ok: true, id };
+  }
+
+  async deleteJobLevel(id: number) {
+    const [used] = await this.pool.query<RowDataPacket[]>(
+      'SELECT COUNT(*) AS c FROM org_positions WHERE job_level_id = ? AND is_active = 1',
+      [id],
+    );
+    if (Number(used[0]?.c || 0) > 0) {
+      throw new BadRequestException('Cấp bậc này đang được gán cho vị trí định biên. Hãy chuyển vị trí sang cấp bậc khác trước.');
+    }
+    await this.pool.query('UPDATE org_job_levels SET is_active = 0 WHERE id = ?', [id]);
+    return { ok: true, id };
+  }
+
   // =========================================================================
   // 2. ORG UNITS (TREE)
   // =========================================================================
@@ -570,8 +633,20 @@ export class OrgStructureService {
 
     const posIds = rows.map((r) => Number(r.id));
     const assigneesByPos = new Map<number, OrgAssigneeSummary[]>();
+    const p2CountByCode = new Map<string, number>();
 
     if (posIds.length > 0) {
+      const posCodes = rows.map((r) => String(r.code));
+      const [p2Rows] = await this.pool.query<RowDataPacket[]>(
+        `SELECT positionCode, COUNT(*) AS cnt
+         FROM att_position_competencies
+         WHERE positionCode IN (?)
+         GROUP BY positionCode`,
+        [posCodes],
+      );
+      for (const r of p2Rows) {
+        p2CountByCode.set(String(r.positionCode), Number(r.cnt || 0));
+      }
       const [assignRows] = await this.pool.query<RowDataPacket[]>(
         `SELECT ea.id, ea.employee_code, ea.user_id, ea.position_id,
                 ea.assignment_type, ea.decision_number, ea.effective_from, ea.effective_to,
@@ -633,6 +708,7 @@ export class OrgStructureService {
         isUnitDeputy: Boolean(r.is_unit_deputy),
         description: r.description ? String(r.description) : null,
         isActive: Boolean(r.is_active),
+        p2CompetencyCount: p2CountByCode.get(String(r.code)) || 0,
         assignees: assigneesByPos.get(id) || [],
       };
     });
@@ -830,6 +906,123 @@ export class OrgStructureService {
     await this.pool.query('UPDATE org_units SET head_position_id = NULL WHERE head_position_id = ?', [id]);
     await this.pool.query('UPDATE org_units SET deputy_position_id = NULL WHERE deputy_position_id = ?', [id]);
     return { ok: true, id };
+  }
+
+  /**
+   * Lấy Khung Năng lực P2 đang gán cho 1 vị trí (đồng bộ trực tiếp với att_position_competencies)
+   */
+  async getPositionP2Framework(positionId: number) {
+    const [posRows] = await this.pool.query<RowDataPacket[]>(
+      `SELECT p.id, p.code, p.title, u.name AS org_unit_name
+       FROM org_positions p
+       INNER JOIN org_units u ON u.id = p.org_unit_id
+       WHERE p.id = ? LIMIT 1`,
+      [positionId],
+    );
+    if (posRows.length === 0) {
+      throw new NotFoundException(`Không tìm thấy vị trí #${positionId}.`);
+    }
+    const pos = posRows[0];
+
+    const [items] = await this.pool.query<RowDataPacket[]>(
+      `SELECT pc.competencyCode, pc.weight, pc.targetLevel, pc.sortOrder,
+              d.groupCode, d.name AS competencyName
+       FROM att_position_competencies pc
+       LEFT JOIN att_competency_dictionary d ON d.code = pc.competencyCode
+       WHERE pc.positionCode = ?
+       ORDER BY pc.sortOrder ASC, pc.id ASC`,
+      [String(pos.code)],
+    );
+
+    const [dictRows] = await this.pool.query<RowDataPacket[]>(
+      `SELECT id, code, groupCode, name, definition, levelsJson
+       FROM att_competency_dictionary
+       WHERE status = 1
+       ORDER BY groupCode ASC, code ASC`,
+    );
+
+    return {
+      position: {
+        id: Number(pos.id),
+        code: String(pos.code),
+        title: String(pos.title),
+        orgUnitName: String(pos.org_unit_name),
+      },
+      items: items.map((r) => ({
+        competencyCode: String(r.competencyCode),
+        competencyName: String(r.competencyName || r.competencyCode),
+        groupCode: String(r.groupCode || ''),
+        weight: Number(r.weight || 10),
+        targetLevel: Number(r.targetLevel || 3),
+        sortOrder: Number(r.sortOrder || 0),
+      })),
+      dictionary: dictRows.map((r) => {
+        let levels: any[] = [];
+        try {
+          levels = typeof r.levelsJson === 'string' ? JSON.parse(r.levelsJson) : r.levelsJson || [];
+        } catch {
+          levels = [];
+        }
+        return {
+          id: Number(r.id),
+          code: String(r.code),
+          groupCode: String(r.groupCode || ''),
+          name: String(r.name),
+          definition: r.definition ? String(r.definition) : '',
+          levels,
+        };
+      }),
+    };
+  }
+
+  /**
+   * Lưu Khung Năng lực P2 cho 1 vị trí -> tự động đồng bộ cho Phỏng vấn trực tiếp & Đánh giá BM01_P2
+   */
+  async savePositionP2Framework(
+    positionId: number,
+    items: Array<{ competencyCode: string; weight: number; targetLevel: number }>,
+  ) {
+    const [posRows] = await this.pool.query<RowDataPacket[]>(
+      'SELECT id, code, title FROM org_positions WHERE id = ? LIMIT 1',
+      [positionId],
+    );
+    if (posRows.length === 0) {
+      throw new NotFoundException(`Không tìm thấy vị trí #${positionId}.`);
+    }
+    const posCode = String(posRows[0].code);
+    const posTitle = String(posRows[0].title);
+
+    const conn = await this.pool.getConnection();
+    try {
+      await conn.beginTransaction();
+      await conn.query('DELETE FROM att_position_competencies WHERE positionCode = ?', [posCode]);
+
+      const validItems = (Array.isArray(items) ? items : []).filter((it) => it?.competencyCode?.trim());
+      for (let i = 0; i < validItems.length; i++) {
+        const it = validItems[i];
+        await conn.query(
+          `INSERT INTO att_position_competencies
+             (positionCode, positionName, competencyCode, weight, targetLevel, sortOrder)
+           VALUES (?, ?, ?, ?, ?, ?)`,
+          [
+            posCode,
+            posTitle,
+            String(it.competencyCode).trim(),
+            Math.max(1, Number(it.weight || 10)),
+            Math.max(1, Math.min(5, Number(it.targetLevel || 3))),
+            i + 1,
+          ],
+        );
+      }
+
+      await conn.commit();
+      return { ok: true, positionCode: posCode, count: validItems.length };
+    } catch (err) {
+      await conn.rollback();
+      throw err;
+    } finally {
+      conn.release();
+    }
   }
 
   // =========================================================================

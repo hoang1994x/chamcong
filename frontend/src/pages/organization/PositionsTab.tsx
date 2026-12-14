@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import {
   ArrowUpRight,
+  Award,
   Crown,
   Edit3,
   Plus,
@@ -9,6 +10,8 @@ import {
   UserPlus,
   X,
 } from 'lucide-react';
+import JobLevelsDialog from './JobLevelsDialog';
+import PositionP2Modal from './PositionP2Modal';
 import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
 import { Checkbox } from '../../components/ui/checkbox';
@@ -74,6 +77,8 @@ export default function PositionsTab({
 }: Props) {
   const [search, setSearch] = useState('');
   const [saving, setSaving] = useState(false);
+  const [jobLevelsOpen, setJobLevelsOpen] = useState(false);
+  const [p2PositionId, setP2PositionId] = useState<number | null>(null);
 
   // Position form dialog
   const [posDialogOpen, setPosDialogOpen] = useState(false);
@@ -303,10 +308,16 @@ export default function PositionsTab({
         </div>
 
         {canEdit && (
-          <Button size="sm" onClick={openCreatePos}>
-            <Plus className="size-4 mr-1" />
-            Thêm vị trí định biên
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button size="sm" variant="outline" onClick={() => setJobLevelsOpen(true)}>
+              <Award className="size-4 mr-1" />
+              Quản lý Cấp bậc chức vụ ({jobLevels.length})
+            </Button>
+            <Button size="sm" onClick={openCreatePos}>
+              <Plus className="size-4 mr-1" />
+              Thêm vị trí định biên
+            </Button>
+          </div>
         )}
       </div>
 
@@ -345,6 +356,16 @@ export default function PositionsTab({
                       <span>•</span>
                       <span>
                         Định biên: {p.assignees.length}/{p.headcountLimit}
+                      </span>
+                      <span>•</span>
+                      <span
+                        className={
+                          (p.p2CompetencyCount || 0) > 0
+                            ? 'font-medium text-indigo-700'
+                            : 'text-amber-700'
+                        }
+                      >
+                        P2: {p.p2CompetencyCount || 0} tiêu chí
                       </span>
                       {p.financialApprovalLimit != null && (
                         <>
@@ -419,6 +440,16 @@ export default function PositionsTab({
                   {canEdit && (
                     <TableCell className="text-right">
                       <div className="inline-flex items-center gap-1">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="h-7 px-2 text-xs text-indigo-700 border-indigo-200 hover:bg-indigo-50"
+                          onClick={() => setP2PositionId(p.id)}
+                          title="Cấu hình Khung Năng lực P2 cho vị trí này"
+                        >
+                          <Award className="size-3.5 mr-1" />
+                          P2
+                        </Button>
                         <Button
                           size="icon-sm"
                           variant="outline"
@@ -670,6 +701,25 @@ export default function PositionsTab({
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      {/* Job Levels (Chức vụ / Rank) CRUD Dialog */}
+      <JobLevelsDialog
+        open={jobLevelsOpen}
+        onOpenChange={setJobLevelsOpen}
+        jobLevels={jobLevels}
+        onSaved={onRefresh}
+        showToast={showToast}
+      />
+
+      {/* Position P2 Competency Framework Modal */}
+      <PositionP2Modal
+        positionId={p2PositionId}
+        open={Boolean(p2PositionId)}
+        onOpenChange={(open) => {
+          if (!open) setP2PositionId(null);
+        }}
+        onSaved={onRefresh}
+        showToast={showToast}
+      />
     </div>
   );
 }
