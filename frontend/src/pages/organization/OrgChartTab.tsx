@@ -4,6 +4,7 @@ import {
   Building2,
   ChevronDown,
   ChevronRight,
+  CloudDownload,
   Edit3,
   FolderTree,
   Layers,
@@ -112,6 +113,7 @@ export default function OrgChartTab({
   const [expanded, setExpanded] = useState<Set<number>>(new Set([1]));
   const [dialogOpen, setDialogOpen] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [syncingHrm, setSyncingHrm] = useState(false);
   const [form, setForm] = useState<UnitFormState>(EMPTY_FORM);
 
   const flat = data?.flat || [];
@@ -220,6 +222,22 @@ export default function OrgChartTab({
       showToast(err?.message || 'Không thể lưu đơn vị.', 'error');
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleSyncHrmCompanies = async () => {
+    setSyncingHrm(true);
+    try {
+      const res = await orgStructureApi.syncHrmCompanies();
+      showToast(
+        `Đã đồng bộ ${res.total} công ty từ HRM (mới: ${res.created}, cập nhật: ${res.updated}).`,
+        'success',
+      );
+      await onRefresh();
+    } catch (err: any) {
+      showToast(err?.message || 'Không thể kéo danh sách công ty từ HRM.', 'error');
+    } finally {
+      setSyncingHrm(false);
     }
   };
 
@@ -383,10 +401,22 @@ export default function OrgChartTab({
             Thu gọn
           </Button>
           {canEdit && (
-            <Button size="sm" onClick={() => openCreateDialog(data?.tree[0])}>
-              <Plus className="size-4 mr-1" />
-              Thêm đơn vị mới
-            </Button>
+            <>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => void handleSyncHrmCompanies()}
+                disabled={syncingHrm}
+                title="Kéo danh sách Công ty từ máy chủ HRM cũ vào Sơ đồ Tổ chức & bảng congty"
+              >
+                <CloudDownload className="size-3.5 mr-1.5" />
+                {syncingHrm ? 'Đang kéo HRM...' : 'Kéo Công ty từ HRM'}
+              </Button>
+              <Button size="sm" onClick={() => openCreateDialog(data?.tree[0])}>
+                <Plus className="size-4 mr-1" />
+                Thêm đơn vị mới
+              </Button>
+            </>
           )}
         </div>
       </div>

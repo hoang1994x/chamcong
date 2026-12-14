@@ -210,6 +210,11 @@ export const orgStructureApi = {
   deleteJobLevel: (id: number) => apiDelete(`/api/v1/org-structure/job-levels/${id}`),
   getOrgTree: (includeInactive = false) =>
     apiGet<OrgTreeResponse>(`/api/v1/org-structure/tree?includeInactive=${includeInactive}`),
+  syncHrmCompanies: () =>
+    apiPost<{ ok: boolean; total: number; created: number; updated: number; companies: Array<{ code: string; name: string }> }>(
+      '/api/v1/org-structure/sync-hrm-companies',
+      {},
+    ),
   createUnit: (body: {
     code: string;
     name: string;

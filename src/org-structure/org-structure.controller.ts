@@ -3,6 +3,7 @@ import {
   Controller,
   Delete,
   Get,
+  Headers,
   Param,
   ParseIntPipe,
   Patch,
@@ -56,6 +57,15 @@ export class OrgStructureController {
   @Get('tree')
   getOrgTree(@Query('includeInactive') includeInactive?: string) {
     return this.orgService.getOrgTree(includeInactive === 'true');
+  }
+
+  @Post('sync-hrm-companies')
+  @RequireAttendanceRoles('admin', 'hr', 'director')
+  syncCompaniesFromHrm(
+    @Headers('authorization') authorization?: string,
+    @Headers('cookie') cookie?: string,
+  ) {
+    return this.orgService.syncCompaniesFromHrm({ authorization, cookie });
   }
 
   @Post('units')

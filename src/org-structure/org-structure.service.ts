@@ -366,6 +366,8 @@ export class OrgStructureService {
     const finalPath = parentPath.endsWith('/') ? `${parentPath}${newId}/` : `${parentPath}/${newId}/`;
     await this.pool.query('UPDATE org_units SET tree_path = ? WHERE id = ?', [finalPath, newId]);
 
+    await this.syncUnitToLegacyTables(newId);
+
     if (dto.autoCreateDefaultPositions) {
       await this.createDefaultPositionsForUnit(newId, code, name, unitType, parentId);
     }
@@ -554,7 +556,254 @@ export class OrgStructureService {
       );
     }
 
+    await this.syncSubtreeToLegacyTables(id);
+
     return { ok: true, id };
+  }
+
+  /**
+   * Đồng bộ 1 đơn vị org_units -> bảng cũ congty / phongban (giữ tương thích 100% với Chấm công & Request cũ)
+   */
+  async syncUnitToLegacyTables(unitId: number): Promise<void> {
+    const [rows] = await this.pool.query<RowDataPacket[]>(
+      'SELECT * FROM org_units WHERE id = ? LIMIT 1',
+      [unitId],
+    );
+    if (rows.length === 0) return;
+    const unit = rows[0];
+
+    if (unit.unit_type === 'COMPANY') {
+      let legacyCode = unit.legacy_company_code ? String(unit.legacy_company_code).trim() : '';
+      if (!legacyCode) {
+        const clean = String(unit.code || '').replace(/[^A-Za-z0-9]/g, '').toUpperCase().slice(0, 7);
+        const [dup] = await this.pool.query<RowDataPacket[]>(
+          'SELECT MaCongTy FROM congty WHERE MaCongTy = ? LIMIT 1',
+          [clean || `CT${String(unitId).padStart(5, '0')}`],
+        );
+        legacyCode =
+          clean && dup.length === 0
+            ? clean
+            : `CT${String(unitId).padStart(5, '0')}`.slice(0, 7);
+        await this.pool.query('UPDATE org_units SET legacy_company_code = ? WHERE id = ?', [
+          legacyCode,
+          unitId,
+        ]);
+      }
+      const shortTen = String(unit.name || '').trim().slice(0, 50);
+      await this.pool.query(
+        `INSERT INTO congty (MaCongTy, TenCongTy) VALUES (?, ?)
+         ON DUPLICATE KEY UPDATE TenCongTy = VALUES(TenCongTy)`,
+        [legacyCode, shortTen],
+      );
+      return;
+    }
+
+    if (unit.unit_type === 'DEPARTMENT' || unit.legacy_department_code) {
+      // Find nearest ancestor COMPANY in tree_path
+      const pathIds = String(unit.tree_path || '')
+        .split('/')
+        .filter(Boolean)
+        .map(Number)
+        .filter((n) => !Number.isNaN(n));
+      let companyCode: string | null = unit.legacy_company_code
+        ? String(unit.legacy_company_code).trim()
+        : null;
+
+      if (pathIds.length > 0) {
+        const [compRows] = await this.pool.query<RowDataPacket[]>(
+          `SELECT legacy_company_code FROM org_units
+           WHERE id IN (?) AND unit_type = 'COMPANY' AND legacy_company_code IS NOT NULL
+           ORDER BY tree_level DESC LIMIT 1`,
+          [pathIds],
+        );
+        if (compRows[0]?.legacy_company_code) {
+          companyCode = String(compRows[0].legacy_company_code).trim();
+        }
+      }
+
+      if (companyCode) {
+        await this.pool.query('UPDATE org_units SET legacy_company_code = ? WHERE id = ?', [
+          companyCode,
+          unitId,
+        ]);
+      }
+
+      let legacyDeptCode = unit.legacy_department_code
+        ? String(unit.legacy_department_code).trim()
+        : '';
+      if (!legacyDeptCode && unit.unit_type === 'DEPARTMENT') {
+        legacyDeptCode = `PB${String(unitId).padStart(5, '0')}`.slice(0, 7);
+        const [exPb] = await this.pool.query<RowDataPacket[]>(
+          'SELECT MaPhongBan FROM phongban WHERE TenPhongBan = ? LIMIT 1',
+          [String(unit.name).trim()],
+        );
+        if (exPb[0]?.MaPhongBan) {
+          legacyDeptCode = String(exPb[0].MaPhongBan).trim();
+        } else {
+          await this.pool.query(
+            `INSERT INTO phongban (MaPhongBan, MaCongTy, TenPhongBan) VALUES (?, ?, ?)
+             ON DUPLICATE KEY UPDATE MaCongTy = VALUES(MaCongTy), TenPhongBan = VALUES(TenPhongBan)`,
+            [legacyDeptCode, companyCode, String(unit.name).trim()],
+          );
+        }
+        await this.pool.query('UPDATE org_units SET legacy_department_code = ? WHERE id = ?', [
+          legacyDeptCode,
+          unitId,
+        ]);
+      }
+
+      if (legacyDeptCode) {
+        await this.pool.query(
+          'UPDATE phongban SET MaCongTy = COALESCE(?, MaCongTy), TenPhongBan = ? WHERE MaPhongBan = ?',
+          [companyCode, String(unit.name).trim(), legacyDeptCode],
+        );
+        if (companyCode) {
+          await this.pool.query(
+            'UPDATE nhanvien SET MaCongTy = ? WHERE MaPhongBan = ?',
+            [companyCode, legacyDeptCode],
+          );
+        }
+      }
+    }
+  }
+
+  /**
+   * Đồng bộ cả nhánh con sang bảng cũ congty / phongban khi di chuyển đơn vị cha
+   */
+  async syncSubtreeToLegacyTables(rootUnitId: number): Promise<void> {
+    const [rootRows] = await this.pool.query<RowDataPacket[]>(
+      'SELECT tree_path FROM org_units WHERE id = ? LIMIT 1',
+      [rootUnitId],
+    );
+    if (rootRows.length === 0) return;
+    const [subtree] = await this.pool.query<RowDataPacket[]>(
+      'SELECT id FROM org_units WHERE tree_path LIKE ? ORDER BY tree_level ASC',
+      [`${rootRows[0].tree_path}%`],
+    );
+    for (const row of subtree) {
+      await this.syncUnitToLegacyTables(Number(row.id));
+    }
+  }
+
+  /**
+   * Kéo danh sách Công ty từ server HRM cũ -> upsert đồng thời vào org_units (COMPANY) và bảng congty
+   */
+  async syncCompaniesFromHrm(headers?: { authorization?: string; cookie?: string }) {
+    const hrmBase = (
+      process.env.HRM_AUTH_BASE_URL ||
+      process.env.VITE_HRM_ROOT_URL ||
+      'https://hrmserver.dkpharma.io.vn'
+    ).replace(/\/+$/, '');
+    const apiBase = (process.env.HRM_API_BASE_URL || '').replace(/\/+$/, '');
+
+    const candidates = [
+      `${hrmBase}/api/v1/companies`,
+      `${hrmBase}/companies`,
+      ...(apiBase ? [`${apiBase}/companies`] : []),
+    ];
+
+    const reqHeaders: Record<string, string> = { Accept: 'application/json' };
+    if (headers?.authorization) reqHeaders.Authorization = headers.authorization;
+    if (headers?.cookie) reqHeaders.Cookie = headers.cookie;
+    if (!reqHeaders.Authorization && process.env.HRM_API_TOKEN) {
+      reqHeaders.Authorization = `Bearer ${process.env.HRM_API_TOKEN}`;
+    }
+
+    let rawList: any[] | null = null;
+    let lastError = 'Không thể kết nối đến máy chủ HRM cũ.';
+
+    for (const url of [...new Set(candidates)]) {
+      try {
+        const res = await fetch(url, { headers: reqHeaders, signal: AbortSignal.timeout(6000) });
+        if (res.status === 404) continue;
+        const text = await res.text();
+        let json: any = null;
+        try {
+          json = text ? JSON.parse(text) : null;
+        } catch {
+          json = null;
+        }
+        if (!res.ok) {
+          lastError = `Server HRM trả lỗi ${res.status}: ${json?.message || 'Dịch vụ HRM hoặc MySQL HRM đang tạm ngưng.'}`;
+          continue;
+        }
+        const list = Array.isArray(json)
+          ? json
+          : Array.isArray(json?.data)
+            ? json.data
+            : Array.isArray(json?.items)
+              ? json.items
+              : Array.isArray(json?.companies)
+                ? json.companies
+                : null;
+        if (list) {
+          rawList = list;
+          break;
+        }
+      } catch (err: any) {
+        lastError = err?.message || lastError;
+      }
+    }
+
+    if (!rawList) {
+      throw new BadRequestException(
+        `Không thể kéo danh sách Công ty từ HRM cũ (${lastError}). Hãy đảm bảo server HRM đang chạy hoặc thêm công ty trực tiếp tại đây.`,
+      );
+    }
+
+    let created = 0;
+    let updated = 0;
+    const synced: Array<{ code: string; name: string }> = [];
+
+    for (const item of rawList) {
+      const rawName = String(
+        item?.name || item?.companyName || item?.TenCongTy || item?.title || '',
+      ).trim();
+      if (!rawName) continue;
+      const rawCode = String(
+        item?.code || item?.companyCode || item?.MaCongTy || `CT_${item?.id || synced.length + 1}`,
+      )
+        .trim()
+        .toUpperCase()
+        .replace(/[^A-Z0-9_-]+/g, '_')
+        .slice(0, 40);
+
+      const [existing] = await this.pool.query<RowDataPacket[]>(
+        `SELECT id FROM org_units
+         WHERE (code = ? OR LOWER(name) = LOWER(?)) AND unit_type = 'COMPANY'
+         LIMIT 1`,
+        [rawCode, rawName],
+      );
+
+      if (existing.length > 0) {
+        const id = Number(existing[0].id);
+        await this.pool.query('UPDATE org_units SET name = ?, is_active = 1 WHERE id = ?', [
+          rawName,
+          id,
+        ]);
+        await this.syncUnitToLegacyTables(id);
+        updated++;
+      } else {
+        const createdUnit = await this.createOrgUnit({
+          code: rawCode,
+          name: rawName,
+          unitType: 'COMPANY',
+          parentId: null,
+          autoCreateDefaultPositions: false,
+        });
+        await this.syncUnitToLegacyTables(createdUnit.id);
+        created++;
+      }
+      synced.push({ code: rawCode, name: rawName });
+    }
+
+    return {
+      ok: true,
+      total: synced.length,
+      created,
+      updated,
+      companies: synced,
+    };
   }
 
   async deleteOrgUnit(id: number) {
