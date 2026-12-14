@@ -1,0 +1,1688 @@
+import {
+  BadRequestException,
+  Inject,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import type { Pool, ResultSetHeader, RowDataPacket } from 'mysql2/promise';
+import { MYSQL_POOL } from '../database/mysql/mysql-pool.module';
+import type {
+  ApprovalRuleStep,
+  ApprovalSimulationResult,
+  AssignmentType,
+  EmployeeAssignmentDetail,
+  OrgAssigneeSummary,
+  OrgDelegationRecord,
+  OrgJobLevel,
+  OrgPositionRecord,
+  OrgUnitNode,
+  OrgUnitType,
+  SimulatedApprovalStep,
+} from './org-structure.types';
+
+const VALID_UNIT_TYPES: ReadonlySet<OrgUnitType> = new Set([
+  'GROUP',
+  'COMPANY',
+  'BRANCH',
+  'FACTORY',
+  'DIVISION',
+  'DEPARTMENT',
+  'SECTION',
+  'TEAM',
+]);
+
+const VALID_ASSIGNMENT_TYPES: ReadonlySet<AssignmentType> = new Set([
+  'PRIMARY',
+  'CONCURRENT',
+  'ACTING',
+  'SECONDMENT',
+]);
+
+function toIsoDate(val: any): string | null {
+  if (!val) return null;
+  if (val instanceof Date) return val.toISOString().slice(0, 10);
+  return String(val).slice(0, 10);
+}
+
+function toIsoDateTime(val: any): string {
+  if (val instanceof Date) return val.toISOString();
+  return String(val || '');
+}
+
+function parseJsonArray<T = any>(val: any): T[] {
+  if (Array.isArray(val)) return val;
+  if (typeof val === 'string' && val.trim()) {
+    try {
+      const parsed = JSON.parse(val);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  }
+  return [];
+}
+
+@Injectable()
+export class OrgStructureService {
+  constructor(@Inject(MYSQL_POOL) private readonly pool: Pool) {}
+
+  // =========================================================================
+  // 1. JOB LEVELS
+  // =========================================================================
+
+  async listJobLevels(): Promise<OrgJobLevel[]> {
+    const [rows] = await this.pool.query<RowDataPacket[]>(
+      `SELECT id, code, name, rank_order, description, is_active
+       FROM org_job_levels
+       WHERE is_active = 1
+       ORDER BY rank_order ASC, id ASC`,
+    );
+    return rows.map((r) => ({
+      id: Number(r.id),
+      code: String(r.code),
+      name: String(r.name),
+      rankOrder: Number(r.rank_order),
+      description: r.description ? String(r.description) : null,
+      isActive: Boolean(r.is_active),
+    }));
+  }
+
+  // =========================================================================
+  // 2. ORG UNITS (TREE)
+  // =========================================================================
+
+  async getOrgTree(includeInactive = false): Promise<{
+    tree: OrgUnitNode[];
+    flat: OrgUnitNode[];
+    stats: {
+      totalUnits: number;
+      totalPositions: number;
+      activeAssignments: number;
+      concurrentAssignments: number;
+      vacantHeadUnits: number;
+    };
+  }> {
+    const whereClause = includeInactive ? '' : 'WHERE u.is_active = 1';
+    const [unitRows] = await this.pool.query<RowDataPacket[]>(
+      `SELECT u.*,
+              hp.title AS head_position_title,
+              dp.title AS deputy_position_title
+       FROM org_units u
+       LEFT JOIN org_positions hp ON hp.id = u.head_position_id
+       LEFT JOIN org_positions dp ON dp.id = u.deputy_position_id
+       ${whereClause}
+       ORDER BY u.tree_level ASC, u.sort_order ASC, u.name ASC`,
+    );
+
+    const [posCountRows] = await this.pool.query<RowDataPacket[]>(
+      `SELECT org_unit_id, COUNT(*) AS cnt
+       FROM org_positions
+       WHERE is_active = 1
+       GROUP BY org_unit_id`,
+    );
+    const posCountByUnit = new Map<number, number>(
+      posCountRows.map((r) => [Number(r.org_unit_id), Number(r.cnt)]),
+    );
+
+    const [assignRows] = await this.pool.query<RowDataPacket[]>(
+      `SELECT ea.id, ea.employee_code, ea.user_id, ea.position_id, ea.org_unit_id,
+              ea.assignment_type, ea.decision_number, ea.effective_from, ea.effective_to,
+              COALESCE(nv.TenNhanVien, ea.employee_code) AS employee_name,
+              nv.Email AS email,
+              nv.avatar AS avatar
+       FROM employee_assignments ea
+       LEFT JOIN nhanvien nv ON nv.id = ea.user_id OR nv.MaNhanVien = ea.employee_code
+       WHERE ea.is_active = 1
+         AND (ea.effective_to IS NULL OR ea.effective_to >= CURDATE())`,
+    );
+
+    const assigneesByPosition = new Map<number, OrgAssigneeSummary[]>();
+    const directEmpCodesByUnit = new Map<number, Set<string>>();
+    let concurrentCount = 0;
+
+    for (const r of assignRows) {
+      const unitId = Number(r.org_unit_id);
+      const posId = Number(r.position_id);
+      const empCode = String(r.employee_code);
+      if (r.assignment_type !== 'PRIMARY') concurrentCount++;
+
+      if (!directEmpCodesByUnit.has(unitId)) directEmpCodesByUnit.set(unitId, new Set());
+      directEmpCodesByUnit.get(unitId)!.add(empCode);
+
+      if (!assigneesByPosition.has(posId)) assigneesByPosition.set(posId, []);
+      const list = assigneesByPosition.get(posId)!;
+      if (!list.some((item) => item.assignmentId === Number(r.id))) {
+        list.push({
+          assignmentId: Number(r.id),
+          employeeCode: empCode,
+          userId: r.user_id != null ? Number(r.user_id) : null,
+          employeeName: String(r.employee_name || empCode),
+          email: r.email ? String(r.email) : null,
+          avatar: r.avatar ? String(r.avatar) : null,
+          assignmentType: r.assignment_type as AssignmentType,
+          decisionNumber: r.decision_number ? String(r.decision_number) : null,
+          effectiveFrom: toIsoDate(r.effective_from) || '',
+          effectiveTo: toIsoDate(r.effective_to),
+        });
+      }
+    }
+
+    const nodeMap = new Map<number, OrgUnitNode>();
+    const flat: OrgUnitNode[] = [];
+
+    for (const r of unitRows) {
+      const id = Number(r.id);
+      const headPosId = r.head_position_id != null ? Number(r.head_position_id) : null;
+      const node: OrgUnitNode = {
+        id,
+        code: String(r.code),
+        name: String(r.name),
+        shortName: r.short_name ? String(r.short_name) : null,
+        unitType: r.unit_type as OrgUnitType,
+        parentId: r.parent_id != null ? Number(r.parent_id) : null,
+        treePath: String(r.tree_path || `/${id}/`),
+        treeLevel: Number(r.tree_level || 0),
+        headPositionId: headPosId,
+        headPositionTitle: r.head_position_title ? String(r.head_position_title) : null,
+        headAssignees: headPosId ? assigneesByPosition.get(headPosId) || [] : [],
+        deputyPositionId: r.deputy_position_id != null ? Number(r.deputy_position_id) : null,
+        deputyPositionTitle: r.deputy_position_title ? String(r.deputy_position_title) : null,
+        functionalTag: r.functional_tag ? String(r.functional_tag) : null,
+        legacyCompanyCode: r.legacy_company_code ? String(r.legacy_company_code) : null,
+        legacyDepartmentCode: r.legacy_department_code ? String(r.legacy_department_code) : null,
+        locationId: r.location_id != null ? Number(r.location_id) : null,
+        costCenterCode: r.cost_center_code ? String(r.cost_center_code) : null,
+        description: r.description ? String(r.description) : null,
+        sortOrder: Number(r.sort_order || 0),
+        isActive: Boolean(r.is_active),
+        directEmployeeCount: directEmpCodesByUnit.get(id)?.size || 0,
+        totalEmployeeCount: 0,
+        positionCount: posCountByUnit.get(id) || 0,
+        children: [],
+      };
+      nodeMap.set(id, node);
+      flat.push(node);
+    }
+
+    const roots: OrgUnitNode[] = [];
+    for (const node of flat) {
+      if (node.parentId != null && nodeMap.has(node.parentId)) {
+        nodeMap.get(node.parentId)!.children.push(node);
+      } else {
+        roots.push(node);
+      }
+    }
+
+    // Aggregate subtree unique employees bottom-up
+    const collectSubtreeCodes = (node: OrgUnitNode): Set<string> => {
+      const codes = new Set<string>(directEmpCodesByUnit.get(node.id) || []);
+      for (const child of node.children) {
+        for (const c of collectSubtreeCodes(child)) codes.add(c);
+      }
+      node.totalEmployeeCount = codes.size;
+      return codes;
+    };
+    for (const root of roots) collectSubtreeCodes(root);
+
+    const vacantHeadUnits = flat.filter(
+      (u) => u.isActive && u.headPositionId != null && u.headAssignees.length === 0,
+    ).length;
+
+    const totalPositions = Array.from(posCountByUnit.values()).reduce((a, b) => a + b, 0);
+
+    return {
+      tree: roots,
+      flat,
+      stats: {
+        totalUnits: flat.length,
+        totalPositions,
+        activeAssignments: assignRows.length,
+        concurrentAssignments: concurrentCount,
+        vacantHeadUnits,
+      },
+    };
+  }
+
+  async createOrgUnit(dto: {
+    code: string;
+    name: string;
+    shortName?: string;
+    unitType?: OrgUnitType;
+    parentId?: number | null;
+    functionalTag?: string | null;
+    locationId?: number | null;
+    costCenterCode?: string | null;
+    description?: string | null;
+    sortOrder?: number;
+    autoCreateDefaultPositions?: boolean;
+  }) {
+    const code = String(dto.code || '').trim().toUpperCase();
+    const name = String(dto.name || '').trim();
+    const unitType: OrgUnitType = dto.unitType && VALID_UNIT_TYPES.has(dto.unitType) ? dto.unitType : 'DEPARTMENT';
+
+    if (!code) throw new BadRequestException('Mã đơn vị (code) là bắt buộc.');
+    if (!name) throw new BadRequestException('Tên đơn vị (name) là bắt buộc.');
+
+    let parentPath = '/';
+    let treeLevel = 0;
+    let parentId: number | null = dto.parentId != null ? Number(dto.parentId) : null;
+
+    if (parentId != null) {
+      const [parentRows] = await this.pool.query<RowDataPacket[]>(
+        'SELECT id, tree_path, tree_level FROM org_units WHERE id = ?',
+        [parentId],
+      );
+      if (parentRows.length === 0) {
+        throw new NotFoundException(`Không tìm thấy đơn vị cha #${parentId}.`);
+      }
+      parentPath = String(parentRows[0].tree_path || `/${parentId}/`);
+      treeLevel = Number(parentRows[0].tree_level || 0) + 1;
+    }
+
+    const [ins] = await this.pool.query<ResultSetHeader>(
+      `INSERT INTO org_units
+         (code, name, short_name, unit_type, parent_id, tree_path, tree_level, functional_tag, location_id, cost_center_code, description, sort_order)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        code,
+        name,
+        dto.shortName?.trim() || null,
+        unitType,
+        parentId,
+        parentPath,
+        treeLevel,
+        dto.functionalTag?.trim().toUpperCase() || null,
+        dto.locationId != null ? Number(dto.locationId) : null,
+        dto.costCenterCode?.trim() || null,
+        dto.description?.trim() || null,
+        Number(dto.sortOrder || 0),
+      ],
+    );
+
+    const newId = ins.insertId;
+    const finalPath = parentPath.endsWith('/') ? `${parentPath}${newId}/` : `${parentPath}/${newId}/`;
+    await this.pool.query('UPDATE org_units SET tree_path = ? WHERE id = ?', [finalPath, newId]);
+
+    if (dto.autoCreateDefaultPositions) {
+      await this.createDefaultPositionsForUnit(newId, code, name, unitType, parentId);
+    }
+
+    return { id: newId, code, name, unitType, parentId, treePath: finalPath, treeLevel };
+  }
+
+  private async createDefaultPositionsForUnit(
+    unitId: number,
+    unitCode: string,
+    unitName: string,
+    unitType: OrgUnitType,
+    parentId: number | null,
+  ) {
+    const levelCode =
+      unitType === 'TEAM'
+        ? 'TEAM_LEAD'
+        : unitType === 'SECTION'
+          ? 'DEPUTY_HEAD'
+          : unitType === 'FACTORY' || unitType === 'BRANCH'
+            ? 'FACTORY_DIR'
+            : unitType === 'DIVISION'
+              ? 'FACTORY_VP'
+              : 'DEPT_HEAD';
+
+    const [levels] = await this.pool.query<RowDataPacket[]>(
+      'SELECT id, code FROM org_job_levels WHERE code IN (?, "STAFF")',
+      [levelCode],
+    );
+    const headLevelId = levels.find((l) => l.code === levelCode)?.id || levels[0]?.id;
+    const staffLevelId = levels.find((l) => l.code === 'STAFF')?.id || headLevelId;
+    if (!headLevelId) return;
+
+    let parentHeadPosId: number | null = null;
+    if (parentId != null) {
+      const [pRows] = await this.pool.query<RowDataPacket[]>(
+        'SELECT head_position_id FROM org_units WHERE id = ?',
+        [parentId],
+      );
+      parentHeadPosId = pRows[0]?.head_position_id != null ? Number(pRows[0].head_position_id) : null;
+    }
+
+    const headPrefix = unitType === 'TEAM' ? 'Tổ trưởng' : unitType === 'SECTION' ? 'Phụ trách' : 'Trưởng';
+    const [headIns] = await this.pool.query<ResultSetHeader>(
+      `INSERT INTO org_positions (code, title, org_unit_id, job_level_id, reports_to_position_id, headcount_limit, is_unit_head)
+       VALUES (?, ?, ?, ?, ?, 1, 1)`,
+      [`POS_HEAD_${unitCode}`, `${headPrefix} ${unitName}`, unitId, headLevelId, parentHeadPosId],
+    );
+    await this.pool.query('UPDATE org_units SET head_position_id = ? WHERE id = ?', [headIns.insertId, unitId]);
+
+    await this.pool.query(
+      `INSERT INTO org_positions (code, title, org_unit_id, job_level_id, reports_to_position_id, headcount_limit, is_unit_head)
+       VALUES (?, ?, ?, ?, ?, 20, 0)`,
+      [`POS_STAFF_${unitCode}`, `Nhân viên ${unitName}`, unitId, staffLevelId, headIns.insertId],
+    );
+  }
+
+  async updateOrgUnit(
+    id: number,
+    dto: {
+      name?: string;
+      shortName?: string | null;
+      unitType?: OrgUnitType;
+      parentId?: number | null;
+      headPositionId?: number | null;
+      deputyPositionId?: number | null;
+      functionalTag?: string | null;
+      locationId?: number | null;
+      costCenterCode?: string | null;
+      description?: string | null;
+      sortOrder?: number;
+      isActive?: boolean;
+    },
+  ) {
+    const [existingRows] = await this.pool.query<RowDataPacket[]>(
+      'SELECT * FROM org_units WHERE id = ?',
+      [id],
+    );
+    if (existingRows.length === 0) {
+      throw new NotFoundException(`Không tìm thấy đơn vị tổ chức #${id}.`);
+    }
+    const current = existingRows[0];
+
+    const updates: string[] = [];
+    const params: any[] = [];
+
+    if (dto.name !== undefined) {
+      const name = String(dto.name).trim();
+      if (!name) throw new BadRequestException('Tên đơn vị không được để trống.');
+      updates.push('name = ?');
+      params.push(name);
+    }
+    if (dto.shortName !== undefined) {
+      updates.push('short_name = ?');
+      params.push(dto.shortName ? String(dto.shortName).trim() : null);
+    }
+    if (dto.unitType !== undefined) {
+      if (!VALID_UNIT_TYPES.has(dto.unitType)) {
+        throw new BadRequestException(`Loại đơn vị không hợp lệ: ${dto.unitType}`);
+      }
+      updates.push('unit_type = ?');
+      params.push(dto.unitType);
+    }
+    if (dto.headPositionId !== undefined) {
+      updates.push('head_position_id = ?');
+      params.push(dto.headPositionId != null ? Number(dto.headPositionId) : null);
+    }
+    if (dto.deputyPositionId !== undefined) {
+      updates.push('deputy_position_id = ?');
+      params.push(dto.deputyPositionId != null ? Number(dto.deputyPositionId) : null);
+    }
+    if (dto.functionalTag !== undefined) {
+      updates.push('functional_tag = ?');
+      params.push(dto.functionalTag ? String(dto.functionalTag).trim().toUpperCase() : null);
+    }
+    if (dto.locationId !== undefined) {
+      updates.push('location_id = ?');
+      params.push(dto.locationId != null ? Number(dto.locationId) : null);
+    }
+    if (dto.costCenterCode !== undefined) {
+      updates.push('cost_center_code = ?');
+      params.push(dto.costCenterCode ? String(dto.costCenterCode).trim() : null);
+    }
+    if (dto.description !== undefined) {
+      updates.push('description = ?');
+      params.push(dto.description ? String(dto.description).trim() : null);
+    }
+    if (dto.sortOrder !== undefined) {
+      updates.push('sort_order = ?');
+      params.push(Number(dto.sortOrder));
+    }
+    if (dto.isActive !== undefined) {
+      updates.push('is_active = ?');
+      params.push(dto.isActive ? 1 : 0);
+    }
+
+    let parentChanged = false;
+    let newParentPath = '/';
+    let newLevel = 0;
+
+    if (dto.parentId !== undefined) {
+      const nextParentId = dto.parentId != null ? Number(dto.parentId) : null;
+      if (nextParentId === id) {
+        throw new BadRequestException('Đơn vị không thể là đơn vị cha của chính nó.');
+      }
+      if (nextParentId !== (current.parent_id != null ? Number(current.parent_id) : null)) {
+        if (nextParentId != null) {
+          const [pRows] = await this.pool.query<RowDataPacket[]>(
+            'SELECT id, tree_path, tree_level FROM org_units WHERE id = ?',
+            [nextParentId],
+          );
+          if (pRows.length === 0) {
+            throw new NotFoundException(`Không tìm thấy đơn vị cha #${nextParentId}.`);
+          }
+          const targetPath = String(pRows[0].tree_path || '');
+          const selfPath = String(current.tree_path || `/${id}/`);
+          if (targetPath.startsWith(selfPath)) {
+            throw new BadRequestException('Không thể di chuyển đơn vị vào bên trong đơn vị con của chính nó.');
+          }
+          newParentPath = targetPath;
+          newLevel = Number(pRows[0].tree_level || 0) + 1;
+        }
+        updates.push('parent_id = ?');
+        params.push(nextParentId);
+        parentChanged = true;
+      }
+    }
+
+    if (updates.length > 0) {
+      params.push(id);
+      await this.pool.query(`UPDATE org_units SET ${updates.join(', ')} WHERE id = ?`, params);
+    }
+
+    if (parentChanged) {
+      const oldPath = String(current.tree_path || `/${id}/`);
+      const nextPath = newParentPath.endsWith('/') ? `${newParentPath}${id}/` : `${newParentPath}/${id}/`;
+      const levelDelta = newLevel - Number(current.tree_level || 0);
+
+      // Update self and entire subtree materialized path + level
+      await this.pool.query(
+        `UPDATE org_units
+         SET tree_path = CONCAT(?, SUBSTRING(tree_path, ?)),
+             tree_level = tree_level + ?
+         WHERE tree_path LIKE ?`,
+        [nextPath, oldPath.length + 1, levelDelta, `${oldPath}%`],
+      );
+    }
+
+    return { ok: true, id };
+  }
+
+  async deleteOrgUnit(id: number) {
+    const [childRows] = await this.pool.query<RowDataPacket[]>(
+      'SELECT COUNT(*) AS c FROM org_units WHERE parent_id = ? AND is_active = 1',
+      [id],
+    );
+    if (Number(childRows[0]?.c || 0) > 0) {
+      throw new BadRequestException('Vui lòng di chuyển hoặc vô hiệu hóa các đơn vị con trước khi xóa.');
+    }
+    const [assignRows] = await this.pool.query<RowDataPacket[]>(
+      'SELECT COUNT(*) AS c FROM employee_assignments WHERE org_unit_id = ? AND is_active = 1',
+      [id],
+    );
+    if (Number(assignRows[0]?.c || 0) > 0) {
+      throw new BadRequestException('Đơn vị vẫn còn nhân sự đang phân công. Hãy điều chuyển nhân sự trước.');
+    }
+    await this.pool.query('UPDATE org_units SET is_active = 0 WHERE id = ?', [id]);
+    return { ok: true, id };
+  }
+
+  // =========================================================================
+  // 3. POSITIONS (POSITION TREE)
+  // =========================================================================
+
+  async listPositions(filters?: {
+    orgUnitId?: number;
+    includeSubtree?: boolean;
+    includeInactive?: boolean;
+  }): Promise<OrgPositionRecord[]> {
+    const conds: string[] = [];
+    const params: any[] = [];
+
+    if (!filters?.includeInactive) {
+      conds.push('p.is_active = 1');
+    }
+
+    if (filters?.orgUnitId != null) {
+      if (filters.includeSubtree) {
+        const [uRows] = await this.pool.query<RowDataPacket[]>(
+          'SELECT tree_path FROM org_units WHERE id = ?',
+          [Number(filters.orgUnitId)],
+        );
+        if (uRows.length > 0) {
+          conds.push('u.tree_path LIKE ?');
+          params.push(`${uRows[0].tree_path}%`);
+        } else {
+          conds.push('p.org_unit_id = ?');
+          params.push(Number(filters.orgUnitId));
+        }
+      } else {
+        conds.push('p.org_unit_id = ?');
+        params.push(Number(filters.orgUnitId));
+      }
+    }
+
+    const whereSql = conds.length > 0 ? `WHERE ${conds.join(' AND ')}` : '';
+    const [rows] = await this.pool.query<RowDataPacket[]>(
+      `SELECT p.*,
+              u.code AS org_unit_code,
+              u.name AS org_unit_name,
+              u.unit_type AS org_unit_type,
+              jl.code AS job_level_code,
+              jl.name AS job_level_name,
+              jl.rank_order AS rank_order,
+              rp.code AS reports_to_code,
+              rp.title AS reports_to_title
+       FROM org_positions p
+       INNER JOIN org_units u ON u.id = p.org_unit_id
+       INNER JOIN org_job_levels jl ON jl.id = p.job_level_id
+       LEFT JOIN org_positions rp ON rp.id = p.reports_to_position_id
+       ${whereSql}
+       ORDER BY jl.rank_order DESC, u.sort_order ASC, p.title ASC`,
+      params,
+    );
+
+    const posIds = rows.map((r) => Number(r.id));
+    const assigneesByPos = new Map<number, OrgAssigneeSummary[]>();
+
+    if (posIds.length > 0) {
+      const [assignRows] = await this.pool.query<RowDataPacket[]>(
+        `SELECT ea.id, ea.employee_code, ea.user_id, ea.position_id,
+                ea.assignment_type, ea.decision_number, ea.effective_from, ea.effective_to,
+                COALESCE(nv.TenNhanVien, ea.employee_code) AS employee_name,
+                nv.Email AS email,
+                nv.avatar AS avatar
+         FROM employee_assignments ea
+         LEFT JOIN nhanvien nv ON nv.id = ea.user_id OR nv.MaNhanVien = ea.employee_code
+         WHERE ea.position_id IN (?)
+           AND ea.is_active = 1
+           AND (ea.effective_to IS NULL OR ea.effective_to >= CURDATE())`,
+        [posIds],
+      );
+      for (const r of assignRows) {
+        const pid = Number(r.position_id);
+        if (!assigneesByPos.has(pid)) assigneesByPos.set(pid, []);
+        const list = assigneesByPos.get(pid)!;
+        if (!list.some((x) => x.assignmentId === Number(r.id))) {
+          list.push({
+            assignmentId: Number(r.id),
+            employeeCode: String(r.employee_code),
+            userId: r.user_id != null ? Number(r.user_id) : null,
+            employeeName: String(r.employee_name || r.employee_code),
+            email: r.email ? String(r.email) : null,
+            avatar: r.avatar ? String(r.avatar) : null,
+            assignmentType: r.assignment_type as AssignmentType,
+            decisionNumber: r.decision_number ? String(r.decision_number) : null,
+            effectiveFrom: toIsoDate(r.effective_from) || '',
+            effectiveTo: toIsoDate(r.effective_to),
+          });
+        }
+      }
+    }
+
+    return rows.map((r) => {
+      const id = Number(r.id);
+      return {
+        id,
+        code: String(r.code),
+        title: String(r.title),
+        orgUnitId: Number(r.org_unit_id),
+        orgUnitCode: String(r.org_unit_code),
+        orgUnitName: String(r.org_unit_name),
+        orgUnitType: r.org_unit_type as OrgUnitType,
+        jobLevelId: Number(r.job_level_id),
+        jobLevelCode: String(r.job_level_code),
+        jobLevelName: String(r.job_level_name),
+        rankOrder: Number(r.rank_order),
+        reportsToPositionId: r.reports_to_position_id != null ? Number(r.reports_to_position_id) : null,
+        reportsToPositionCode: r.reports_to_code ? String(r.reports_to_code) : null,
+        reportsToPositionTitle: r.reports_to_title ? String(r.reports_to_title) : null,
+        dottedReportsToPositionId:
+          r.dotted_reports_to_position_id != null ? Number(r.dotted_reports_to_position_id) : null,
+        headcountLimit: Number(r.headcount_limit || 1),
+        financialApprovalLimit:
+          r.financial_approval_limit != null ? Number(r.financial_approval_limit) : null,
+        roleTags: parseJsonArray<string>(r.role_tags),
+        isUnitHead: Boolean(r.is_unit_head),
+        isUnitDeputy: Boolean(r.is_unit_deputy),
+        description: r.description ? String(r.description) : null,
+        isActive: Boolean(r.is_active),
+        assignees: assigneesByPos.get(id) || [],
+      };
+    });
+  }
+
+  private async assertNoPositionCycle(positionId: number, candidateParentId: number | null) {
+    if (candidateParentId == null) return;
+    if (candidateParentId === positionId) {
+      throw new BadRequestException('Vị trí không thể báo cáo trực tiếp cho chính nó.');
+    }
+    const visited = new Set<number>([positionId]);
+    let cursor: number | null = candidateParentId;
+    let hops = 0;
+    while (cursor != null && hops < 30) {
+      if (visited.has(cursor)) {
+        throw new BadRequestException('Phát hiện vòng lặp trong tuyến báo cáo vị trí (reports_to_position_id).');
+      }
+      visited.add(cursor);
+      const [rows] = await this.pool.query<RowDataPacket[]>(
+        'SELECT reports_to_position_id FROM org_positions WHERE id = ?',
+        [cursor],
+      );
+      cursor = rows[0]?.reports_to_position_id != null ? Number(rows[0].reports_to_position_id) : null;
+      hops++;
+    }
+  }
+
+  async createPosition(dto: {
+    code: string;
+    title: string;
+    orgUnitId: number;
+    jobLevelId: number;
+    reportsToPositionId?: number | null;
+    dottedReportsToPositionId?: number | null;
+    headcountLimit?: number;
+    financialApprovalLimit?: number | null;
+    roleTags?: string[];
+    isUnitHead?: boolean;
+    isUnitDeputy?: boolean;
+    description?: string | null;
+  }) {
+    const code = String(dto.code || '').trim().toUpperCase();
+    const title = String(dto.title || '').trim();
+    if (!code || !title) {
+      throw new BadRequestException('Mã vị trí (code) và tên chức danh (title) là bắt buộc.');
+    }
+
+    const [ins] = await this.pool.query<ResultSetHeader>(
+      `INSERT INTO org_positions
+         (code, title, org_unit_id, job_level_id, reports_to_position_id, dotted_reports_to_position_id,
+          headcount_limit, financial_approval_limit, role_tags, is_unit_head, is_unit_deputy, description)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        code,
+        title,
+        Number(dto.orgUnitId),
+        Number(dto.jobLevelId),
+        dto.reportsToPositionId != null ? Number(dto.reportsToPositionId) : null,
+        dto.dottedReportsToPositionId != null ? Number(dto.dottedReportsToPositionId) : null,
+        Number(dto.headcountLimit || 1),
+        dto.financialApprovalLimit != null ? Number(dto.financialApprovalLimit) : null,
+        dto.roleTags && dto.roleTags.length > 0 ? JSON.stringify(dto.roleTags) : null,
+        dto.isUnitHead ? 1 : 0,
+        dto.isUnitDeputy ? 1 : 0,
+        dto.description?.trim() || null,
+      ],
+    );
+
+    const posId = ins.insertId;
+    if (dto.isUnitHead) {
+      await this.pool.query('UPDATE org_units SET head_position_id = ? WHERE id = ?', [
+        posId,
+        Number(dto.orgUnitId),
+      ]);
+    }
+    if (dto.isUnitDeputy) {
+      await this.pool.query('UPDATE org_units SET deputy_position_id = ? WHERE id = ?', [
+        posId,
+        Number(dto.orgUnitId),
+      ]);
+    }
+
+    return { id: posId, code, title };
+  }
+
+  async updatePosition(
+    id: number,
+    dto: {
+      title?: string;
+      orgUnitId?: number;
+      jobLevelId?: number;
+      reportsToPositionId?: number | null;
+      dottedReportsToPositionId?: number | null;
+      headcountLimit?: number;
+      financialApprovalLimit?: number | null;
+      roleTags?: string[] | null;
+      isUnitHead?: boolean;
+      isUnitDeputy?: boolean;
+      description?: string | null;
+      isActive?: boolean;
+    },
+  ) {
+    const [existing] = await this.pool.query<RowDataPacket[]>(
+      'SELECT * FROM org_positions WHERE id = ?',
+      [id],
+    );
+    if (existing.length === 0) {
+      throw new NotFoundException(`Không tìm thấy vị trí #${id}.`);
+    }
+
+    if (dto.reportsToPositionId !== undefined) {
+      await this.assertNoPositionCycle(
+        id,
+        dto.reportsToPositionId != null ? Number(dto.reportsToPositionId) : null,
+      );
+    }
+
+    const updates: string[] = [];
+    const params: any[] = [];
+    const targetUnitId = dto.orgUnitId != null ? Number(dto.orgUnitId) : Number(existing[0].org_unit_id);
+
+    if (dto.title !== undefined) {
+      updates.push('title = ?');
+      params.push(String(dto.title).trim());
+    }
+    if (dto.orgUnitId !== undefined) {
+      updates.push('org_unit_id = ?');
+      params.push(targetUnitId);
+    }
+    if (dto.jobLevelId !== undefined) {
+      updates.push('job_level_id = ?');
+      params.push(Number(dto.jobLevelId));
+    }
+    if (dto.reportsToPositionId !== undefined) {
+      updates.push('reports_to_position_id = ?');
+      params.push(dto.reportsToPositionId != null ? Number(dto.reportsToPositionId) : null);
+    }
+    if (dto.dottedReportsToPositionId !== undefined) {
+      updates.push('dotted_reports_to_position_id = ?');
+      params.push(dto.dottedReportsToPositionId != null ? Number(dto.dottedReportsToPositionId) : null);
+    }
+    if (dto.headcountLimit !== undefined) {
+      updates.push('headcount_limit = ?');
+      params.push(Number(dto.headcountLimit));
+    }
+    if (dto.financialApprovalLimit !== undefined) {
+      updates.push('financial_approval_limit = ?');
+      params.push(dto.financialApprovalLimit != null ? Number(dto.financialApprovalLimit) : null);
+    }
+    if (dto.roleTags !== undefined) {
+      updates.push('role_tags = ?');
+      params.push(dto.roleTags && dto.roleTags.length > 0 ? JSON.stringify(dto.roleTags) : null);
+    }
+    if (dto.isUnitHead !== undefined) {
+      updates.push('is_unit_head = ?');
+      params.push(dto.isUnitHead ? 1 : 0);
+    }
+    if (dto.isUnitDeputy !== undefined) {
+      updates.push('is_unit_deputy = ?');
+      params.push(dto.isUnitDeputy ? 1 : 0);
+    }
+    if (dto.description !== undefined) {
+      updates.push('description = ?');
+      params.push(dto.description ? String(dto.description).trim() : null);
+    }
+    if (dto.isActive !== undefined) {
+      updates.push('is_active = ?');
+      params.push(dto.isActive ? 1 : 0);
+    }
+
+    if (updates.length > 0) {
+      params.push(id);
+      await this.pool.query(`UPDATE org_positions SET ${updates.join(', ')} WHERE id = ?`, params);
+    }
+
+    if (dto.isUnitHead) {
+      await this.pool.query('UPDATE org_units SET head_position_id = ? WHERE id = ?', [id, targetUnitId]);
+    }
+    if (dto.isUnitDeputy) {
+      await this.pool.query('UPDATE org_units SET deputy_position_id = ? WHERE id = ?', [id, targetUnitId]);
+    }
+
+    return { ok: true, id };
+  }
+
+  async deletePosition(id: number) {
+    const [assignRows] = await this.pool.query<RowDataPacket[]>(
+      'SELECT COUNT(*) AS c FROM employee_assignments WHERE position_id = ? AND is_active = 1',
+      [id],
+    );
+    if (Number(assignRows[0]?.c || 0) > 0) {
+      throw new BadRequestException('Vị trí vẫn còn nhân sự đang đảm nhiệm. Hãy kết thúc phân công trước.');
+    }
+    await this.pool.query('UPDATE org_positions SET is_active = 0 WHERE id = ?', [id]);
+    await this.pool.query('UPDATE org_units SET head_position_id = NULL WHERE head_position_id = ?', [id]);
+    await this.pool.query('UPDATE org_units SET deputy_position_id = NULL WHERE deputy_position_id = ?', [id]);
+    return { ok: true, id };
+  }
+
+  // =========================================================================
+  // 4. EMPLOYEE ASSIGNMENTS (PRIMARY + CONCURRENT / DUAL-HAT)
+  // =========================================================================
+
+  async listAssignments(filters?: {
+    employeeCode?: string;
+    userId?: number;
+    positionId?: number;
+    orgUnitId?: number;
+    assignmentType?: AssignmentType;
+    activeOnly?: boolean;
+  }): Promise<EmployeeAssignmentDetail[]> {
+    const conds: string[] = [];
+    const params: any[] = [];
+
+    if (filters?.activeOnly !== false) {
+      conds.push('ea.is_active = 1 AND (ea.effective_to IS NULL OR ea.effective_to >= CURDATE())');
+    }
+    if (filters?.employeeCode) {
+      conds.push('ea.employee_code = ?');
+      params.push(String(filters.employeeCode).trim());
+    }
+    if (filters?.userId != null) {
+      conds.push('ea.user_id = ?');
+      params.push(Number(filters.userId));
+    }
+    if (filters?.positionId != null) {
+      conds.push('ea.position_id = ?');
+      params.push(Number(filters.positionId));
+    }
+    if (filters?.orgUnitId != null) {
+      conds.push('ea.org_unit_id = ?');
+      params.push(Number(filters.orgUnitId));
+    }
+    if (filters?.assignmentType) {
+      conds.push('ea.assignment_type = ?');
+      params.push(filters.assignmentType);
+    }
+
+    const whereSql = conds.length > 0 ? `WHERE ${conds.join(' AND ')}` : '';
+    const [rows] = await this.pool.query<RowDataPacket[]>(
+      `SELECT ea.*,
+              COALESCE(nv.TenNhanVien, ea.employee_code) AS employee_name,
+              nv.Email AS email,
+              p.code AS position_code,
+              p.title AS position_title,
+              p.reports_to_position_id,
+              p.financial_approval_limit,
+              jl.code AS job_level_code,
+              jl.name AS job_level_name,
+              jl.rank_order,
+              u.code AS org_unit_code,
+              u.name AS org_unit_name,
+              u.unit_type AS org_unit_type,
+              u.tree_path AS org_unit_tree_path
+       FROM employee_assignments ea
+       INNER JOIN org_positions p ON p.id = ea.position_id
+       INNER JOIN org_job_levels jl ON jl.id = p.job_level_id
+       INNER JOIN org_units u ON u.id = ea.org_unit_id
+       LEFT JOIN nhanvien nv ON nv.id = ea.user_id
+       ${whereSql}
+       ORDER BY jl.rank_order DESC, FIELD(ea.assignment_type, 'PRIMARY', 'ACTING', 'CONCURRENT', 'SECONDMENT'), ea.effective_from DESC`,
+      params,
+    );
+
+    return rows.map((r) => ({
+      id: Number(r.id),
+      employeeCode: String(r.employee_code),
+      userId: r.user_id != null ? Number(r.user_id) : null,
+      employeeName: String(r.employee_name || r.employee_code),
+      email: r.email ? String(r.email) : null,
+      positionId: Number(r.position_id),
+      positionCode: String(r.position_code),
+      positionTitle: String(r.position_title),
+      jobLevelCode: String(r.job_level_code),
+      jobLevelName: String(r.job_level_name),
+      rankOrder: Number(r.rank_order),
+      orgUnitId: Number(r.org_unit_id),
+      orgUnitCode: String(r.org_unit_code),
+      orgUnitName: String(r.org_unit_name),
+      orgUnitType: r.org_unit_type as OrgUnitType,
+      orgUnitTreePath: String(r.org_unit_tree_path || '/'),
+      reportsToPositionId: r.reports_to_position_id != null ? Number(r.reports_to_position_id) : null,
+      financialApprovalLimit:
+        r.financial_approval_limit != null ? Number(r.financial_approval_limit) : null,
+      assignmentType: r.assignment_type as AssignmentType,
+      decisionNumber: r.decision_number ? String(r.decision_number) : null,
+      effectiveFrom: toIsoDate(r.effective_from) || '',
+      effectiveTo: toIsoDate(r.effective_to),
+      isActive: Boolean(r.is_active),
+      note: r.note ? String(r.note) : null,
+    }));
+  }
+
+  async assignEmployee(dto: {
+    employeeCode?: string;
+    userId?: number;
+    positionId: number;
+    assignmentType?: AssignmentType;
+    decisionNumber?: string | null;
+    effectiveFrom?: string;
+    effectiveTo?: string | null;
+    note?: string | null;
+    replaceExistingPrimary?: boolean;
+  }) {
+    const assignmentType: AssignmentType =
+      dto.assignmentType && VALID_ASSIGNMENT_TYPES.has(dto.assignmentType)
+        ? dto.assignmentType
+        : 'PRIMARY';
+
+    // Resolve employee from nhanvien
+    let empRow: RowDataPacket | null = null;
+    if (dto.userId != null) {
+      const [rows] = await this.pool.query<RowDataPacket[]>(
+        'SELECT id, MaNhanVien, TenNhanVien FROM nhanvien WHERE id = ? LIMIT 1',
+        [Number(dto.userId)],
+      );
+      empRow = rows[0] || null;
+    } else if (dto.employeeCode) {
+      const [rows] = await this.pool.query<RowDataPacket[]>(
+        'SELECT id, MaNhanVien, TenNhanVien FROM nhanvien WHERE MaNhanVien = ? LIMIT 1',
+        [String(dto.employeeCode).trim()],
+      );
+      empRow = rows[0] || null;
+    }
+
+    if (!empRow) {
+      throw new NotFoundException('Không tìm thấy nhân viên trong hệ thống.');
+    }
+
+    const [posRows] = await this.pool.query<RowDataPacket[]>(
+      'SELECT id, org_unit_id, title FROM org_positions WHERE id = ? AND is_active = 1',
+      [Number(dto.positionId)],
+    );
+    if (posRows.length === 0) {
+      throw new NotFoundException(`Không tìm thấy vị trí #${dto.positionId}.`);
+    }
+
+    const employeeCode = String(empRow.MaNhanVien);
+    const userId = Number(empRow.id);
+    const orgUnitId = Number(posRows[0].org_unit_id);
+    const effectiveFrom = dto.effectiveFrom || new Date().toISOString().slice(0, 10);
+
+    // If assigning a new PRIMARY position and replaceExistingPrimary is true (default true), close old PRIMARY
+    if (assignmentType === 'PRIMARY' && dto.replaceExistingPrimary !== false) {
+      await this.pool.query(
+        `UPDATE employee_assignments
+         SET is_active = 0, effective_to = COALESCE(effective_to, ?)
+         WHERE employee_code = ? AND assignment_type = 'PRIMARY' AND is_active = 1`,
+        [effectiveFrom, employeeCode],
+      );
+    }
+
+    const [ins] = await this.pool.query<ResultSetHeader>(
+      `INSERT INTO employee_assignments
+         (employee_code, user_id, position_id, org_unit_id, assignment_type, decision_number, effective_from, effective_to, is_active, note)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?)`,
+      [
+        employeeCode,
+        userId,
+        Number(dto.positionId),
+        orgUnitId,
+        assignmentType,
+        dto.decisionNumber?.trim() || null,
+        effectiveFrom,
+        dto.effectiveTo || null,
+        dto.note?.trim() || null,
+      ],
+    );
+
+    return {
+      id: ins.insertId,
+      employeeCode,
+      userId,
+      positionId: Number(dto.positionId),
+      orgUnitId,
+      assignmentType,
+    };
+  }
+
+  async endAssignment(id: number, effectiveTo?: string) {
+    const endDate = effectiveTo || new Date().toISOString().slice(0, 10);
+    const [res] = await this.pool.query<ResultSetHeader>(
+      'UPDATE employee_assignments SET is_active = 0, effective_to = ? WHERE id = ?',
+      [endDate, id],
+    );
+    if (res.affectedRows === 0) {
+      throw new NotFoundException(`Không tìm thấy bản ghi bổ nhiệm #${id}.`);
+    }
+    return { ok: true, id, effectiveTo: endDate };
+  }
+
+  // =========================================================================
+  // 5. DELEGATIONS
+  // =========================================================================
+
+  async listDelegations(activeOnly = false): Promise<OrgDelegationRecord[]> {
+    const whereSql = activeOnly
+      ? 'WHERE d.is_active = 1 AND d.end_at >= NOW()'
+      : '';
+    const [rows] = await this.pool.query<RowDataPacket[]>(
+      `SELECT d.*,
+              nv1.MaNhanVien AS delegator_code,
+              COALESCE(nv1.TenNhanVien, CONCAT('User #', d.delegator_user_id)) AS delegator_name,
+              nv2.MaNhanVien AS delegate_code,
+              COALESCE(nv2.TenNhanVien, CONCAT('User #', d.delegate_user_id)) AS delegate_name,
+              p.code AS position_code,
+              p.title AS position_title
+       FROM org_delegations d
+       LEFT JOIN nhanvien nv1 ON nv1.id = d.delegator_user_id
+       LEFT JOIN nhanvien nv2 ON nv2.id = d.delegate_user_id
+       LEFT JOIN org_positions p ON p.id = d.position_id
+       ${whereSql}
+       ORDER BY d.start_at DESC`,
+    );
+
+    return rows.map((r) => ({
+      id: Number(r.id),
+      delegatorUserId: Number(r.delegator_user_id),
+      delegatorCode: r.delegator_code ? String(r.delegator_code) : null,
+      delegatorName: String(r.delegator_name),
+      delegateUserId: Number(r.delegate_user_id),
+      delegateCode: r.delegate_code ? String(r.delegate_code) : null,
+      delegateName: String(r.delegate_name),
+      positionId: r.position_id != null ? Number(r.position_id) : null,
+      positionCode: r.position_code ? String(r.position_code) : null,
+      positionTitle: r.position_title ? String(r.position_title) : null,
+      requestTypeIds: r.request_type_ids ? parseJsonArray<number>(r.request_type_ids) : null,
+      startAt: toIsoDateTime(r.start_at),
+      endAt: toIsoDateTime(r.end_at),
+      reason: r.reason ? String(r.reason) : null,
+      isActive: Boolean(r.is_active),
+    }));
+  }
+
+  async createDelegation(dto: {
+    delegatorUserId: number;
+    delegateUserId: number;
+    positionId?: number | null;
+    requestTypeIds?: number[] | null;
+    startAt: string;
+    endAt: string;
+    reason?: string | null;
+    createdBy?: number | null;
+  }) {
+    if (Number(dto.delegatorUserId) === Number(dto.delegateUserId)) {
+      throw new BadRequestException('Không thể tự ủy quyền cho chính mình.');
+    }
+    const [ins] = await this.pool.query<ResultSetHeader>(
+      `INSERT INTO org_delegations
+         (delegator_user_id, delegate_user_id, position_id, request_type_ids, start_at, end_at, reason, created_by)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        Number(dto.delegatorUserId),
+        Number(dto.delegateUserId),
+        dto.positionId != null ? Number(dto.positionId) : null,
+        dto.requestTypeIds && dto.requestTypeIds.length > 0 ? JSON.stringify(dto.requestTypeIds) : null,
+        dto.startAt,
+        dto.endAt,
+        dto.reason?.trim() || null,
+        dto.createdBy != null ? Number(dto.createdBy) : null,
+      ],
+    );
+    return { id: ins.insertId };
+  }
+
+  async revokeDelegation(id: number) {
+    await this.pool.query('UPDATE org_delegations SET is_active = 0 WHERE id = ?', [id]);
+    return { ok: true, id };
+  }
+
+  async resolveActiveDelegate(
+    userId: number,
+    positionId?: number | null,
+    requestTypeId?: number | null,
+  ): Promise<{ userId: number; employeeCode: string | null; employeeName: string; reason: string | null } | null> {
+    const [rows] = await this.pool.query<RowDataPacket[]>(
+      `SELECT d.delegate_user_id, d.position_id, d.request_type_ids, d.reason,
+              nv.MaNhanVien AS delegate_code,
+              COALESCE(nv.TenNhanVien, CONCAT('User #', d.delegate_user_id)) AS delegate_name
+       FROM org_delegations d
+       LEFT JOIN nhanvien nv ON nv.id = d.delegate_user_id
+       WHERE d.delegator_user_id = ?
+         AND d.is_active = 1
+         AND d.start_at <= NOW()
+         AND d.end_at >= NOW()
+       ORDER BY (d.position_id IS NOT NULL) DESC, d.id DESC`,
+      [userId],
+    );
+
+    for (const r of rows) {
+      if (r.position_id != null && positionId != null && Number(r.position_id) !== Number(positionId)) {
+        continue;
+      }
+      if (r.request_type_ids && requestTypeId != null) {
+        const allowed = parseJsonArray<number>(r.request_type_ids).map(Number);
+        if (allowed.length > 0 && !allowed.includes(Number(requestTypeId))) {
+          continue;
+        }
+      }
+      return {
+        userId: Number(r.delegate_user_id),
+        employeeCode: r.delegate_code ? String(r.delegate_code) : null,
+        employeeName: String(r.delegate_name),
+        reason: r.reason ? String(r.reason) : null,
+      };
+    }
+    return null;
+  }
+
+  // =========================================================================
+  // 6. ORG-AWARE APPROVAL RESOLVER & SIMULATOR
+  //    Implements Decision #3: Concurrent employee defaults to HIGHEST rank_order
+  // =========================================================================
+
+  /**
+   * Lấy vị trí hoạt động cao nhất (rank_order DESC) của người dùng (hoặc preferredPositionId nếu truyền vào).
+   */
+  async resolveRequesterContext(
+    userIdOrCode: number | string,
+    preferredPositionId?: number | null,
+  ): Promise<{
+    userId: number;
+    employeeCode: string;
+    employeeName: string;
+    activeAssignment: EmployeeAssignmentDetail | null;
+    allActiveAssignments: EmployeeAssignmentDetail[];
+  }> {
+    const isNumeric = typeof userIdOrCode === 'number' || /^\d+$/.test(String(userIdOrCode).trim());
+    const [empRows] = await this.pool.query<RowDataPacket[]>(
+      isNumeric
+        ? 'SELECT id, MaNhanVien, TenNhanVien FROM nhanvien WHERE id = ? OR MaNhanVien = ? LIMIT 1'
+        : 'SELECT id, MaNhanVien, TenNhanVien FROM nhanvien WHERE MaNhanVien = ? LIMIT 1',
+      isNumeric ? [Number(userIdOrCode), String(userIdOrCode).trim()] : [String(userIdOrCode).trim()],
+    );
+    if (empRows.length === 0) {
+      throw new NotFoundException(`Không tìm thấy nhân sự "${userIdOrCode}".`);
+    }
+    const emp = empRows[0];
+    const allActive = await this.listAssignments({
+      employeeCode: String(emp.MaNhanVien),
+      activeOnly: true,
+    });
+
+    // Already ordered by rank_order DESC, PRIMARY first -> index 0 is highest rank_order!
+    let activeAssignment: EmployeeAssignmentDetail | null = null;
+    if (preferredPositionId != null) {
+      activeAssignment =
+        allActive.find((a) => a.positionId === Number(preferredPositionId)) || allActive[0] || null;
+    } else {
+      activeAssignment = allActive[0] || null;
+    }
+
+    return {
+      userId: Number(emp.id),
+      employeeCode: String(emp.MaNhanVien),
+      employeeName: String(emp.TenNhanVien || emp.MaNhanVien),
+      activeAssignment,
+      allActiveAssignments: allActive,
+    };
+  }
+
+  private async getActiveHolderOfPosition(positionId: number): Promise<{
+    userId: number;
+    employeeCode: string;
+    employeeName: string;
+    positionId: number;
+    positionTitle: string;
+    rankOrder: number;
+    financialApprovalLimit: number | null;
+    reportsToPositionId: number | null;
+  } | null> {
+    const [rows] = await this.pool.query<RowDataPacket[]>(
+      `SELECT p.id AS position_id, p.title AS position_title, p.reports_to_position_id,
+              p.financial_approval_limit, jl.rank_order,
+              ea.user_id, ea.employee_code,
+              COALESCE(nv.TenNhanVien, ea.employee_code) AS employee_name
+       FROM org_positions p
+       INNER JOIN org_job_levels jl ON jl.id = p.job_level_id
+       LEFT JOIN employee_assignments ea
+         ON ea.position_id = p.id
+         AND ea.is_active = 1
+         AND (ea.effective_to IS NULL OR ea.effective_to >= CURDATE())
+       LEFT JOIN nhanvien nv ON nv.id = ea.user_id
+       WHERE p.id = ? AND p.is_active = 1
+       ORDER BY FIELD(ea.assignment_type, 'PRIMARY', 'ACTING', 'CONCURRENT', 'SECONDMENT'), ea.id ASC
+       LIMIT 1`,
+      [positionId],
+    );
+    if (rows.length === 0 || rows[0].user_id == null) return null;
+    const r = rows[0];
+    return {
+      userId: Number(r.user_id),
+      employeeCode: String(r.employee_code),
+      employeeName: String(r.employee_name),
+      positionId: Number(r.position_id),
+      positionTitle: String(r.position_title),
+      rankOrder: Number(r.rank_order),
+      financialApprovalLimit:
+        r.financial_approval_limit != null ? Number(r.financial_approval_limit) : null,
+      reportsToPositionId: r.reports_to_position_id != null ? Number(r.reports_to_position_id) : null,
+    };
+  }
+
+  private async getPositionMeta(positionId: number) {
+    const [rows] = await this.pool.query<RowDataPacket[]>(
+      `SELECT p.id, p.code, p.title, p.reports_to_position_id, p.financial_approval_limit, jl.rank_order
+       FROM org_positions p
+       INNER JOIN org_job_levels jl ON jl.id = p.job_level_id
+       WHERE p.id = ? AND p.is_active = 1
+       LIMIT 1`,
+      [positionId],
+    );
+    return rows[0] || null;
+  }
+
+  /**
+   * Leo cây báo cáo (reports_to_position_id) từ vị trí bắt đầu.
+   */
+  async climbReportingChain(
+    startPositionId: number,
+    options?: { maxHops?: number; stopAtRank?: number },
+  ) {
+    const maxHops = options?.maxHops ?? 10;
+    const chain: Array<{
+      hop: number;
+      positionId: number;
+      positionTitle: string;
+      rankOrder: number;
+      financialApprovalLimit: number | null;
+      holder: Awaited<ReturnType<OrgStructureService['getActiveHolderOfPosition']>>;
+    }> = [];
+
+    const visited = new Set<number>([startPositionId]);
+    const startMeta = await this.getPositionMeta(startPositionId);
+    let nextPosId: number | null =
+      startMeta?.reports_to_position_id != null ? Number(startMeta.reports_to_position_id) : null;
+
+    let hop = 1;
+    while (nextPosId != null && hop <= maxHops && !visited.has(nextPosId)) {
+      visited.add(nextPosId);
+      const meta = await this.getPositionMeta(nextPosId);
+      if (!meta) break;
+
+      const holder = await this.getActiveHolderOfPosition(nextPosId);
+      const rankOrder = Number(meta.rank_order);
+      chain.push({
+        hop,
+        positionId: Number(meta.id),
+        positionTitle: String(meta.title),
+        rankOrder,
+        financialApprovalLimit:
+          meta.financial_approval_limit != null ? Number(meta.financial_approval_limit) : null,
+        holder,
+      });
+
+      if (options?.stopAtRank != null && rankOrder >= options.stopAtRank) {
+        break;
+      }
+      nextPosId = meta.reports_to_position_id != null ? Number(meta.reports_to_position_id) : null;
+      hop++;
+    }
+
+    return chain;
+  }
+
+  /**
+   * Tìm người đứng đầu (hoặc cấp phó) của đơn vị tổ tiên theo unit_type (VD: DEPARTMENT, DIVISION, FACTORY).
+   */
+  async resolveAncestorUnitHead(
+    orgUnitTreePath: string,
+    targetUnitType: OrgUnitType,
+    useDeputy = false,
+  ) {
+    const ids = String(orgUnitTreePath || '')
+      .split('/')
+      .filter(Boolean)
+      .map(Number)
+      .filter((n) => !Number.isNaN(n));
+    if (ids.length === 0) return null;
+
+    const [rows] = await this.pool.query<RowDataPacket[]>(
+      `SELECT id, code, name, unit_type, tree_level, head_position_id, deputy_position_id
+       FROM org_units
+       WHERE id IN (?) AND unit_type = ? AND is_active = 1
+       ORDER BY tree_level DESC
+       LIMIT 1`,
+      [ids, targetUnitType],
+    );
+    if (rows.length === 0) return null;
+    const unit = rows[0];
+    const targetPosId = useDeputy
+      ? unit.deputy_position_id ?? unit.head_position_id
+      : unit.head_position_id;
+    if (targetPosId == null) return null;
+
+    const holder = await this.getActiveHolderOfPosition(Number(targetPosId));
+    return holder ? { ...holder, unitName: String(unit.name) } : null;
+  }
+
+  /**
+   * Mô phỏng toàn bộ luồng phê duyệt cho 1 nhân sự + bộ quy tắc bước duyệt.
+   * Áp dụng: Điều kiện rẽ nhánh -> Skip-self -> Active Delegation -> Auto-dedup người kiêm nhiệm.
+   */
+  async simulateApprovalFlow(input: {
+    userIdOrCode: number | string;
+    steps: ApprovalRuleStep[];
+    amount?: number;
+    leaveDays?: number;
+    requestTypeId?: number;
+    preferredPositionId?: number | null;
+  }): Promise<ApprovalSimulationResult> {
+    const ctx = await this.resolveRequesterContext(input.userIdOrCode, input.preferredPositionId);
+    const active = ctx.activeAssignment;
+    const trace: SimulatedApprovalStep[] = [];
+    const finalSteps: SimulatedApprovalStep[] = [];
+    const seenUserIndex = new Map<number, number>();
+
+    const checkConditions = async (cond?: ApprovalRuleStep['conditions']): Promise<string | null> => {
+      if (!cond) return null;
+      if (cond.min_amount != null && (input.amount == null || input.amount < cond.min_amount)) {
+        return `Bỏ qua vì giá trị (${input.amount ?? 0}) < ngưỡng tối thiểu (${cond.min_amount})`;
+      }
+      if (cond.max_amount != null && input.amount != null && input.amount > cond.max_amount) {
+        return `Bỏ qua vì giá trị (${input.amount}) > ngưỡng tối đa (${cond.max_amount})`;
+      }
+      if (cond.min_leave_days != null && (input.leaveDays == null || input.leaveDays < cond.min_leave_days)) {
+        return `Bỏ qua vì số ngày (${input.leaveDays ?? 0}) < ngưỡng (${cond.min_leave_days})`;
+      }
+      if (cond.unit_codes && cond.unit_codes.length > 0 && active) {
+        const [unitRows] = await this.pool.query<RowDataPacket[]>(
+          'SELECT id FROM org_units WHERE code IN (?) AND is_active = 1',
+          [cond.unit_codes],
+        );
+        const pathIds = new Set(active.orgUnitTreePath.split('/').filter(Boolean).map(Number));
+        const matched = unitRows.some((r) => pathIds.has(Number(r.id)));
+        if (!matched) {
+          return `Bỏ qua vì nhân sự không thuộc nhánh đơn vị [${cond.unit_codes.join(', ')}]`;
+        }
+      }
+      return null;
+    };
+
+    const pushResolved = async (
+      label: string,
+      approverType: string,
+      candidate: {
+        userId: number;
+        employeeCode: string | null;
+        employeeName: string;
+        positionId?: number | null;
+        positionTitle: string;
+      } | null,
+      reason: string,
+    ) => {
+      if (!candidate) {
+        trace.push({
+          stepOrder: trace.length + 1,
+          label,
+          approverType,
+          userId: null,
+          employeeCode: null,
+          employeeName: null,
+          positionTitles: [],
+          status: 'VACANT_POSITION',
+          reason: `${reason} (Vị trí đang trống người đảm nhiệm)`,
+        });
+        return;
+      }
+
+      // Skip self
+      if (candidate.userId === ctx.userId) {
+        trace.push({
+          stepOrder: trace.length + 1,
+          label,
+          approverType,
+          userId: candidate.userId,
+          employeeCode: candidate.employeeCode,
+          employeeName: candidate.employeeName,
+          positionTitles: [candidate.positionTitle],
+          status: 'SKIPPED_SELF',
+          reason: 'Bỏ qua vì trùng với người tạo đề xuất (chống tự duyệt)',
+        });
+        return;
+      }
+
+      // Check active delegation
+      let effectiveUserId = candidate.userId;
+      let effectiveCode = candidate.employeeCode;
+      let effectiveName = candidate.employeeName;
+      let delegatedFromUserId: number | null = null;
+      let delegatedFromName: string | null = null;
+      let finalReason = reason;
+
+      const delegation = await this.resolveActiveDelegate(
+        candidate.userId,
+        candidate.positionId,
+        input.requestTypeId,
+      );
+      if (delegation && delegation.userId !== ctx.userId) {
+        delegatedFromUserId = candidate.userId;
+        delegatedFromName = candidate.employeeName;
+        effectiveUserId = delegation.userId;
+        effectiveCode = delegation.employeeCode;
+        effectiveName = delegation.employeeName;
+        finalReason = `${reason} → Ủy quyền cho ${delegation.employeeName}${delegation.reason ? ` (${delegation.reason})` : ''}`;
+      }
+
+      // Auto-dedup concurrent approver
+      if (seenUserIndex.has(effectiveUserId)) {
+        const existingIdx = seenUserIndex.get(effectiveUserId)!;
+        const target = finalSteps[existingIdx];
+        if (!target.positionTitles.includes(candidate.positionTitle)) {
+          target.positionTitles.push(candidate.positionTitle);
+        }
+        target.mergedRoles = target.mergedRoles || [target.label];
+        if (!target.mergedRoles.includes(label)) target.mergedRoles.push(label);
+
+        trace.push({
+          stepOrder: trace.length + 1,
+          label,
+          approverType,
+          userId: effectiveUserId,
+          employeeCode: effectiveCode,
+          employeeName: effectiveName,
+          positionTitles: [candidate.positionTitle],
+          delegatedFromUserId,
+          delegatedFromName,
+          status: 'MERGED_DUPLICATE',
+          reason: `Tự động gộp vào Bước ${target.stepOrder} (cùng người duyệt kiêm nhiệm: ${effectiveName})`,
+        });
+        return;
+      }
+
+      const resolved: SimulatedApprovalStep = {
+        stepOrder: finalSteps.length + 1,
+        label,
+        approverType,
+        userId: effectiveUserId,
+        employeeCode: effectiveCode,
+        employeeName: effectiveName,
+        positionTitles: [candidate.positionTitle],
+        delegatedFromUserId,
+        delegatedFromName,
+        status: 'RESOLVED',
+        reason: finalReason,
+      };
+      seenUserIndex.set(effectiveUserId, finalSteps.length);
+      finalSteps.push(resolved);
+      trace.push({ ...resolved, stepOrder: trace.length + 1 });
+    };
+
+    for (const step of input.steps || []) {
+      const label = step.name || step.approver_type;
+      const skipReason = await checkConditions(step.conditions);
+      if (skipReason) {
+        trace.push({
+          stepOrder: trace.length + 1,
+          label,
+          approverType: step.approver_type,
+          userId: null,
+          employeeCode: null,
+          employeeName: null,
+          positionTitles: [],
+          status: 'SKIPPED_CONDITION',
+          reason: skipReason,
+        });
+        continue;
+      }
+
+      switch (step.approver_type) {
+        case 'REPORTING_LINE':
+        case 'DIRECT_MANAGER': {
+          const level = step.approver_type === 'DIRECT_MANAGER' ? 1 : Number(step.level || 1);
+          if (!active) {
+            await pushResolved(label, step.approver_type, null, 'Nhân sự chưa được gán vị trí trong sơ đồ tổ chức');
+            break;
+          }
+          const chain = await this.climbReportingChain(active.positionId, { maxHops: level });
+          const target = chain[level - 1];
+          await pushResolved(
+            label,
+            step.approver_type,
+            target?.holder || null,
+            target
+              ? `Tuyến báo cáo bậc ${level}: ${target.positionTitle}`
+              : `Không tìm thấy cấp báo cáo bậc ${level} từ ${active.positionTitle}`,
+          );
+          break;
+        }
+
+        case 'REPORTING_CHAIN_UNTIL_RANK': {
+          if (!active) {
+            await pushResolved(label, step.approver_type, null, 'Nhân sự chưa được gán vị trí');
+            break;
+          }
+          const targetRank = Number(step.target_rank || 40);
+          const chain = await this.climbReportingChain(active.positionId, {
+            maxHops: 8,
+            stopAtRank: targetRank,
+          });
+          for (const node of chain) {
+            await pushResolved(
+              `${label} (${node.positionTitle})`,
+              step.approver_type,
+              node.holder,
+              `Leo tuyến báo cáo đến cấp rank >= ${targetRank}: ${node.positionTitle}`,
+            );
+          }
+          break;
+        }
+
+        case 'ANCESTOR_UNIT_HEAD':
+        case 'DEPARTMENT_LEADER': {
+          const targetType: OrgUnitType =
+            step.approver_type === 'DEPARTMENT_LEADER' ? 'DEPARTMENT' : step.unit_type || 'DEPARTMENT';
+          if (!active) {
+            await pushResolved(label, step.approver_type, null, 'Nhân sự chưa được gán đơn vị');
+            break;
+          }
+          const head = await this.resolveAncestorUnitHead(
+            active.orgUnitTreePath,
+            targetType,
+            Boolean(step.use_deputy),
+          );
+          await pushResolved(
+            label,
+            step.approver_type,
+            head,
+            head
+              ? `${step.use_deputy ? 'Cấp phó' : 'Lãnh đạo'} đơn vị ${targetType} (${head.unitName})`
+              : `Không tìm thấy lãnh đạo cấp ${targetType} phía trên ${active.orgUnitName}`,
+          );
+          break;
+        }
+
+        case 'POSITION_CODE': {
+          const code = String(step.position_code || '').trim().toUpperCase();
+          const [pRows] = await this.pool.query<RowDataPacket[]>(
+            'SELECT id, title FROM org_positions WHERE code = ? AND is_active = 1 LIMIT 1',
+            [code],
+          );
+          const holder = pRows[0] ? await this.getActiveHolderOfPosition(Number(pRows[0].id)) : null;
+          await pushResolved(
+            label,
+            step.approver_type,
+            holder,
+            pRows[0] ? `Vị trí định biên ${code} (${pRows[0].title})` : `Không tìm thấy vị trí ${code}`,
+          );
+          break;
+        }
+
+        case 'FUNCTIONAL_UNIT_HEAD':
+        case 'FUNCTIONAL_LEADER':
+        case 'CEO': {
+          const tag =
+            step.approver_type === 'CEO'
+              ? 'BGD'
+              : String(step.functional_tag || step.department || '').trim().toUpperCase();
+          const [uRows] = await this.pool.query<RowDataPacket[]>(
+            `SELECT id, name, head_position_id FROM org_units
+             WHERE (functional_tag = ? OR name = ?) AND is_active = 1
+             ORDER BY (functional_tag = ?) DESC, tree_level ASC
+             LIMIT 1`,
+            [tag, step.department || tag, tag],
+          );
+          const holder =
+            uRows[0]?.head_position_id != null
+              ? await this.getActiveHolderOfPosition(Number(uRows[0].head_position_id))
+              : null;
+          await pushResolved(
+            label,
+            step.approver_type,
+            holder,
+            uRows[0] ? `Trưởng khối/phòng chức năng ${uRows[0].name}` : `Không tìm thấy đơn vị chức năng ${tag}`,
+          );
+          break;
+        }
+
+        case 'FINANCIAL_APPROVER': {
+          if (!active) {
+            await pushResolved(label, step.approver_type, null, 'Nhân sự chưa được gán vị trí');
+            break;
+          }
+          const requiredAmount = Number(input.amount || 0);
+          const chain = await this.climbReportingChain(active.positionId, { maxHops: 10 });
+          const matched =
+            chain.find(
+              (n) => n.financialApprovalLimit != null && n.financialApprovalLimit >= requiredAmount,
+            ) || chain[chain.length - 1];
+          await pushResolved(
+            label,
+            step.approver_type,
+            matched?.holder || null,
+            matched
+              ? `Duyệt hạn mức tài chính (${requiredAmount.toLocaleString('vi-VN')}đ): ${matched.positionTitle}`
+              : 'Không tìm thấy cấp có hạn mức tài chính phù hợp',
+          );
+          break;
+        }
+
+        case 'SPECIFIC_USER': {
+          if (step.user_id) {
+            const [uRows] = await this.pool.query<RowDataPacket[]>(
+              'SELECT id, MaNhanVien, TenNhanVien, ChucVu FROM nhanvien WHERE id = ? LIMIT 1',
+              [Number(step.user_id)],
+            );
+            const u = uRows[0];
+            await pushResolved(
+              label,
+              step.approver_type,
+              u
+                ? {
+                    userId: Number(u.id),
+                    employeeCode: String(u.MaNhanVien || ''),
+                    employeeName: String(u.TenNhanVien || u.MaNhanVien),
+                    positionTitle: String(u.ChucVu || 'Người duyệt chỉ định'),
+                  }
+                : null,
+              'Người duyệt chỉ định trực tiếp',
+            );
+          }
+          break;
+        }
+
+        default:
+          break;
+      }
+    }
+
+    return {
+      requester: {
+        userId: ctx.userId,
+        employeeCode: ctx.employeeCode,
+        employeeName: ctx.employeeName,
+        activePositionId: active?.positionId ?? null,
+        activePositionCode: active?.positionCode ?? null,
+        activePositionTitle: active?.positionTitle ?? null,
+        activeOrgUnitName: active?.orgUnitName ?? null,
+        rankOrder: active?.rankOrder ?? null,
+        allActivePositions: ctx.allActiveAssignments.map((a) => ({
+          positionId: a.positionId,
+          positionCode: a.positionCode,
+          positionTitle: a.positionTitle,
+          orgUnitName: a.orgUnitName,
+          rankOrder: a.rankOrder,
+          assignmentType: a.assignmentType,
+        })),
+      },
+      finalSteps,
+      trace,
+    };
+  }
+}

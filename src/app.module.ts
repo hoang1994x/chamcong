@@ -11,6 +11,7 @@ import { AuthModule as AttendanceAuthModule } from './auth/auth.module';
 import { HrmModule } from './hrm/hrm.module';
 import { MealModule } from './meal/meal.module';
 import { McpModule } from './mcp/mcp.module';
+import { OrgStructureModule } from './org-structure/org-structure.module';
 import { PayrollModule } from './payroll/payroll.module';
 import { RequestModule as AttendanceRequestSyncModule } from './request/request.module';
 import { SettingsModule } from './settings/settings.module';
@@ -56,6 +57,7 @@ import { WorkflowsModule } from './modules/workflows/workflows.module';
     AttendanceAuthModule,
     AttendanceModule,
     HrmModule,
+    OrgStructureModule,
     MealModule,
     McpModule,
     PayrollModule,
