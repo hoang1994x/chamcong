@@ -79,7 +79,7 @@ import { SettingsModule } from '../settings/settings.module';
           port: Number.isNaN(mysqlPort) ? 3306 : mysqlPort,
           user: configService.get<string>('MYSQL_USER', 'root'),
           password: configService.get<string>('MYSQL_PASSWORD', ''),
-          database: configService.get<string>('MYSQL_DATABASE', 'mitacosql'),
+          database: configService.get<string>('MYSQL_DATABASE', 'dkpharma_db'),
         });
       },
     },

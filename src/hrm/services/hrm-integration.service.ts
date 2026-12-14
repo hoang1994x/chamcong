@@ -1,17 +1,20 @@
 import {
   BadRequestException,
   ConflictException,
+  Inject,
   Injectable,
   Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { createPool, Pool, PoolOptions, ResultSetHeader, RowDataPacket } from 'mysql2/promise';
+import { Pool, ResultSetHeader, RowDataPacket } from 'mysql2/promise';
+import { MYSQL_POOL } from '../../database/mysql/mysql-pool.module';
 import { SyncHrmEmployeeDto } from '../dto/sync-hrm-employee.dto';
 
 type DepartmentRow = RowDataPacket & {
   MaPhongBan: string;
   TenPhongBan: string;
+  MaCongTy: string | null;
 };
 
 type EmployeeRow = RowDataPacket & {
@@ -42,28 +45,13 @@ function removeVietnameseTones(str: string): string {
 @Injectable()
 export class HrmIntegrationService {
   private readonly logger = new Logger(HrmIntegrationService.name);
-  private readonly pool: Pool;
   private readonly configService: ConfigService;
 
-  constructor(configService: ConfigService) {
+  constructor(
+    configService: ConfigService,
+    @Inject(MYSQL_POOL) private readonly pool: Pool,
+  ) {
     this.configService = configService;
-    const mysqlPort = Number.parseInt(
-      configService.get<string>('MYSQL_PORT', '3306'),
-      10,
-    );
-    const options: PoolOptions = {
-      host: configService.get<string>('MYSQL_HOST', '127.0.0.1'),
-      port: Number.isNaN(mysqlPort) ? 3306 : mysqlPort,
-      user: configService.get<string>('MYSQL_USER', 'root'),
-      password: configService.get<string>('MYSQL_PASSWORD', ''),
-      database: configService.get<string>('MYSQL_DATABASE', 'mitacosql'),
-      charset: 'utf8mb4',
-      connectionLimit: 10,
-      dateStrings: true,
-      waitForConnections: true,
-    };
-
-    this.pool = createPool(options);
   }
 
   async syncEmployee(dto: SyncHrmEmployeeDto) {
@@ -92,8 +80,15 @@ export class HrmIntegrationService {
     }
 
     // Resolve or auto-create department
+    let companyCode: string | null = null;
     let departmentCode: string | null = null;
-    if (dto.departmentCode || dto.departmentName) {
+    let departmentName: string | null = null;
+    if (dto.companyCode !== undefined) {
+      const organization = await this.resolveEmployeeOrganization(dto.companyCode, dto.departmentCode);
+      companyCode = organization.companyCode;
+      departmentCode = organization.departmentCode;
+      departmentName = organization.departmentName;
+    } else if (dto.departmentCode || dto.departmentName) {
       departmentCode = await this.resolveDepartment(
         dto.departmentCode,
         dto.departmentName,
@@ -106,7 +101,7 @@ export class HrmIntegrationService {
     // Check if employee exists by MaChamCong or MaNhanVien
     const [existing] = await this.pool.execute<EmployeeRow[]>(
       `
-        SELECT MaNhanVien, MaChamCong, TenNhanVien
+        SELECT MaNhanVien, MaChamCong, TenNhanVien, MaPhongBan
         FROM NHANVIEN
         WHERE MaChamCong = ? OR MaNhanVien = ?
         LIMIT 1
@@ -118,6 +113,10 @@ export class HrmIntegrationService {
       dto.gender === 'Nữ' ? 0 : dto.gender === 'Nam' ? 1 : null;
 
     if (existing.length > 0) {
+      if (companyCode && !departmentCode && existing[0].MaPhongBan) {
+        throw new BadRequestException('Vui lòng chọn phòng ban của công ty đích.');
+      }
+      const unifiedDepartment = departmentName ? await this.hasUnifiedDepartmentColumn() : false;
       await this.pool.execute(
         `
           UPDATE NHANVIEN
@@ -125,7 +124,9 @@ export class HrmIntegrationService {
             MaNhanVien = ?,
             TenNhanVien = ?,
             TenChamCong = ?,
+            MaCongTy = COALESCE(?, MaCongTy),
             MaPhongBan = COALESCE(?, MaPhongBan),
+            ${unifiedDepartment ? 'department = ?,' : ''}
             UserEnable = 'True',
             NghiViecTamThoi = 0,
             Email = COALESCE(?, Email),
@@ -141,7 +142,9 @@ export class HrmIntegrationService {
           dto.employeeCode,
           dto.employeeName,
           machineName,
+          companyCode,
           departmentCode || null,
+          ...(unifiedDepartment ? [departmentName] : []),
           dto.email || null,
           dto.phone || null,
           dto.title || null,
@@ -194,7 +197,7 @@ export class HrmIntegrationService {
           CMND,
           NgayVaoLamViec
         ) VALUES (
-          ?, ?, ?, ?, 'CT00001', 'KV00001', ?, 'True', 0, ?, ?, ?, ?, ?, ?, ?
+          ?, ?, ?, ?, ?, ?, ?, 'True', 0, ?, ?, ?, ?, ?, ?, ?
         )
       `,
       [
@@ -202,6 +205,8 @@ export class HrmIntegrationService {
         dto.employeeName,
         dto.machineUserId,
         machineName,
+        dto.companyCode === undefined ? 'CT00001' : companyCode,
+        dto.companyCode === undefined ? 'KV00001' : null,
         departmentCode,
         dto.email || null,
         dto.phone || null,
@@ -256,7 +261,7 @@ export class HrmIntegrationService {
     };
   }
 
-  async listEmployees(query?: { search?: string; department?: string; status?: string }) {
+  async listEmployees(query?: { search?: string; companyCode?: string; department?: string; status?: string }) {
     let sql = `
       SELECT
         nv.MaNhanVien AS employeeCode,
@@ -271,6 +276,8 @@ export class HrmIntegrationService {
         DATE_FORMAT(nv.NgayVaoLamViec, '%Y-%m-%d') AS hireDate,
         DATE_FORMAT(nv.NgaySinh, '%Y-%m-%d') AS birthDate,
         nv.GhiChu AS note,
+        nv.MaCongTy AS companyCode,
+        ct.TenCongTy AS companyName,
         nv.MaPhongBan AS departmentCode,
         pb.TenPhongBan AS departmentName,
         COALESCE(s.luongCB, nv.LuongHopDong, nv.TienLuong, 0) AS luongCB,
@@ -288,6 +295,7 @@ export class HrmIntegrationService {
         END AS workState,
         CASE WHEN nv.NghiViecTamThoi = 1 OR nv.UserEnable = 'False' THEN 'inactive' ELSE 'active' END AS status
       FROM NHANVIEN nv
+      LEFT JOIN CONGTY ct ON ct.MaCongTy = nv.MaCongTy
       LEFT JOIN PHONGBAN pb ON pb.MaPhongBan = nv.MaPhongBan
       LEFT JOIN att_payroll_salaries s ON nv.MaNhanVien = s.employeeCode
       WHERE 1=1
@@ -303,6 +311,11 @@ export class HrmIntegrationService {
     if (query?.department) {
       sql += ` AND (pb.TenPhongBan = ? OR nv.MaPhongBan = ?)`;
       params.push(query.department, query.department);
+    }
+
+    if (query?.companyCode) {
+      sql += ` AND nv.MaCongTy = ?`;
+      params.push(query.companyCode);
     }
 
     if (query?.search) {
@@ -328,10 +341,13 @@ export class HrmIntegrationService {
           nv.ChucVu AS title,
           nv.Email AS email,
           nv.DienThoaiLienHe AS phone,
+          nv.MaCongTy AS companyCode,
+          ct.TenCongTy AS companyName,
           nv.MaPhongBan AS departmentCode,
           pb.TenPhongBan AS departmentName,
           CASE WHEN nv.NghiViecTamThoi = 1 OR nv.UserEnable = 'False' THEN 'inactive' ELSE 'active' END AS status
         FROM NHANVIEN nv
+        LEFT JOIN CONGTY ct ON ct.MaCongTy = nv.MaCongTy
         LEFT JOIN PHONGBAN pb ON pb.MaPhongBan = nv.MaPhongBan
         WHERE nv.MaNhanVien = ? OR CAST(nv.MaChamCong AS CHAR) = ?
         LIMIT 1
@@ -393,6 +409,8 @@ export class HrmIntegrationService {
       employeeName?: string;
       gender?: string;
       birthDate?: string;
+      companyCode?: string;
+      departmentCode?: string;
       departmentName?: string;
       title?: string;
       phone?: string;
@@ -413,15 +431,26 @@ export class HrmIntegrationService {
     },
   ) {
     const [existing] = await this.pool.execute<EmployeeRow[]>(
-      `SELECT MaNhanVien, MaChamCong FROM NHANVIEN WHERE MaNhanVien = ? LIMIT 1`,
+      `SELECT MaNhanVien, MaChamCong, MaPhongBan FROM NHANVIEN WHERE MaNhanVien = ? LIMIT 1`,
       [employeeCode],
     );
     if (existing.length === 0) {
       throw new NotFoundException(`Không tìm thấy nhân viên có mã ${employeeCode}`);
     }
 
+    let companyCode: string | null = null;
     let departmentCode: string | null = null;
-    if (dto.departmentName) {
+    let departmentName: string | null = null;
+    const updateOrganization = dto.companyCode !== undefined || dto.departmentCode !== undefined;
+    if (updateOrganization) {
+      if (!dto.departmentCode && existing[0].MaPhongBan) {
+        throw new BadRequestException('Vui lòng chọn phòng ban của công ty đích.');
+      }
+      const organization = await this.resolveEmployeeOrganization(dto.companyCode, dto.departmentCode);
+      companyCode = organization.companyCode;
+      departmentCode = organization.departmentCode;
+      departmentName = organization.departmentName;
+    } else if (dto.departmentName) {
       departmentCode = await this.resolveDepartment(undefined, dto.departmentName);
     }
 
@@ -441,6 +470,7 @@ export class HrmIntegrationService {
     }
 
     const genderNum = dto.gender ? (dto.gender === 'Nữ' ? 0 : 1) : null;
+    const unifiedDepartment = departmentName ? await this.hasUnifiedDepartmentColumn() : false;
 
     await this.pool.execute(
       `
@@ -448,7 +478,9 @@ export class HrmIntegrationService {
         SET TenNhanVien = COALESCE(?, TenNhanVien),
             GioiTinh = COALESCE(?, GioiTinh),
             NgaySinh = COALESCE(?, NgaySinh),
+            ${updateOrganization ? 'MaCongTy = ?,' : ''}
             MaPhongBan = COALESCE(?, MaPhongBan),
+            ${unifiedDepartment ? 'department = ?,' : ''}
             ChucVu = COALESCE(?, ChucVu),
             DienThoaiLienHe = COALESCE(?, DienThoaiLienHe),
             Email = COALESCE(?, Email),
@@ -464,7 +496,9 @@ export class HrmIntegrationService {
         dto.employeeName?.trim() || null,
         genderNum,
         dto.birthDate || null,
+        ...(updateOrganization ? [companyCode] : []),
         departmentCode || null,
+        ...(unifiedDepartment ? [departmentName] : []),
         dto.title?.trim() ?? null,
         dto.phone?.trim() ?? null,
         dto.email?.trim() ?? null,
@@ -670,13 +704,120 @@ export class HrmIntegrationService {
     return newCode;
   }
 
+  async listCompanies() {
+    const [rows] = await this.pool.execute<RowDataPacket[]>(
+      `SELECT MaCongTy AS companyCode, TenCongTy AS companyName FROM CONGTY ORDER BY TenCongTy, MaCongTy`,
+    );
+    return rows;
+  }
+
   async listDepartments() {
     const [rows] = await this.pool.execute<RowDataPacket[]>(
-      `SELECT MaPhongBan AS departmentCode, TenPhongBan AS departmentName
+      `SELECT MaPhongBan AS departmentCode, TenPhongBan AS departmentName, MaCongTy AS companyCode
        FROM PHONGBAN
        ORDER BY TenPhongBan ASC`,
     );
     return rows;
+  }
+
+  async saveCompany(rawCode: string | undefined, rawName: string | undefined, create: boolean) {
+    const companyCode = this.organizationCode(rawCode, 'Mã công ty');
+    const companyName = this.organizationName(rawName, 'Tên công ty');
+    if (create) {
+      await this.insertOrganizationRow('INSERT INTO CONGTY (MaCongTy, TenCongTy) VALUES (?, ?)', [companyCode, companyName]);
+    } else {
+      const [updated] = await this.pool.execute<ResultSetHeader>(
+        'UPDATE CONGTY SET TenCongTy = ? WHERE MaCongTy = ?', [companyName, companyCode],
+      );
+      if (!updated.affectedRows) throw new NotFoundException('Công ty không tồn tại.');
+    }
+    return { companyCode, companyName };
+  }
+
+  async createOrganizationDepartment(rawCode?: string, rawName?: string, rawCompanyCode?: string) {
+    const departmentCode = this.organizationCode(rawCode, 'Mã phòng ban');
+    const departmentName = this.organizationName(rawName, 'Tên phòng ban');
+    const companyCode = this.organizationCode(rawCompanyCode, 'Mã công ty');
+    await this.resolveEmployeeOrganization(companyCode);
+    const [matches] = await this.pool.execute<RowDataPacket[]>(
+      'SELECT MaPhongBan FROM PHONGBAN WHERE TenPhongBan = ? LIMIT 1', [departmentName],
+    );
+    if (matches.length) throw new ConflictException('Tên phòng ban đã tồn tại trong danh mục dùng chung.');
+    await this.insertOrganizationRow(
+      'INSERT INTO PHONGBAN (MaPhongBan, TenPhongBan, MaCongTy) VALUES (?, ?, ?)',
+      [departmentCode, departmentName, companyCode],
+    );
+    return { departmentCode, departmentName, companyCode };
+  }
+
+  async assignDepartmentCompany(rawCode?: string, rawCompanyCode?: string) {
+    const departmentCode = this.organizationCode(rawCode, 'Mã phòng ban');
+    const companyCode = this.organizationCode(rawCompanyCode, 'Mã công ty');
+    await this.resolveEmployeeOrganization(companyCode);
+    const [updated] = await this.pool.execute<ResultSetHeader>(
+      'UPDATE PHONGBAN SET MaCongTy = ? WHERE MaPhongBan = ? AND (MaCongTy IS NULL OR MaCongTy = ?)',
+      [companyCode, departmentCode, companyCode],
+    );
+    if (!updated.affectedRows) {
+      throw new ConflictException('Phòng ban không tồn tại hoặc đã thuộc một công ty khác.');
+    }
+    return { departmentCode, companyCode };
+  }
+
+  private organizationCode(value: string | undefined, field: string) {
+    const code = typeof value === 'string' ? value.trim() : '';
+    if (!/^[A-Za-z0-9_-]{1,7}$/.test(code)) {
+      throw new BadRequestException(`${field} phải có từ 1 đến 7 ký tự gồm chữ, số, dấu gạch ngang hoặc gạch dưới.`);
+    }
+    return code;
+  }
+
+  private organizationName(value: string | undefined, field: string) {
+    const name = typeof value === 'string' ? value.trim() : '';
+    if (!name || name.length > 50) throw new BadRequestException(`${field} phải có từ 1 đến 50 ký tự.`);
+    return name;
+  }
+
+  private async insertOrganizationRow(sql: string, values: string[]) {
+    try {
+      await this.pool.execute(sql, values);
+    } catch (error) {
+      if (error?.code === 'ER_DUP_ENTRY') throw new ConflictException('Mã hoặc tên tổ chức đã tồn tại.');
+      throw error;
+    }
+  }
+
+  private async hasUnifiedDepartmentColumn() {
+    const [rows] = await this.pool.execute<RowDataPacket[]>(
+      `SELECT 1 FROM information_schema.COLUMNS
+       WHERE TABLE_SCHEMA = DATABASE() AND LOWER(TABLE_NAME) = 'nhanvien' AND COLUMN_NAME = 'department' LIMIT 1`,
+    );
+    return rows.length > 0;
+  }
+
+  private async resolveEmployeeOrganization(company?: string, department?: string) {
+    if ((company != null && typeof company !== 'string') || (department != null && typeof department !== 'string')) {
+      throw new BadRequestException('Mã công ty và mã phòng ban phải là chuỗi.');
+    }
+    const companyCode = company?.trim() || null;
+    const departmentCode = department?.trim() || null;
+    if (!companyCode) {
+      if (departmentCode) throw new BadRequestException('Vui lòng chọn công ty trước khi chọn phòng ban.');
+      return { companyCode, departmentCode, departmentName: null };
+    }
+
+    const [matches] = await this.pool.execute<RowDataPacket[]>(
+      `SELECT ct.MaCongTy AS companyCode, pb.MaPhongBan AS departmentCode, pb.TenPhongBan AS departmentName
+       FROM CONGTY ct
+       LEFT JOIN PHONGBAN pb ON pb.MaCongTy = ct.MaCongTy AND pb.MaPhongBan = ?
+       WHERE ct.MaCongTy = ? LIMIT 1`,
+      [departmentCode, companyCode],
+    );
+    if (!matches.length) throw new BadRequestException('Công ty không tồn tại.');
+    if (departmentCode && !matches[0].departmentCode) {
+      throw new BadRequestException('Phòng ban không thuộc công ty đã chọn.');
+    }
+    return { companyCode: String(matches[0].companyCode), departmentCode: matches[0].departmentCode as string | null, departmentName: matches[0].departmentName as string | null };
   }
 
   getHrmConfig() {
@@ -1163,7 +1304,6 @@ export class HrmIntegrationService {
     let updatedCount = 0;
     let insertedCount = 0;
     let deactivatedCount = 0;
-    const hrmDepartmentCodes = new Set<string>();
 
     const [[minMccRow]] = await this.pool.execute<RowDataPacket[]>(
       `SELECT COALESCE(MIN(MaChamCong), 0) AS minMcc FROM NHANVIEN`,
@@ -1181,9 +1321,6 @@ export class HrmIntegrationService {
           item.departmentCode?.trim() || undefined,
           item.departmentName?.trim() || undefined,
         );
-        if (departmentCode) {
-          hrmDepartmentCodes.add(departmentCode);
-        }
       }
 
       if (item.action === 'SKIP') continue;
@@ -1292,37 +1429,14 @@ export class HrmIntegrationService {
       }
     }
 
-    let prunedDepartmentsCount = 0;
-    if (hrmDepartmentCodes.size > 0) {
-      const keptCodes = Array.from(hrmDepartmentCodes);
-      const placeholders = keptCodes.map(() => '?').join(', ');
-
-      // Gỡ tham chiếu phòng ban cũ (máy chấm công) khỏi nhân viên không thuộc HRM
-      await this.pool.execute(
-        `UPDATE NHANVIEN
-         SET MaPhongBan = NULL
-         WHERE MaPhongBan IS NOT NULL AND MaPhongBan NOT IN (${placeholders})`,
-        keptCodes,
-      );
-
-      // Xóa các phòng ban cũ không có trong danh sách trả về từ HRM
-      const [delResult] = await this.pool.execute<ResultSetHeader>(
-        `DELETE FROM PHONGBAN WHERE MaPhongBan NOT IN (${placeholders})`,
-        keptCodes,
-      );
-      prunedDepartmentsCount = delResult.affectedRows || 0;
-      if (prunedDepartmentsCount > 0) {
-        this.logger.log(`Pruned ${prunedDepartmentsCount} non-HRM departments from PHONGBAN.`);
-      }
-    }
-
+    // A batch contains employees, while PHONGBAN is shared master data for Attendance and DK Request.
     return {
       success: true,
       updatedCount,
       insertedCount,
       deactivatedCount,
-      prunedDepartmentsCount,
-      message: `Đồng bộ DKPharma hoàn tất: Cập nhật ${updatedCount}, Thêm mới ${insertedCount}, Nghỉ việc ${deactivatedCount}${prunedDepartmentsCount > 0 ? `, Đã dọn ${prunedDepartmentsCount} phòng ban cũ` : ''}.`,
+      prunedDepartmentsCount: 0,
+      message: `Đồng bộ DKPharma hoàn tất: Cập nhật ${updatedCount}, Thêm mới ${insertedCount}, Nghỉ việc ${deactivatedCount}.`,
     };
   }
 

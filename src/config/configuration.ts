@@ -27,7 +27,7 @@ export default () => {
         process.env.DATABASE_PASSWORD ??
         process.env.MYSQL_PASSWORD ??
         '',
-      database: process.env.DB_NAME || 'dkdatabase',
+      database: process.env.DB_NAME || process.env.MYSQL_DATABASE || 'dkpharma_db',
     },
     jwt: {
       secret: jwtSecret || 'default_secret_dkrequest_key',

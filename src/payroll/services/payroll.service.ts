@@ -1,13 +1,14 @@
 import {
   BadRequestException,
   ForbiddenException,
+  Inject,
   Injectable,
   Logger,
   NotFoundException,
   OnModuleInit,
 } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
-import { createPool, Pool, PoolOptions, RowDataPacket } from 'mysql2/promise';
+import { Pool, RowDataPacket } from 'mysql2/promise';
+import { MYSQL_POOL } from '../../database/mysql/mysql-pool.module';
 import { AttendanceSummaryService, MonthlyRecordItem, EmployeeDaySummary } from '../../attendance/services/attendance-summary.service';
 import {
   AssessCompetencyDto,
@@ -65,7 +66,6 @@ export const DEFAULT_PAYROLL_SETTINGS: PayrollSettings = {
 
 @Injectable()
 export class PayrollService implements OnModuleInit {
-  private readonly pool: Pool;
   private readonly logger = new Logger(PayrollService.name);
 
   // In-memory cache cho Settings để tối ưu hiệu năng và giảm tải DB
@@ -74,26 +74,9 @@ export class PayrollService implements OnModuleInit {
   private readonly SETTINGS_CACHE_TTL_MS = 60 * 1000; // 1 phút
 
   constructor(
-    configService: ConfigService,
+    @Inject(MYSQL_POOL) private readonly pool: Pool,
     private readonly attendanceSummaryService: AttendanceSummaryService,
-  ) {
-    const mysqlPort = Number.parseInt(
-      configService.get<string>('MYSQL_PORT', '3306'),
-      10,
-    );
-    const options: PoolOptions = {
-      host: configService.get<string>('MYSQL_HOST', '127.0.0.1'),
-      port: Number.isNaN(mysqlPort) ? 3306 : mysqlPort,
-      user: configService.get<string>('MYSQL_USER', 'root'),
-      password: configService.get<string>('MYSQL_PASSWORD', ''),
-      database: configService.get<string>('MYSQL_DATABASE', 'mitacosql'),
-      charset: 'utf8mb4',
-      connectionLimit: 10,
-      dateStrings: true,
-      waitForConnections: true,
-    };
-    this.pool = createPool(options);
-  }
+  ) {}
 
   async onModuleInit() {
     await this.initDatabaseTables();

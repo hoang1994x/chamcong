@@ -19,7 +19,7 @@ function createMariaDbAdapter() {
       process.env.DATABASE_PASSWORD ??
       process.env.MYSQL_PASSWORD ??
       '',
-    database: process.env.DB_NAME || 'dkdatabase',
+    database: process.env.DB_NAME || process.env.MYSQL_DATABASE || 'dkpharma_db',
     connectionLimit: parseInt(process.env.DB_POOL_MAX || '20', 10),
     allowPublicKeyRetrieval: true,
   });
@@ -50,7 +50,7 @@ export class PrismaService
       );
     } catch (error) {
       this.logger.warn(
-        `Prisma Client could not connect to Request DB (${process.env.DB_NAME || 'dkdatabase'}) at startup: ${(error as Error).message}. Attendance endpoints will still operate normally.`,
+        `Prisma Client could not connect to Request DB (${process.env.DB_NAME || process.env.MYSQL_DATABASE || 'dkpharma_db'}) at startup: ${(error as Error).message}. Attendance endpoints will still operate normally.`,
       );
     }
   }

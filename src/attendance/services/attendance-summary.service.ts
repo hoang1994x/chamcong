@@ -1,7 +1,7 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
+import { BadRequestException, Inject, Injectable } from '@nestjs/common';
 import ExcelJS from 'exceljs';
-import { createPool, Pool, PoolOptions, RowDataPacket } from 'mysql2/promise';
+import { Pool, RowDataPacket } from 'mysql2/promise';
+import { MYSQL_POOL } from '../../database/mysql/mysql-pool.module';
 import {
   ApprovedRequestRow,
   RequestIntegrationService,
@@ -132,32 +132,13 @@ export type MonthlyRecordItem = {
 
 @Injectable()
 export class AttendanceSummaryService {
-  private readonly pool: Pool;
   private otTablesReady = false;
 
   constructor(
-    configService: ConfigService,
+    @Inject(MYSQL_POOL) private readonly pool: Pool,
     private readonly requestIntegrationService: RequestIntegrationService,
     private readonly settingsService: AttendanceSettingsService,
-  ) {
-    const mysqlPort = Number.parseInt(
-      configService.get<string>('MYSQL_PORT', '3306'),
-      10,
-    );
-    const options: PoolOptions = {
-      host: configService.get<string>('MYSQL_HOST', '127.0.0.1'),
-      port: Number.isNaN(mysqlPort) ? 3306 : mysqlPort,
-      user: configService.get<string>('MYSQL_USER', 'root'),
-      password: configService.get<string>('MYSQL_PASSWORD', ''),
-      database: configService.get<string>('MYSQL_DATABASE', 'mitacosql'),
-      charset: 'utf8mb4',
-      connectionLimit: 10,
-      dateStrings: true,
-      waitForConnections: true,
-    };
-
-    this.pool = createPool(options);
-  }
+  ) {}
 
   private async ensureOtTables() {
     if (this.otTablesReady) return;

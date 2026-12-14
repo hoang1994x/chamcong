@@ -1,19 +1,18 @@
 import {
   BadRequestException,
   ForbiddenException,
+  Inject,
   Injectable,
   Logger,
   NotFoundException,
 } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
 import { createHash } from 'crypto';
 import {
-  createPool,
   Pool,
-  PoolOptions,
   ResultSetHeader,
   RowDataPacket,
 } from 'mysql2/promise';
+import { MYSQL_POOL } from '../../database/mysql/mysql-pool.module';
 import {
   DailyShiftPlanDto,
   GeneralSettingsDto,
@@ -697,27 +696,9 @@ type AssignmentRow = RowDataPacket & {
 @Injectable()
 export class AttendanceSettingsService {
   private readonly logger = new Logger(AttendanceSettingsService.name);
-  private readonly pool: Pool;
   private initPromise?: Promise<void>;
 
-  constructor(configService: ConfigService) {
-    const mysqlPort = Number.parseInt(
-      configService.get<string>('MYSQL_PORT', '3306'),
-      10,
-    );
-    const options: PoolOptions = {
-      host: configService.get<string>('MYSQL_HOST', '127.0.0.1'),
-      port: Number.isNaN(mysqlPort) ? 3306 : mysqlPort,
-      user: configService.get<string>('MYSQL_USER', 'root'),
-      password: configService.get<string>('MYSQL_PASSWORD', ''),
-      database: configService.get<string>('MYSQL_DATABASE', 'mitacosql'),
-      charset: 'utf8mb4',
-      connectionLimit: 5,
-      dateStrings: true,
-      waitForConnections: true,
-    };
-    this.pool = createPool(options);
-  }
+  constructor(@Inject(MYSQL_POOL) private readonly pool: Pool) {}
 
   // ---------------------------------------------------------------------------
   // Khởi tạo bảng (bảng mới, không đụng tới bảng Mitaco cũ)

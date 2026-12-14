@@ -1,6 +1,7 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { createPool, Pool, PoolOptions, RowDataPacket } from 'mysql2/promise';
+import { Pool, RowDataPacket } from 'mysql2/promise';
+import { MYSQL_POOL } from '../../database/mysql/mysql-pool.module';
 import { PrismaService } from '../../database/prisma/prisma.service';
 import { ApprovedRequestDto } from '../dto/approved-request.dto';
 import {
@@ -38,32 +39,15 @@ export type ApprovedRequestRow = RowDataPacket & {
 @Injectable()
 export class RequestIntegrationService {
   private readonly logger = new Logger(RequestIntegrationService.name);
-  private readonly pool: Pool;
   private readonly configService: ConfigService;
   private isTableInitialized = false;
 
   constructor(
     configService: ConfigService,
+    @Inject(MYSQL_POOL) private readonly pool: Pool,
     private readonly prisma: PrismaService,
   ) {
     this.configService = configService;
-    const mysqlPort = Number.parseInt(
-      configService.get<string>('MYSQL_PORT', '3306'),
-      10,
-    );
-    const options: PoolOptions = {
-      host: configService.get<string>('MYSQL_HOST', '127.0.0.1'),
-      port: Number.isNaN(mysqlPort) ? 3306 : mysqlPort,
-      user: configService.get<string>('MYSQL_USER', 'root'),
-      password: configService.get<string>('MYSQL_PASSWORD', ''),
-      database: configService.get<string>('MYSQL_DATABASE', 'mitacosql'),
-      charset: 'utf8mb4',
-      connectionLimit: 10,
-      dateStrings: true,
-      waitForConnections: true,
-    };
-
-    this.pool = createPool(options);
   }
 
   async ensureTableCreated() {

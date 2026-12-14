@@ -15,7 +15,8 @@ import { PayrollModule } from './payroll/payroll.module';
 import { RequestModule as AttendanceRequestSyncModule } from './request/request.module';
 import { SettingsModule } from './settings/settings.module';
 
-// DK Request Modules (Prisma 7 / MySQL dkdatabase)
+// DK Request Modules (Prisma 7 / MySQL dkpharma_db)
+import { MysqlPoolModule } from './database/mysql/mysql-pool.module';
 import { PrismaModule } from './database/prisma/prisma.module';
 import { AuditModule } from './modules/audit/audit.module';
 import { AuthModule as UnifiedAuthModule } from './modules/auth/auth.module';
@@ -47,6 +48,10 @@ import { WorkflowsModule } from './modules/workflows/workflows.module';
       },
     ]),
 
+    // Core Database Pools (Unified dkpharma_db)
+    MysqlPoolModule,
+    PrismaModule,
+
     // Core Attendance & Payroll
     AttendanceAuthModule,
     AttendanceModule,
@@ -58,7 +63,6 @@ import { WorkflowsModule } from './modules/workflows/workflows.module';
     SettingsModule,
 
     // Core DK Request Platform
-    PrismaModule,
     HealthModule,
     AuditModule,
     UnifiedAuthModule,

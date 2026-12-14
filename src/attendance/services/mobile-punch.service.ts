@@ -1,13 +1,14 @@
 import {
   BadRequestException,
+  Inject,
   Injectable,
   Logger,
   NotFoundException,
 } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { createPool, Pool, PoolOptions, ResultSetHeader, RowDataPacket } from 'mysql2/promise';
+import { Pool, ResultSetHeader, RowDataPacket } from 'mysql2/promise';
+import { MYSQL_POOL } from '../../database/mysql/mysql-pool.module';
 import { MobilePunchDto } from '../dto/mobile-punch.dto';
 import { LocationService } from './location.service';
 import { AttendanceSettingsService } from '../../settings/services/attendance-settings.service';
@@ -53,31 +54,14 @@ type PunchRow = RowDataPacket & {
 @Injectable()
 export class MobilePunchService {
   private readonly logger = new Logger(MobilePunchService.name);
-  private readonly pool: Pool;
   private readonly uploadsDir: string;
   private initPromise?: Promise<void>;
 
   constructor(
-    configService: ConfigService,
+    @Inject(MYSQL_POOL) private readonly pool: Pool,
     private readonly locationService: LocationService,
     private readonly settingsService: AttendanceSettingsService,
   ) {
-    const mysqlPort = Number.parseInt(
-      configService.get<string>('MYSQL_PORT', '3306'),
-      10,
-    );
-    const options: PoolOptions = {
-      host: configService.get<string>('MYSQL_HOST', '127.0.0.1'),
-      port: Number.isNaN(mysqlPort) ? 3306 : mysqlPort,
-      user: configService.get<string>('MYSQL_USER', 'root'),
-      password: configService.get<string>('MYSQL_PASSWORD', ''),
-      database: configService.get<string>('MYSQL_DATABASE', 'mitacosql'),
-      charset: 'utf8mb4',
-      connectionLimit: 5,
-      dateStrings: true,
-      waitForConnections: true,
-    };
-    this.pool = createPool(options);
     this.uploadsDir = join(process.cwd(), 'public', 'uploads', 'punches');
   }
 

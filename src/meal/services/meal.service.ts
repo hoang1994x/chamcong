@@ -1,7 +1,8 @@
-import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
+import { Inject, Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { createPool, Pool, PoolOptions, ResultSetHeader, RowDataPacket } from 'mysql2/promise';
+import { Pool, ResultSetHeader, RowDataPacket } from 'mysql2/promise';
 import * as ExcelJS from 'exceljs';
+import { MYSQL_POOL } from '../../database/mysql/mysql-pool.module';
 import { AttendanceSummaryService } from '../../attendance/services/attendance-summary.service';
 import { AttendanceSyncService } from '../../attendance/services/attendance-sync.service';
 
@@ -79,13 +80,13 @@ function getWeekdayLabel(year: number, month: number, day: number): string {
 @Injectable()
 export class MealService implements OnModuleInit {
   private readonly logger = new Logger(MealService.name);
-  private readonly pool: Pool;
   private readonly mealCutoffTime: string;
   private readonly mealCutoffSeconds: number;
   private initPromise?: Promise<void>;
 
   constructor(
     configService: ConfigService,
+    @Inject(MYSQL_POOL) private readonly pool: Pool,
     private readonly attendanceSummaryService: AttendanceSummaryService,
     private readonly attendanceSyncService: AttendanceSyncService,
   ) {
@@ -93,20 +94,6 @@ export class MealService implements OnModuleInit {
     const parsedCutoff = this.parseTimeToSeconds(rawCutoff);
     this.mealCutoffTime = parsedCutoff !== null ? rawCutoff : '09:00';
     this.mealCutoffSeconds = parsedCutoff !== null ? parsedCutoff : 9 * 3600;
-
-    const mysqlPort = Number.parseInt(configService.get<string>('MYSQL_PORT', '3306'), 10);
-    const options: PoolOptions = {
-      host: configService.get<string>('MYSQL_HOST', '127.0.0.1'),
-      port: Number.isNaN(mysqlPort) ? 3306 : mysqlPort,
-      user: configService.get<string>('MYSQL_USER', 'root'),
-      password: configService.get<string>('MYSQL_PASSWORD', ''),
-      database: configService.get<string>('MYSQL_DATABASE', 'mitacosql'),
-      charset: 'utf8mb4',
-      connectionLimit: 10,
-      dateStrings: true,
-      waitForConnections: true,
-    };
-    this.pool = createPool(options);
   }
 
   onModuleInit() {
