@@ -161,10 +161,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     (moduleKey: string): string[] | null => {
       const scope = getDataScope(moduleKey);
       if (scope === 'all') return null;
-      if (scope === 'department') return getAllowedDepartments();
+      if (scope === 'company') {
+        if (Array.isArray(user?.companyDepartments) && user.companyDepartments.length > 0) {
+          return user.companyDepartments;
+        }
+        return getAllowedDepartments();
+      }
+      if (scope === 'org_tree') return getAllowedDepartments();
+      if (scope === 'department') {
+        return user?.departmentName ? [user.departmentName] : getAllowedDepartments();
+      }
       return [];
     },
-    [getDataScope, getAllowedDepartments],
+    [getDataScope, getAllowedDepartments, user?.companyDepartments, user?.departmentName],
   );
 
   const login = useCallback((profile: User, accessToken: string | null = null) => {

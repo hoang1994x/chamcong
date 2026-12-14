@@ -315,10 +315,14 @@ export default function PermissionsTab({
               <Badge variant="secondary" className="bg-accent text-accent-foreground">
                 Phạm vi mặc định:{' '}
                 {selectedRoleObj.dataScope === 'all'
-                  ? 'Toàn công ty'
-                  : selectedRoleObj.dataScope === 'department'
-                    ? 'Phòng ban'
-                    : 'Cá nhân'}
+                  ? 'Toàn Tập đoàn (8 Công ty)'
+                  : selectedRoleObj.dataScope === 'company'
+                    ? 'Trong Công ty thành viên'
+                    : selectedRoleObj.dataScope === 'org_tree'
+                      ? 'Nhánh quản lý (+ kiêm nhiệm)'
+                      : selectedRoleObj.dataScope === 'department'
+                        ? 'Phòng ban trực tiếp'
+                        : 'Chỉ bản thân'}
               </Badge>
             </div>
             <div className="mt-1 text-xs text-muted-foreground">
@@ -454,16 +458,18 @@ export default function PermissionsTab({
                   <TableCell className="px-3 text-center">
                     <NativeSelect
                       aria-label={`Phạm vi dữ liệu cho ${mod.label}`}
-                      className="h-8 min-w-[120px] py-1 text-xs"
+                      className="h-8 min-w-[165px] py-1 text-xs"
                       disabled={isAdminRole || isProtectedRole || !perm.view}
                       value={isAdminRole ? 'all' : perm.scope || 'self'}
                       onChange={(e) =>
                         toggleModulePerm(mod.key, 'scope', e.target.value as DataScope)
                       }
                     >
-                      <option value="self">Cá nhân</option>
-                      <option value="department">Phòng ban</option>
-                      <option value="all">Toàn công ty</option>
+                      <option value="self">Chỉ bản thân</option>
+                      <option value="department">Phòng ban trực tiếp</option>
+                      <option value="org_tree">Nhánh quản lý (+ kiêm nhiệm)</option>
+                      <option value="company">Trong Công ty thành viên</option>
+                      <option value="all">Toàn Tập đoàn (Tất cả Cty)</option>
                     </NativeSelect>
                   </TableCell>
 

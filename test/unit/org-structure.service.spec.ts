@@ -336,7 +336,11 @@ describe('OrgStructureService (Approval Simulation & Dual-Hat)', () => {
         ],
       ])
       // 5th query: enclosing companies of /1/4/
-      .mockResolvedValueOnce([[{ code: 'CT00001' }]]);
+      .mockResolvedValueOnce([[{ code: 'CT00001' }]])
+      // 6th query: nearest company for primary position (/1/32/2/) -> CT_1
+      .mockResolvedValueOnce([[{ id: 32, code: 'CT_1', tree_path: '/1/32/' }]])
+      // 7th query: all departments inside CT_1
+      .mockResolvedValueOnce([[{ name: 'Khối Sản Xuất', unit_type: 'DIVISION' }, { name: 'PX1', unit_type: 'DEPARTMENT' }]]);
 
     const scope = await service.getUserOrgAuthorizationScope('TPKT01');
 

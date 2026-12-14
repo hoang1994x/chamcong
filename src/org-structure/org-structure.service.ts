@@ -822,6 +822,7 @@ export class OrgStructureService {
     derivedRole: 'employee' | 'manager' | 'director' | null;
     highestRankOrder: number | null;
     allowedDepartments: string[];
+    companyDepartments: string[];
     managedOrgUnitIds: number[];
     managedCompanyCodes: string[];
     activePositions: Array<{
@@ -843,6 +844,7 @@ export class OrgStructureService {
         derivedRole: null,
         highestRankOrder: null,
         allowedDepartments: [],
+        companyDepartments: [],
         managedOrgUnitIds: [],
         managedCompanyCodes: [],
         activePositions: [],
@@ -873,6 +875,7 @@ export class OrgStructureService {
         derivedRole: null,
         highestRankOrder: null,
         allowedDepartments: [],
+        companyDepartments: [],
         managedOrgUnitIds: [],
         managedCompanyCodes: [],
         activePositions: [],
@@ -941,10 +944,39 @@ export class OrgStructureService {
       }
     }
 
+    // Also collect all departments inside the user's enclosing COMPANY(s) for DataScope = 'company'
+    const companyDeptNames = new Set<string>();
+    const primaryTreePath = String(rows[0].tree_path || `/${rows[0].org_unit_id}/`);
+    const primaryAncestors = primaryTreePath
+      .split('/')
+      .filter(Boolean)
+      .map(Number)
+      .filter((n) => !Number.isNaN(n));
+    if (primaryAncestors.length > 0) {
+      const [nearestComp] = await this.pool.query<RowDataPacket[]>(
+        `SELECT id, code, tree_path FROM org_units
+         WHERE id IN (?) AND unit_type = 'COMPANY' AND is_active = 1
+         ORDER BY tree_level DESC LIMIT 1`,
+        [primaryAncestors],
+      );
+      if (nearestComp[0]) {
+        managedCompanyCodes.add(String(nearestComp[0].code));
+        const [compUnits] = await this.pool.query<RowDataPacket[]>(
+          `SELECT name, unit_type FROM org_units
+           WHERE is_active = 1 AND tree_path LIKE ? AND unit_type NOT IN ('GROUP','COMPANY')`,
+          [`${nearestComp[0].tree_path}%`],
+        );
+        for (const cu of compUnits) {
+          companyDeptNames.add(String(cu.name).trim());
+        }
+      }
+    }
+
     return {
       derivedRole,
       highestRankOrder,
       allowedDepartments: Array.from(allowedDeptNames),
+      companyDepartments: Array.from(companyDeptNames),
       managedOrgUnitIds: Array.from(managedUnitIds),
       managedCompanyCodes: Array.from(managedCompanyCodes),
       activePositions,

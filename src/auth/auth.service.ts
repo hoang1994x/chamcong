@@ -12,6 +12,7 @@ export interface AuthUserProfile {
   title: string;
   role: 'employee' | 'manager' | 'hr' | 'director' | 'admin';
   allowedDepartments?: string[];
+  companyDepartments?: string[];
   managedOrgUnitIds?: number[];
   managedCompanyCodes?: string[];
   highestRankOrder?: number | null;
@@ -218,6 +219,7 @@ export class AuthService {
     // Phân quyền tự động theo Cơ cấu Tổ chức VIP (bao gồm cả vị trí Chính thức & Kiêm nhiệm)
     let managedOrgUnitIds: number[] = [];
     let managedCompanyCodes: string[] = [];
+    let companyDepartments: string[] = [];
     let highestRankOrder: number | null = null;
     let activePositions: AuthUserProfile['activePositions'] = [];
     if (this.orgService && resolvedCode) {
@@ -225,6 +227,7 @@ export class AuthService {
         const orgScope = await this.orgService.getUserOrgAuthorizationScope(resolvedCode);
         managedOrgUnitIds = orgScope.managedOrgUnitIds;
         managedCompanyCodes = orgScope.managedCompanyCodes;
+        companyDepartments = orgScope.companyDepartments;
         highestRankOrder = orgScope.highestRankOrder;
         activePositions = orgScope.activePositions;
 
@@ -292,6 +295,7 @@ export class AuthService {
       title: matchedEmp?.title || hrmUserData?.title || hrmUserData?.position || hrmUserData?.positionName || '',
       role,
       allowedDepartments,
+      companyDepartments,
       managedOrgUnitIds,
       managedCompanyCodes,
       highestRankOrder,

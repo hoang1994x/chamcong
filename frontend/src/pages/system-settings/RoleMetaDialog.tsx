@@ -108,11 +108,17 @@ export default function RoleMetaDialog({
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent position="popper">
-                    <SelectItem value="self">Cá nhân (Chỉ dữ liệu bản thân)</SelectItem>
+                    <SelectItem value="self">Chỉ bản thân (Dữ liệu cá nhân)</SelectItem>
                     <SelectItem value="department">
-                      Phòng ban (Nhân sự thuộc bộ phận quản lý)
+                      Phòng ban trực tiếp (Bộ phận chính đang công tác)
                     </SelectItem>
-                    <SelectItem value="all">Toàn công ty</SelectItem>
+                    <SelectItem value="org_tree">
+                      Nhánh đơn vị quản lý (Toàn bộ cây con + Kiêm nhiệm)
+                    </SelectItem>
+                    <SelectItem value="company">
+                      Trong Công ty thành viên (VD: riêng DKP, DKG, DKSG...)
+                    </SelectItem>
+                    <SelectItem value="all">Toàn Tập đoàn (Tất cả Công ty)</SelectItem>
                   </SelectContent>
                 </Select>
               </div>

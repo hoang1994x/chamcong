@@ -21,7 +21,15 @@ import {
   WorkShiftDto,
 } from '../dto/attendance-settings.dto';
 
-export type DataScope = 'self' | 'department' | 'all';
+export type DataScope = 'self' | 'department' | 'org_tree' | 'company' | 'all';
+
+const VALID_DATA_SCOPES: ReadonlySet<DataScope> = new Set([
+  'self',
+  'department',
+  'org_tree',
+  'company',
+  'all',
+]);
 
 export type RoleModulePermission = {
   view: boolean;
@@ -258,11 +266,62 @@ export const RBAC_MODULES: RbacModuleDef[] = [
   },
   {
     key: 'employees',
-    label: 'Hồ sơ Nhân viên & Phòng ban',
+    label: 'Hồ sơ Nhân viên & Hồ sơ 360°',
     group: 'Quản lý chấm công & Lương',
-    description: 'Quản lý danh sách nhân sự, gán mã máy, đồng bộ DKPharma & máy CC',
+    description: 'Quản lý danh sách nhân sự, gán mã máy, hồ sơ 360°, hợp đồng & giấy tờ số hóa',
     paths: ['/nhan-vien'],
     actions: ['view', 'create', 'edit', 'delete', 'export'],
+  },
+  {
+    key: 'org_structure',
+    label: 'Cơ cấu Tổ chức (VIP)',
+    group: 'Quản trị Tổ chức & Tuyển dụng',
+    description: 'Quản trị cây Công ty → Chi nhánh/Nhà máy → Khối → Phòng → Tổ/Nhóm, vị trí, kiêm nhiệm & khung P2',
+    paths: ['/co-cau-to-chuc'],
+    actions: ['view', 'create', 'edit', 'delete'],
+  },
+  {
+    key: 'recruitment',
+    label: 'Tuyển dụng (ATS), CV & Thử việc',
+    group: 'Quản trị Tổ chức & Tuyển dụng',
+    description: 'Đồng bộ Đề nghị tuyển dụng từ Request, quản lý CV, phỏng vấn chấm P2 và đánh giá thử việc',
+    paths: ['/tuyen-dung'],
+    actions: ['view', 'create', 'edit', 'delete', 'approve'],
+  },
+  {
+    key: 'recruitment.candidates',
+    parentKey: 'recruitment',
+    label: '↳ Tuyển dụng: Quản lý CV & Pass CV',
+    group: 'Quản trị Tổ chức & Tuyển dụng',
+    description: 'Upload CV ứng viên, sàng lọc, Pass CV hẹn phỏng vấn và tiếp nhận thành hồ sơ thử việc',
+    paths: ['/tuyen-dung'],
+    actions: ['view', 'create', 'edit', 'delete'],
+  },
+  {
+    key: 'recruitment.interviews',
+    parentKey: 'recruitment',
+    label: '↳ Tuyển dụng: Phỏng vấn trực tiếp & Chấm P2',
+    group: 'Quản trị Tổ chức & Tuyển dụng',
+    description: 'Xem JD, CV và chấm bảng năng lực P2 sơ bộ trực tiếp trên app lúc phỏng vấn',
+    paths: ['/tuyen-dung'],
+    actions: ['view', 'edit', 'approve'],
+  },
+  {
+    key: 'recruitment.probation',
+    parentKey: 'recruitment',
+    label: '↳ Tuyển dụng: Đánh giá Kết quả Thử việc',
+    group: 'Quản trị Tổ chức & Tuyển dụng',
+    description: 'Theo dõi hạn thử việc, chấm điểm 4 tiêu chí và chốt chuyển Chính thức / Gia hạn',
+    paths: ['/tuyen-dung'],
+    actions: ['view', 'edit', 'approve'],
+  },
+  {
+    key: 'reports_center',
+    label: 'Trung tâm Báo cáo Tổng hợp',
+    group: 'Quản trị Tổ chức & Tuyển dụng',
+    description: 'Xem tập trung toàn bộ báo cáo Tổ chức, Tuyển dụng, Thử việc, Chấm công, Công ăn & Thuế',
+    paths: ['/bao-cao'],
+    actions: ['view', 'export'],
   },
   {
     key: 'devices',
@@ -482,6 +541,9 @@ function buildDefaultRolesSeed() {
         gross_net: makePerm(true, { scope: 'self' }),
         raw_logs: makePerm(false),
         employees: makePerm(false),
+        org_structure: makePerm(false),
+        recruitment: makePerm(false),
+        reports_center: makePerm(false),
         devices: makePerm(false),
         system_settings: makePerm(false),
       },
@@ -489,28 +551,31 @@ function buildDefaultRolesSeed() {
     {
       roleKey: 'manager',
       label: 'Quản lý / Trưởng phòng',
-      description: 'Theo dõi công, xếp ca, duyệt đơn và đánh giá nhân sự trong phòng ban',
-      dataScope: 'department' as DataScope,
+      description: 'Theo dõi công, xếp ca, phỏng vấn P2, thử việc & duyệt đơn trong nhánh đơn vị quản lý (+ kiêm nhiệm)',
+      dataScope: 'org_tree' as DataScope,
       isSystem: 1,
       color: '#1d4ed8',
       bgColor: '#eff6ff',
       sortOrder: 2,
       permissions: {
-        dashboard: makePerm(true, { export: true, scope: 'department' }),
+        dashboard: makePerm(true, { export: true, scope: 'org_tree' }),
         mobile_punch: makePerm(true, { create: true, scope: 'self' }),
         my_attendance: makePerm(true, { export: true, scope: 'self' }),
-        requests: makePerm(true, { create: true, edit: true, approve: true, scope: 'department' }),
-        attendance_board: makePerm(true, { export: true, scope: 'department' }),
-        meal_attendance: makePerm(true, { export: true, scope: 'department' }),
-        daily_shift_plan: makePerm(true, { create: true, edit: true, delete: true, export: true, scope: 'department' }),
+        requests: makePerm(true, { create: true, edit: true, approve: true, scope: 'org_tree' }),
+        attendance_board: makePerm(true, { export: true, scope: 'org_tree' }),
+        meal_attendance: makePerm(true, { export: true, scope: 'org_tree' }),
+        daily_shift_plan: makePerm(true, { create: true, edit: true, delete: true, export: true, scope: 'org_tree' }),
         payroll: makePerm(false),
-        salary_grade_p2: makePerm(true, { create: true, edit: true, scope: 'department' }),
+        salary_grade_p2: makePerm(true, { create: true, edit: true, scope: 'org_tree' }),
         tax_report: makePerm(false),
         gross_net: makePerm(true, { scope: 'self' }),
         raw_logs: makePerm(false),
         employees: makePerm(false),
+        org_structure: makePerm(true, { scope: 'org_tree' }),
+        recruitment: makePerm(true, { create: true, edit: true, approve: true, scope: 'org_tree' }),
+        reports_center: makePerm(true, { export: true, scope: 'org_tree' }),
         devices: makePerm(false),
-        system_settings: makePerm(true, { scope: 'department' }),
+        system_settings: makePerm(true, { scope: 'org_tree' }),
       },
     },
     {
@@ -536,6 +601,9 @@ function buildDefaultRolesSeed() {
         gross_net: makePerm(true, { scope: 'all' }),
         raw_logs: makePerm(true, { export: true, scope: 'all' }),
         employees: makePerm(true, { create: true, edit: true, delete: true, export: true, scope: 'all' }),
+        org_structure: makePerm(true, { create: true, edit: true, delete: true, scope: 'all' }),
+        recruitment: makePerm(true, { create: true, edit: true, delete: true, approve: true, scope: 'all' }),
+        reports_center: makePerm(true, { export: true, scope: 'all' }),
         devices: makePerm(true, { scope: 'all' }),
         system_settings: makePerm(true, { create: true, edit: true, approve: true, scope: 'all' }),
       },
@@ -563,6 +631,9 @@ function buildDefaultRolesSeed() {
         gross_net: makePerm(true, { scope: 'all' }),
         raw_logs: makePerm(false),
         employees: makePerm(false),
+        org_structure: makePerm(true, { edit: true, scope: 'all' }),
+        recruitment: makePerm(true, { approve: true, scope: 'all' }),
+        reports_center: makePerm(true, { export: true, scope: 'all' }),
         devices: makePerm(false),
         system_settings: makePerm(true, { scope: 'all' }),
       },
@@ -1295,7 +1366,12 @@ export class AttendanceSettingsService {
         } else if (mod.parentKey && permissions[mod.parentKey]) {
           permissions[mod.key] = { ...permissions[mod.parentKey] };
         } else {
-          permissions[mod.key] = makePerm(false, { scope: fallbackScope });
+          // Kế thừa quyền mặc định từ seed nếu là module mới được bổ sung vào hệ thống
+          const seedRole = buildDefaultRolesSeed().find((sr) => sr.roleKey === roleKey);
+          const seedPerm = (seedRole?.permissions as Record<string, RoleModulePermission> | undefined)?.[mod.key];
+          permissions[mod.key] = seedPerm
+            ? { ...seedPerm }
+            : makePerm(false, { scope: fallbackScope });
         }
       }
 
@@ -1336,9 +1412,7 @@ export class AttendanceSettingsService {
     }
 
     const defaultScope: DataScope =
-      dto.dataScope === 'all' || dto.dataScope === 'department' || dto.dataScope === 'self'
-        ? dto.dataScope
-        : 'self';
+      dto.dataScope && VALID_DATA_SCOPES.has(dto.dataScope) ? dto.dataScope : 'self';
 
     const normalizedPerms: Record<string, RoleModulePermission> = {};
     for (const m of RBAC_MODULES) {
@@ -1349,10 +1423,7 @@ export class AttendanceSettingsService {
         delete: Boolean(p.delete),
         approve: Boolean(p.approve),
         export: Boolean(p.export),
-        scope:
-          p.scope === 'all' || p.scope === 'department' || p.scope === 'self'
-            ? p.scope
-            : defaultScope,
+        scope: p.scope && VALID_DATA_SCOPES.has(p.scope) ? p.scope : defaultScope,
       });
     }
 

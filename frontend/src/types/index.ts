@@ -1,7 +1,7 @@
 export type BuiltinRoleKey = 'employee' | 'manager' | 'hr' | 'director' | 'admin';
 export type RoleKey = BuiltinRoleKey | (string & {});
 
-export type DataScope = 'self' | 'department' | 'all';
+export type DataScope = 'self' | 'department' | 'org_tree' | 'company' | 'all';
 
 export type PermissionAction = 'view' | 'create' | 'edit' | 'delete' | 'approve' | 'export';
 
@@ -49,6 +49,7 @@ export interface User {
   machineUserId?: number | string | null;
   departmentName?: string;
   allowedDepartments?: string[] | string | null;
+  companyDepartments?: string[];
   managedOrgUnitIds?: number[];
   managedCompanyCodes?: string[];
   highestRankOrder?: number | null;
