@@ -1,10 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  Award,
   Briefcase,
+  Calendar,
   CheckCircle2,
   ClipboardCheck,
   ExternalLink,
   FileText,
+  MapPin,
   Plus,
   RefreshCw,
   Search,
@@ -13,6 +16,7 @@ import {
   UserPlus,
 } from 'lucide-react';
 import { API_HOST } from '../api';
+import LiveInterviewModal from '../components/LiveInterviewModal';
 import PageHeader from '../components/PageHeader';
 import { Badge } from '../components/ui/badge';
 import { Button } from '../components/ui/button';
@@ -143,6 +147,21 @@ export default function RecruitmentPage() {
   const [probDialogOpen, setProbDialogOpen] = useState(false);
   const [probTarget, setProbTarget] = useState<ProbationRecord | null>(null);
   const [savingProb, setSavingProb] = useState(false);
+
+  // Pass CV -> Schedule Direct Interview modal
+  const [passCvDialogOpen, setPassCvDialogOpen] = useState(false);
+  const [passCvTarget, setPassCvTarget] = useState<CandidateRecord | null>(null);
+  const [savingPassCv, setSavingPassCv] = useState(false);
+  const [passCvForm, setPassCvForm] = useState({
+    interviewDate: new Date(Date.now() + 86_400_000).toISOString().slice(0, 16),
+    interviewLocation: 'Phòng họp Công ty / Nhà máy',
+    interviewerUserId: '',
+    jobDescription: '',
+    interviewNotes: '',
+  });
+
+  // Live Paperless Interview + Preliminary P2 Scorecard modal
+  const [liveInterviewTarget, setLiveInterviewTarget] = useState<CandidateRecord | null>(null);
   const [probForm, setProbForm] = useState({
     scoreProfessional: '80',
     scoreAttitude: '85',
@@ -405,6 +424,63 @@ export default function RecruitmentPage() {
     }
   };
 
+  const openPassCvDialog = (c: CandidateRecord) => {
+    setPassCvTarget(c);
+    setPassCvForm({
+      interviewDate: c.interviewDate
+        ? c.interviewDate.slice(0, 16)
+        : new Date(Date.now() + 86_400_000).toISOString().slice(0, 16),
+      interviewLocation: c.interviewLocation || 'Phòng họp Công ty / Nhà máy',
+      interviewerUserId: c.interviewerUserId != null ? String(c.interviewerUserId) : '',
+      jobDescription: c.jobDescription || '',
+      interviewNotes: c.interviewNotes || '',
+    });
+    setPassCvDialogOpen(true);
+  };
+
+  const handlePassCvSchedule = async () => {
+    if (!passCvTarget || !passCvForm.interviewDate) {
+      showToast('Vui lòng chọn ngày giờ hẹn phỏng vấn trực tiếp.', 'error');
+      return;
+    }
+    setSavingPassCv(true);
+    try {
+      await hrLifecycleApi.passCvAndScheduleInterview(passCvTarget.id, {
+        interviewDate: passCvForm.interviewDate.replace('T', ' ') + ':00',
+        interviewLocation: passCvForm.interviewLocation.trim() || null,
+        interviewerUserId: passCvForm.interviewerUserId ? Number(passCvForm.interviewerUserId) : null,
+        jobDescription: passCvForm.jobDescription.trim() || null,
+        interviewNotes: passCvForm.interviewNotes.trim() || null,
+      });
+      showToast(`Đã Pass CV & hẹn phỏng vấn trực tiếp cho ${passCvTarget.fullName}!`, 'success');
+      setPassCvDialogOpen(false);
+      setActiveTab('interviews');
+      await loadAll();
+    } catch (err: any) {
+      showToast(err?.message || 'Không thể hẹn phỏng vấn.', 'error');
+    } finally {
+      setSavingPassCv(false);
+    }
+  };
+
+  // Unique active managers/position holders for Interviewer selector
+  const interviewerOptions = useMemo(() => {
+    const map = new Map<number, { userId: number; name: string; title: string }>();
+    for (const p of positions) {
+      for (const a of p.assignees) {
+        if (a.userId != null && !map.has(a.userId)) {
+          map.set(a.userId, { userId: a.userId, name: a.employeeName, title: p.title });
+        }
+      }
+    }
+    return Array.from(map.values()).sort((a, b) => a.name.localeCompare(b.name, 'vi'));
+  }, [positions]);
+
+  const interviewCandidates = useMemo(
+    () => candidates.filter((c) => c.stage === 'INTERVIEW' || c.stage === 'OFFER'),
+    [candidates],
+  );
+
   const inProgressProbations = probations.filter((p) => p.result === 'IN_PROGRESS').length;
 
   return (
@@ -467,6 +543,10 @@ export default function RecruitmentPage() {
           <TabsTrigger value="candidates" className="gap-1.5">
             <FileText className="size-4" />
             Quản lý CV Ứng viên ({candidates.length})
+          </TabsTrigger>
+          <TabsTrigger value="interviews" className="gap-1.5">
+            <Award className="size-4" />
+            Phỏng vấn trực tiếp & Chấm P2 ({interviewCandidates.length})
           </TabsTrigger>
           <TabsTrigger value="probations" className="gap-1.5">
             <ClipboardCheck className="size-4" />
@@ -669,10 +749,31 @@ export default function RecruitmentPage() {
                         )}
                       </TableCell>
                       <TableCell className="text-right">
-                        <div className="inline-flex items-center gap-1.5">
+                        <div className="inline-flex flex-wrap justify-end items-center gap-1.5">
                           {canManage && (
                             <Button size="sm" variant="outline" onClick={() => openEditCandidate(c)}>
-                              Cập nhật
+                              Sửa
+                            </Button>
+                          )}
+                          {canManage && (c.stage === 'NEW' || c.stage === 'SCREENING') && (
+                            <Button
+                              size="sm"
+                              className="bg-indigo-600 text-white hover:bg-indigo-700"
+                              onClick={() => openPassCvDialog(c)}
+                            >
+                              <Calendar className="size-3.5 mr-1" />
+                              Pass CV & Hẹn PV
+                            </Button>
+                          )}
+                          {canManage && (c.stage === 'INTERVIEW' || c.stage === 'OFFER') && (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="border-primary/40 text-primary hover:bg-primary/10"
+                              onClick={() => setLiveInterviewTarget(c)}
+                            >
+                              <Award className="size-3.5 mr-1" />
+                              Chấm P2 PV
                             </Button>
                           )}
                           {canConvert && !c.convertedEmployeeCode && c.stage !== 'REJECTED' && (
@@ -683,6 +784,112 @@ export default function RecruitmentPage() {
                             >
                               <UserPlus className="size-3.5 mr-1" />
                               Pass PV → Hồ sơ
+                            </Button>
+                          )}
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  ))
+                )}
+              </TableBody>
+            </Table>
+          </div>
+        </TabsContent>
+
+        {/* TAB 2.5: Direct Interview & Preliminary P2 Scorecard */}
+        <TabsContent value="interviews">
+          <div className="overflow-x-auto rounded-xl border border-border bg-card">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Ứng viên & CV</TableHead>
+                  <TableHead>Vị trí & Mô tả công việc (JD)</TableHead>
+                  <TableHead>Lịch hẹn & Người phỏng vấn</TableHead>
+                  <TableHead>Kết quả P2 sơ bộ</TableHead>
+                  <TableHead className="text-right">Phỏng vấn trực tiếp</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {interviewCandidates.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={5} className="py-10 text-center text-muted-foreground">
+                      Chưa có ứng viên nào được hẹn phỏng vấn trực tiếp. Hãy bấm <strong>"Pass CV & Hẹn PV"</strong> ở tab Quản lý CV Ứng viên.
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  interviewCandidates.map((c) => (
+                    <TableRow key={c.id}>
+                      <TableCell>
+                        <div className="font-semibold text-foreground">{c.fullName}</div>
+                        <div className="mt-0.5 flex items-center gap-2 text-xs text-muted-foreground">
+                          <code>{c.candidateCode}</code>
+                          {c.cvFileUrl && (
+                            <a
+                              href={`${API_HOST}${c.cvFileUrl}`}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="inline-flex items-center gap-1 text-primary hover:underline"
+                            >
+                              <ExternalLink className="size-3" /> CV
+                            </a>
+                          )}
+                        </div>
+                      </TableCell>
+                      <TableCell className="max-w-xs">
+                        <div className="text-sm font-medium">{c.appliedPositionTitle || '—'}</div>
+                        <div className="mt-0.5 line-clamp-2 text-xs text-muted-foreground">
+                          {c.jobDescription || 'Chưa có mô tả công việc chi tiết'}
+                        </div>
+                      </TableCell>
+                      <TableCell className="text-xs space-y-0.5">
+                        <div className="flex items-center gap-1 font-medium text-foreground">
+                          <Calendar className="size-3.5 text-primary" />
+                          {c.interviewDate ? c.interviewDate.slice(0, 16).replace('T', ' ') : 'Chưa đặt giờ'}
+                        </div>
+                        {c.interviewLocation && (
+                          <div className="flex items-center gap-1 text-muted-foreground">
+                            <MapPin className="size-3" /> {c.interviewLocation}
+                          </div>
+                        )}
+                        {c.interviewerName && (
+                          <div className="text-muted-foreground">Người PV: {c.interviewerName}</div>
+                        )}
+                      </TableCell>
+                      <TableCell>
+                        {c.p2PreliminaryScores ? (
+                          <div className="space-y-1">
+                            <Badge className="bg-primary/10 text-primary hover:bg-primary/10">
+                              P2 TB: {c.p2PreliminaryScores.averageLevel}/5.0 ({c.p2PreliminaryScores.totalScore}/100)
+                            </Badge>
+                            {c.p2PreliminaryScores.recommendedP2Level && (
+                              <div className="text-xs text-muted-foreground">
+                                Đề xuất: {c.p2PreliminaryScores.recommendedP2Level}
+                              </div>
+                            )}
+                          </div>
+                        ) : (
+                          <Badge variant="outline" className="text-amber-700 border-amber-300 bg-amber-50">
+                            Chưa chấm P2
+                          </Badge>
+                        )}
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <div className="inline-flex items-center gap-1.5">
+                          <Button
+                            size="sm"
+                            onClick={() => setLiveInterviewTarget(c)}
+                          >
+                            <Award className="size-3.5 mr-1" />
+                            Mở phòng PV & Chấm P2
+                          </Button>
+                          {canConvert && c.stage === 'OFFER' && !c.convertedEmployeeCode && (
+                            <Button
+                              size="sm"
+                              className="bg-emerald-600 text-white hover:bg-emerald-700"
+                              onClick={() => openConvertDialog(c)}
+                            >
+                              <UserPlus className="size-3.5 mr-1" />
+                              Tiếp nhận
                             </Button>
                           )}
                         </div>
@@ -1221,6 +1428,90 @@ export default function RecruitmentPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      {/* Dialog: Pass CV -> Schedule Direct Interview */}
+      <Dialog open={passCvDialogOpen} onOpenChange={setPassCvDialogOpen}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-indigo-700">
+              <Calendar className="size-5" />
+              Pass CV & Hẹn Phỏng vấn Trực tiếp
+            </DialogTitle>
+            <DialogDescription>
+              Ứng viên: <strong>{passCvTarget?.fullName}</strong> — Vị trí:{' '}
+              <strong>{passCvTarget?.appliedPositionTitle || '—'}</strong>
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="grid gap-3 py-2">
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <Label>Ngày giờ phỏng vấn *</Label>
+                <Input
+                  type="datetime-local"
+                  value={passCvForm.interviewDate}
+                  onChange={(e) => setPassCvForm({ ...passCvForm, interviewDate: e.target.value })}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label>Quản lý phỏng vấn trực tiếp</Label>
+                <NativeSelect
+                  value={passCvForm.interviewerUserId}
+                  onChange={(e) => setPassCvForm({ ...passCvForm, interviewerUserId: e.target.value })}
+                >
+                  <option value="">— Chọn người phỏng vấn —</option>
+                  {interviewerOptions.map((u) => (
+                    <option key={u.userId} value={u.userId}>
+                      {u.name} ({u.title})
+                    </option>
+                  ))}
+                </NativeSelect>
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label>Địa điểm / Phòng họp / Link Google Meet</Label>
+              <Input
+                value={passCvForm.interviewLocation}
+                onChange={(e) => setPassCvForm({ ...passCvForm, interviewLocation: e.target.value })}
+                placeholder="VD: Phòng họp tầng 2 Nhà máy / Link Meet..."
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label>Mô tả công việc (JD) hiển thị cho Quản lý lúc phỏng vấn</Label>
+              <Textarea
+                rows={4}
+                value={passCvForm.jobDescription}
+                onChange={(e) => setPassCvForm({ ...passCvForm, jobDescription: e.target.value })}
+                placeholder="Tự động lấy từ Đề nghị tuyển dụng (nếu có). Bạn có thể dán/bổ sung JD tại đây để Quản lý đọc trực tiếp trên app không cần in giấy..."
+              />
+            </div>
+          </div>
+
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setPassCvDialogOpen(false)}>
+              Hủy
+            </Button>
+            <Button
+              className="bg-indigo-600 text-white hover:bg-indigo-700"
+              onClick={handlePassCvSchedule}
+              disabled={savingPassCv}
+            >
+              {savingPassCv ? 'Đang hẹn lịch...' : 'Xác nhận Pass CV & Hẹn PV'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Paperless Live Interview + Preliminary P2 Competency Scorecard */}
+      <LiveInterviewModal
+        candidate={liveInterviewTarget}
+        open={Boolean(liveInterviewTarget)}
+        onOpenChange={(open) => {
+          if (!open) setLiveInterviewTarget(null);
+        }}
+        onSaved={loadAll}
+      />
     </div>
   );
 }

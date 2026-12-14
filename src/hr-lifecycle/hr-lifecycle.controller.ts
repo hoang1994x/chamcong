@@ -45,6 +45,11 @@ export class HrLifecycleController {
     return this.hrService.getDashboardAlerts();
   }
 
+  @Get('p2-competencies')
+  listP2Competencies(@Query('positionCode') positionCode?: string) {
+    return this.hrService.listP2Competencies(positionCode);
+  }
+
   // --- Recruitment Openings (from DK Request recruitment_requests) ---
   @Get('openings')
   listRecruitmentOpenings() {
@@ -153,6 +158,50 @@ export class HrLifecycleController {
   @RequireAttendanceRoles('admin', 'hr', 'director')
   deleteCandidate(@Param('id', ParseIntPipe) id: number) {
     return this.hrService.deleteCandidate(id);
+  }
+
+  @Patch('candidates/:id/pass-cv')
+  @RequireAttendanceRoles('admin', 'hr', 'director', 'manager')
+  passCvAndScheduleInterview(
+    @Param('id', ParseIntPipe) id: number,
+    @Body()
+    body: {
+      interviewDate: string;
+      interviewLocation?: string | null;
+      interviewerUserId?: number | null;
+      jobDescription?: string | null;
+      interviewNotes?: string | null;
+    },
+  ) {
+    return this.hrService.passCvAndScheduleInterview(id, body);
+  }
+
+  @Patch('candidates/:id/interview-evaluation')
+  @RequireAttendanceRoles('admin', 'hr', 'director', 'manager')
+  saveLiveInterviewEvaluation(
+    @Req() req: any,
+    @Param('id', ParseIntPipe) id: number,
+    @Body()
+    body: {
+      items: Array<{
+        code: string;
+        name: string;
+        groupCode?: string;
+        targetLevel?: number;
+        assessedLevel: number;
+        weight?: number;
+        note?: string;
+      }>;
+      recommendedP2Level?: string | null;
+      interviewNotes?: string | null;
+      offeredSalary?: number | null;
+      nextStage?: CandidateStage;
+    },
+  ) {
+    return this.hrService.saveLiveInterviewEvaluation(id, {
+      ...body,
+      evaluatedBy: req?.user?.hrmId ? Number(req.user.hrmId) : null,
+    });
   }
 
   @Post('candidates/:id/convert-to-employee')

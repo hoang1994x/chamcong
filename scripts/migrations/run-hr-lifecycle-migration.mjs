@@ -169,6 +169,25 @@ async function run() {
     `);
 
     console.log('[hr-lifecycle] All 5 HR Lifecycle tables created/verified successfully!');
+
+    // 6. Idempotent column upgrades on hr_candidates for Pass-CV Interview Scheduling & P2 Scorecard
+    const candidateCols = [
+      ['interview_location', 'VARCHAR(255) NULL AFTER interview_date'],
+      ['interviewer_user_id', 'INT NULL AFTER interview_location'],
+      ['job_description', 'TEXT NULL AFTER applied_position_title'],
+      ['p2_preliminary_scores', 'JSON NULL AFTER interview_notes'],
+    ];
+    for (const [colName, colDef] of candidateCols) {
+      const [exists] = await conn.query(
+        `SELECT COLUMN_NAME FROM information_schema.COLUMNS
+         WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'hr_candidates' AND COLUMN_NAME = ?`,
+        [colName],
+      );
+      if (exists.length === 0) {
+        await conn.query(`ALTER TABLE hr_candidates ADD COLUMN ${colName} ${colDef}`);
+        console.log(`[hr-lifecycle] Added column hr_candidates.${colName}`);
+      }
+    }
   } finally {
     await conn.end();
   }

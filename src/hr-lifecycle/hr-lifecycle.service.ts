@@ -158,49 +158,81 @@ export class HrLifecycleService {
       `SELECT c.*,
               rr.position AS request_position,
               rr.request_id AS parent_request_id,
+              rr.job_description AS request_job_description,
+              rr.education_level AS request_education_level,
+              rr.experience AS request_experience,
               u.name AS org_unit_name,
-              p.title AS position_title
+              p.title AS position_title,
+              p.code AS position_code,
+              p.description AS position_description,
+              COALESCE(iv.TenNhanVien, '') AS interviewer_name
        FROM hr_candidates c
        LEFT JOIN recruitment_requests rr ON rr.id = c.recruitment_request_id
        LEFT JOIN org_units u ON u.id = c.org_unit_id
        LEFT JOIN org_positions p ON p.id = c.position_id
+       LEFT JOIN nhanvien iv ON iv.id = c.interviewer_user_id
        ${whereSql}
        ORDER BY c.created_at DESC, c.id DESC`,
       params,
     );
 
-    return rows.map((r) => ({
-      id: Number(r.id),
-      candidateCode: String(r.candidate_code),
-      recruitmentRequestId: r.recruitment_request_id != null ? Number(r.recruitment_request_id) : null,
-      parentRequestId: r.parent_request_id != null ? Number(r.parent_request_id) : null,
-      orgUnitId: r.org_unit_id != null ? Number(r.org_unit_id) : null,
-      orgUnitName: r.org_unit_name ? String(r.org_unit_name) : null,
-      positionId: r.position_id != null ? Number(r.position_id) : null,
-      positionTitle: r.position_title ? String(r.position_title) : null,
-      appliedPositionTitle: String(r.applied_position_title || r.request_position || r.position_title || ''),
-      fullName: String(r.full_name),
-      phone: r.phone ? String(r.phone) : null,
-      email: r.email ? String(r.email) : null,
-      gender: r.gender ? String(r.gender) : null,
-      birthDate: toIsoDate(r.birth_date),
-      educationLevel: r.education_level ? String(r.education_level) : null,
-      major: r.major ? String(r.major) : null,
-      experienceYears: r.experience_years != null ? Number(r.experience_years) : null,
-      source: r.source as CandidateSource,
-      cvFileUrl: r.cv_file_url ? String(r.cv_file_url) : null,
-      cvFileName: r.cv_file_name ? String(r.cv_file_name) : null,
-      stage: r.stage as CandidateStage,
-      interviewDate: r.interview_date ? new Date(r.interview_date).toISOString() : null,
-      interviewScore: r.interview_score != null ? Number(r.interview_score) : null,
-      interviewNotes: r.interview_notes ? String(r.interview_notes) : null,
-      expectedSalary: r.expected_salary != null ? Number(r.expected_salary) : null,
-      offeredSalary: r.offered_salary != null ? Number(r.offered_salary) : null,
-      onboardDate: toIsoDate(r.onboard_date),
-      convertedEmployeeCode: r.converted_employee_code ? String(r.converted_employee_code) : null,
-      convertedUserId: r.converted_user_id != null ? Number(r.converted_user_id) : null,
-      createdAt: r.created_at ? new Date(r.created_at).toISOString() : null,
-    }));
+    return rows.map((r) => {
+      let p2Scores: any = null;
+      if (r.p2_preliminary_scores) {
+        try {
+          p2Scores =
+            typeof r.p2_preliminary_scores === 'string'
+              ? JSON.parse(r.p2_preliminary_scores)
+              : r.p2_preliminary_scores;
+        } catch {
+          p2Scores = null;
+        }
+      }
+      return {
+        id: Number(r.id),
+        candidateCode: String(r.candidate_code),
+        recruitmentRequestId: r.recruitment_request_id != null ? Number(r.recruitment_request_id) : null,
+        parentRequestId: r.parent_request_id != null ? Number(r.parent_request_id) : null,
+        orgUnitId: r.org_unit_id != null ? Number(r.org_unit_id) : null,
+        orgUnitName: r.org_unit_name ? String(r.org_unit_name) : null,
+        positionId: r.position_id != null ? Number(r.position_id) : null,
+        positionCode: r.position_code ? String(r.position_code) : null,
+        positionTitle: r.position_title ? String(r.position_title) : null,
+        appliedPositionTitle: String(r.applied_position_title || r.request_position || r.position_title || ''),
+        jobDescription:
+          (r.job_description && String(r.job_description)) ||
+          (r.request_job_description && String(r.request_job_description)) ||
+          (r.position_description && String(r.position_description)) ||
+          null,
+        requestEducationLevel: r.request_education_level ? String(r.request_education_level) : null,
+        requestExperience: r.request_experience ? String(r.request_experience) : null,
+        fullName: String(r.full_name),
+        phone: r.phone ? String(r.phone) : null,
+        email: r.email ? String(r.email) : null,
+        gender: r.gender ? String(r.gender) : null,
+        birthDate: toIsoDate(r.birth_date),
+        educationLevel: r.education_level ? String(r.education_level) : null,
+        major: r.major ? String(r.major) : null,
+        experienceYears: r.experience_years != null ? Number(r.experience_years) : null,
+        source: r.source as CandidateSource,
+        cvFileUrl: r.cv_file_url ? String(r.cv_file_url) : null,
+        cvFileName: r.cv_file_name ? String(r.cv_file_name) : null,
+        stage: r.stage as CandidateStage,
+        interviewDate: r.interview_date ? new Date(r.interview_date).toISOString() : null,
+        interviewLocation: r.interview_location ? String(r.interview_location) : null,
+        interviewerUserId: r.interviewer_user_id != null ? Number(r.interviewer_user_id) : null,
+        interviewerName: r.interviewer_name ? String(r.interviewer_name) : null,
+        interviewScore: r.interview_score != null ? Number(r.interview_score) : null,
+        interviewNotes: r.interview_notes ? String(r.interview_notes) : null,
+        p2PreliminaryScores: p2Scores,
+        expectedSalary: r.expected_salary != null ? Number(r.expected_salary) : null,
+        offeredSalary: r.offered_salary != null ? Number(r.offered_salary) : null,
+        onboardDate: toIsoDate(r.onboard_date),
+        convertedEmployeeCode: r.converted_employee_code ? String(r.converted_employee_code) : null,
+        convertedUserId: r.converted_user_id != null ? Number(r.converted_user_id) : null,
+        createdAt: r.created_at ? new Date(r.created_at).toISOString() : null,
+      };
+    });
   }
 
   async createCandidate(dto: {
@@ -342,6 +374,162 @@ export class HrLifecycleService {
   async deleteCandidate(id: number) {
     await this.pool.query('DELETE FROM hr_candidates WHERE id = ?', [id]);
     return { ok: true, id };
+  }
+
+  /**
+   * Lấy từ điển năng lực P2 (34 tiêu chí chuẩn của công ty) + năng lực gắn riêng cho vị trí (nếu có)
+   */
+  async listP2Competencies(positionCode?: string) {
+    const [dictRows] = await this.pool.query<RowDataPacket[]>(
+      `SELECT id, code, groupCode, name, definition, levelsJson
+       FROM att_competency_dictionary
+       WHERE status = 1
+       ORDER BY groupCode ASC, code ASC`,
+    );
+
+    const dictionary = dictRows.map((r) => {
+      let levels: Array<{ level: number; title: string; concept: string; behaviors?: string[] }> = [];
+      try {
+        levels = typeof r.levelsJson === 'string' ? JSON.parse(r.levelsJson) : r.levelsJson || [];
+      } catch {
+        levels = [];
+      }
+      return {
+        id: Number(r.id),
+        code: String(r.code),
+        groupCode: String(r.groupCode || ''),
+        name: String(r.name),
+        definition: r.definition ? String(r.definition) : '',
+        levels,
+      };
+    });
+
+    let positionCompetencies: Array<{ competencyCode: string; weight: number; targetLevel: number }> = [];
+    if (positionCode?.trim()) {
+      const [posRows] = await this.pool.query<RowDataPacket[]>(
+        `SELECT competencyCode, weight, targetLevel
+         FROM att_position_competencies
+         WHERE positionCode = ?
+         ORDER BY sortOrder ASC, id ASC`,
+        [positionCode.trim()],
+      );
+      positionCompetencies = posRows.map((r) => ({
+        competencyCode: String(r.competencyCode),
+        weight: Number(r.weight || 1),
+        targetLevel: Number(r.targetLevel || 3),
+      }));
+    }
+
+    return { dictionary, positionCompetencies };
+  }
+
+  /**
+   * Pass CV -> Hẹn lịch phỏng vấn trực tiếp
+   */
+  async passCvAndScheduleInterview(
+    id: number,
+    dto: {
+      interviewDate: string;
+      interviewLocation?: string | null;
+      interviewerUserId?: number | null;
+      jobDescription?: string | null;
+      interviewNotes?: string | null;
+    },
+  ) {
+    if (!dto.interviewDate) {
+      throw new BadRequestException('Vui lòng chọn ngày giờ hẹn phỏng vấn trực tiếp.');
+    }
+    const [res] = await this.pool.query<ResultSetHeader>(
+      `UPDATE hr_candidates
+       SET stage = 'INTERVIEW',
+           interview_date = ?,
+           interview_location = ?,
+           interviewer_user_id = ?,
+           job_description = COALESCE(?, job_description),
+           interview_notes = COALESCE(?, interview_notes)
+       WHERE id = ?`,
+      [
+        dto.interviewDate,
+        dto.interviewLocation?.trim() || null,
+        dto.interviewerUserId != null ? Number(dto.interviewerUserId) : null,
+        dto.jobDescription?.trim() || null,
+        dto.interviewNotes?.trim() || null,
+        id,
+      ],
+    );
+    if (res.affectedRows === 0) {
+      throw new NotFoundException(`Không tìm thấy ứng viên #${id}.`);
+    }
+    return { ok: true, id, stage: 'INTERVIEW' };
+  }
+
+  /**
+   * Lưu bảng chấm P2 sơ bộ trực tiếp trên app lúc phỏng vấn + chốt kết quả phỏng vấn
+   */
+  async saveLiveInterviewEvaluation(
+    id: number,
+    dto: {
+      items: Array<{
+        code: string;
+        name: string;
+        groupCode?: string;
+        targetLevel?: number;
+        assessedLevel: number;
+        weight?: number;
+        note?: string;
+      }>;
+      recommendedP2Level?: string | null;
+      interviewNotes?: string | null;
+      offeredSalary?: number | null;
+      nextStage?: CandidateStage;
+      evaluatedBy?: number | null;
+    },
+  ) {
+    const items = Array.isArray(dto.items) ? dto.items : [];
+    let weightedSum = 0;
+    let totalWeight = 0;
+    for (const item of items) {
+      const w = Number(item.weight || 1);
+      const lvl = Math.max(0, Math.min(5, Number(item.assessedLevel || 0)));
+      if (lvl > 0) {
+        weightedSum += lvl * w;
+        totalWeight += w;
+      }
+    }
+    const averageLevel = totalWeight > 0 ? Number((weightedSum / totalWeight).toFixed(2)) : 0;
+    const totalScore = totalWeight > 0 ? Math.round((averageLevel / 5) * 100) : null;
+
+    const scorecardPayload = {
+      items,
+      averageLevel,
+      totalScore,
+      recommendedP2Level: dto.recommendedP2Level || null,
+      evaluatedBy: dto.evaluatedBy ?? null,
+      evaluatedAt: new Date().toISOString(),
+    };
+
+    const nextStage: CandidateStage = dto.nextStage || 'INTERVIEW';
+    const [res] = await this.pool.query<ResultSetHeader>(
+      `UPDATE hr_candidates
+       SET p2_preliminary_scores = ?,
+           interview_score = COALESCE(?, interview_score),
+           interview_notes = ?,
+           offered_salary = COALESCE(?, offered_salary),
+           stage = ?
+       WHERE id = ?`,
+      [
+        JSON.stringify(scorecardPayload),
+        totalScore,
+        dto.interviewNotes?.trim() || null,
+        dto.offeredSalary != null ? Number(dto.offeredSalary) : null,
+        nextStage,
+        id,
+      ],
+    );
+    if (res.affectedRows === 0) {
+      throw new NotFoundException(`Không tìm thấy ứng viên #${id}.`);
+    }
+    return { ok: true, id, averageLevel, totalScore, stage: nextStage };
   }
 
   // =========================================================================

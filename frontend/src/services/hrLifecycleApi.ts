@@ -98,8 +98,12 @@ export interface CandidateRecord {
   orgUnitId: number | null;
   orgUnitName: string | null;
   positionId: number | null;
+  positionCode?: string | null;
   positionTitle: string | null;
   appliedPositionTitle: string;
+  jobDescription?: string | null;
+  requestEducationLevel?: string | null;
+  requestExperience?: string | null;
   fullName: string;
   phone: string | null;
   email: string | null;
@@ -113,8 +117,26 @@ export interface CandidateRecord {
   cvFileName: string | null;
   stage: CandidateStage;
   interviewDate: string | null;
+  interviewLocation?: string | null;
+  interviewerUserId?: number | null;
+  interviewerName?: string | null;
   interviewScore: number | null;
   interviewNotes: string | null;
+  p2PreliminaryScores?: {
+    items: Array<{
+      code: string;
+      name: string;
+      groupCode?: string;
+      targetLevel?: number;
+      assessedLevel: number;
+      weight?: number;
+      note?: string;
+    }>;
+    averageLevel: number;
+    totalScore: number | null;
+    recommendedP2Level?: string | null;
+    evaluatedAt?: string;
+  } | null;
   expectedSalary: number | null;
   offeredSalary: number | null;
   onboardDate: string | null;
@@ -297,6 +319,18 @@ export async function uploadHrFile(
 
 export const hrLifecycleApi = {
   getAlerts: () => apiGet<HrDashboardAlerts>('/api/v1/hr-lifecycle/alerts'),
+  listP2Competencies: (positionCode?: string) =>
+    apiGet<{
+      dictionary: Array<{
+        id: number;
+        code: string;
+        groupCode: string;
+        name: string;
+        definition: string;
+        levels: Array<{ level: number; title: string; concept: string; behaviors?: string[] }>;
+      }>;
+      positionCompetencies: Array<{ competencyCode: string; weight: number; targetLevel: number }>;
+    }>(`/api/v1/hr-lifecycle/p2-competencies${positionCode ? `?positionCode=${encodeURIComponent(positionCode)}` : ''}`),
   listOpenings: () => apiGet<RecruitmentOpening[]>('/api/v1/hr-lifecycle/openings'),
   listCandidates: (params?: { recruitmentRequestId?: number; stage?: string; search?: string }) => {
     const qs = new URLSearchParams();
@@ -310,6 +344,34 @@ export const hrLifecycleApi = {
   updateCandidate: (id: number, body: Record<string, any>) =>
     apiPatch(`/api/v1/hr-lifecycle/candidates/${id}`, body),
   deleteCandidate: (id: number) => apiDelete(`/api/v1/hr-lifecycle/candidates/${id}`),
+  passCvAndScheduleInterview: (
+    id: number,
+    body: {
+      interviewDate: string;
+      interviewLocation?: string | null;
+      interviewerUserId?: number | null;
+      jobDescription?: string | null;
+      interviewNotes?: string | null;
+    },
+  ) => apiPatch(`/api/v1/hr-lifecycle/candidates/${id}/pass-cv`, body),
+  saveLiveInterviewEvaluation: (
+    id: number,
+    body: {
+      items: Array<{
+        code: string;
+        name: string;
+        groupCode?: string;
+        targetLevel?: number;
+        assessedLevel: number;
+        weight?: number;
+        note?: string;
+      }>;
+      recommendedP2Level?: string | null;
+      interviewNotes?: string | null;
+      offeredSalary?: number | null;
+      nextStage?: CandidateStage;
+    },
+  ) => apiPatch(`/api/v1/hr-lifecycle/candidates/${id}/interview-evaluation`, body),
   convertCandidateToEmployee: (id: number, body: Record<string, any>) =>
     apiPost(`/api/v1/hr-lifecycle/candidates/${id}/convert-to-employee`, body),
 
