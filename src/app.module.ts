@@ -9,6 +9,7 @@ import configuration from './config/configuration';
 import { AttendanceModule } from './attendance/attendance.module';
 import { AuthModule as AttendanceAuthModule } from './auth/auth.module';
 import { HrmModule } from './hrm/hrm.module';
+import { HrLifecycleModule } from './hr-lifecycle/hr-lifecycle.module';
 import { MealModule } from './meal/meal.module';
 import { McpModule } from './mcp/mcp.module';
 import { OrgStructureModule } from './org-structure/org-structure.module';
@@ -57,6 +58,7 @@ import { WorkflowsModule } from './modules/workflows/workflows.module';
     AttendanceAuthModule,
     AttendanceModule,
     HrmModule,
+    HrLifecycleModule,
     OrgStructureModule,
     MealModule,
     McpModule,
