@@ -54,7 +54,7 @@ export const MENU_GROUPS: MenuGroup[] = [
     items: [
       { path: '/', label: 'Tổng quan', icon: LayoutDashboard, roles: ['employee', 'manager', 'hr', 'director', 'admin'] },
       { path: '/cham-cong-gps', label: 'Chấm công GPS & Ảnh', icon: Camera, roles: ['employee', 'manager', 'hr', 'director', 'admin'] },
-      { path: '/cong-cua-toi', label: 'Công của tôi', icon: CalendarCheck, roles: ['employee', 'manager', 'hr', 'director', 'admin'] },
+      { path: '/cong-cua-toi', label: 'Công & Lịch ca của tôi', icon: CalendarCheck, roles: ['employee', 'manager', 'hr', 'director', 'admin'] },
       { path: '/phieu-luong-cua-toi', label: 'Phiếu lương của tôi', icon: Receipt, roles: ['employee', 'manager', 'hr', 'director', 'admin'] },
       { path: '/don-tu', label: 'Đơn từ', icon: FileText, roles: ['employee', 'manager', 'hr', 'admin'] },
     ],

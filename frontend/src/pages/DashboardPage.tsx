@@ -27,7 +27,12 @@ import PageHeader from '../components/PageHeader';
 import KpiCard from '../components/KpiCard';
 import { useAuth } from '../context/AuthContext';
 import { apiGet, formatDateTime, thisMonthStr, todayStr } from '../api';
-import { useMyMonthly } from './MyAttendancePage';
+import {
+  formatShiftTimeRange,
+  getShiftChipClass,
+  useMyMonthly,
+  useMySchedule,
+} from './MyAttendancePage';
 import { formatVND } from '../utils/format';
 import { cn } from '@/lib/utils';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -397,6 +402,16 @@ function EmployeeDashboard() {
   const month = thisMonthStr();
   const { record, data, loading } = useMyMonthly(month) as unknown as MyMonthlyHookResult;
   const today = todayStr();
+  const next6 = useMemo(() => {
+    const d = new Date(`${today}T00:00:00`);
+    d.setDate(d.getDate() + 6);
+    return d.toISOString().slice(0, 10);
+  }, [today]);
+  const { data: upcomingSchedule, loading: scheduleLoading } = useMySchedule({
+    startDate: today,
+    endDate: next6,
+  });
+  const todayShift = upcomingSchedule?.days?.find((d) => d.date === today) || null;
   const todayMeta = data?.daysMeta?.find((d) => d.date === today);
   const todayInfo = todayMeta && record ? record.days?.[todayMeta.day] : null;
 
@@ -444,6 +459,68 @@ function EmployeeDashboard() {
         />
       </div>
 
+      {/* Lịch đi ca 7 ngày tới */}
+      <Card className="gap-3 py-4">
+        <CardHeader className="flex flex-row items-center justify-between px-5">
+          <div>
+            <CardTitle className="text-base font-semibold">Lịch đi ca 7 ngày tới</CardTitle>
+            <p className="text-xs text-muted-foreground">
+              Cập nhật trực tiếp từ phân công ca của Quản lý / Tổ trưởng / Nhân sự
+            </p>
+          </div>
+          <Link
+            to="/cong-cua-toi"
+            className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
+          >
+            Xem cả tháng <ArrowRight className="size-3.5" />
+          </Link>
+        </CardHeader>
+        <CardContent className="px-5">
+          {scheduleLoading ? (
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-7">
+              {Array.from({ length: 7 }).map((_, i) => (
+                <Skeleton key={i} className="h-20 w-full rounded-md" />
+              ))}
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
+              {(upcomingSchedule?.days || []).map((d) => {
+                const isToday = d.date === today;
+                return (
+                  <div
+                    key={d.date}
+                    className={cn(
+                      'rounded-lg border p-2.5 flex flex-col justify-between gap-1.5',
+                      isToday ? 'border-primary bg-primary/5 ring-1 ring-primary/30' : 'bg-card',
+                    )}
+                  >
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="font-semibold">
+                        {d.dayOfWeek} {d.date.slice(8)}/{d.date.slice(5, 7)}
+                      </span>
+                      {isToday && (
+                        <Badge className="h-4 px-1 text-[9px]">Hôm nay</Badge>
+                      )}
+                    </div>
+                    <Badge className={cn('w-fit text-[10px] font-semibold', getShiftChipClass(d))}>
+                      {d.shiftName || d.shiftCode || '--'}
+                    </Badge>
+                    <div className="text-[11px] tabular-nums text-muted-foreground">
+                      {formatShiftTimeRange(d)}
+                    </div>
+                    {d.supportDepartment && (
+                      <div className="truncate text-[10px] font-medium text-amber-700" title={`Hỗ trợ: ${d.supportDepartment}`}>
+                        Hỗ trợ: {d.supportDepartment}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
         <Card className="gap-4 py-5">
           <CardHeader className="px-5">
@@ -460,6 +537,15 @@ function EmployeeDashboard() {
             ) : (
               <StatusList
                 rows={[
+                  [
+                    'Ca phân công',
+                    todayShift
+                      ? `${todayShift.shiftName || todayShift.shiftCode} (${formatShiftTimeRange(todayShift)})`
+                      : '--',
+                  ],
+                  ...(todayShift?.supportDepartment
+                    ? ([['Điều động hỗ trợ', todayShift.supportDepartment, 'orange']] as StatusRow[])
+                    : []),
                   ['Giờ vào', todayInfo?.checkIn || 'Chưa chấm', todayInfo?.checkIn ? 'green' : 'red'],
                   ['Giờ ra', todayInfo?.checkOut || '--'],
                   ['Số lần quẹt', todayInfo?.punchCount ?? 0],
@@ -528,7 +614,7 @@ function EmployeeDashboard() {
                 to="/cong-cua-toi"
                 className="font-medium text-primary underline underline-offset-2 hover:text-primary/80"
               >
-                Công của tôi
+                Công & Lịch ca của tôi
               </Link>
               .
             </NoticeCard>

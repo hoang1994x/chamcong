@@ -1196,6 +1196,270 @@ export class AttendanceSettingsService {
     }));
   }
 
+  /**
+   * Lịch phân ca hiệu lực cho 1 nhân viên (dùng cho màn hình "Công & Lịch ca của tôi" & Dashboard nhân viên).
+   * Thứ tự ưu tiên:
+   * 1. Phân ca từng ngày (att_daily_shift_plans) — Ca cố định / Ca linh hoạt / Nghỉ ca
+   * 2. Ngày lễ (att_holidays)
+   * 3. Gán ca định kỳ (att_shift_assignments) theo nhân viên -> theo phòng ban
+   * 4. Ngày nghỉ cuối tuần (ngoài workingDays) hoặc ca mặc định
+   */
+  async getMySchedule(employeeCode: string, startDate: string, endDate: string) {
+    await this.ensureInitialized();
+    const cleanCode = String(employeeCode || '').trim();
+    if (!cleanCode) {
+      return {
+        employeeCode: '',
+        employeeName: '',
+        departmentName: '',
+        startDate,
+        endDate,
+        days: [],
+      };
+    }
+
+    const [empRows] = await this.pool.query<RowDataPacket[]>(
+      `SELECT nv.MaNhanVien AS employeeCode,
+              nv.TenNhanVien AS employeeName,
+              nv.MaPhongBan AS departmentCode,
+              pb.TenPhongBan AS departmentName
+       FROM NHANVIEN nv
+       LEFT JOIN PHONGBAN pb ON nv.MaPhongBan = pb.MaPhongBan
+       WHERE nv.MaNhanVien COLLATE utf8mb4_unicode_ci = ? COLLATE utf8mb4_unicode_ci
+       LIMIT 1`,
+      [cleanCode],
+    );
+
+    const employeeName = empRows[0]?.employeeName ? String(empRows[0].employeeName) : cleanCode;
+    const departmentCode = empRows[0]?.departmentCode ? String(empRows[0].departmentCode) : '';
+    const departmentName = empRows[0]?.departmentName ? String(empRows[0].departmentName) : '';
+
+    const [general, shifts, assignments, holidays] = await Promise.all([
+      this.getGeneralSettings(),
+      this.listShifts(),
+      this.listAssignments(),
+      this.listHolidays(),
+    ]);
+
+    const shiftById = new Map(shifts.map((s) => [Number(s.id), s]));
+    const defaultShift = shifts.find((s) => s.isActive) || shifts[0] || null;
+    const holidayByDate = new Map(holidays.map((h) => [String(h.date), h.name]));
+
+    const [planRows] = await this.pool.query<RowDataPacket[]>(
+      `SELECT
+        p.id,
+        DATE_FORMAT(p.workDate, '%Y-%m-%d') AS workDate,
+        p.shiftType,
+        p.shiftId,
+        p.customStartTime,
+        p.customEndTime,
+        p.customBreakMinutes,
+        p.supportDepartment,
+        p.adminHours,
+        p.note,
+        p.updatedBy
+       FROM att_daily_shift_plans p
+       WHERE p.employeeCode COLLATE utf8mb4_unicode_ci = ? COLLATE utf8mb4_unicode_ci
+         AND p.workDate BETWEEN ? AND ?
+       ORDER BY p.workDate ASC`,
+      [cleanCode, startDate, endDate],
+    );
+    const planByDate = new Map(planRows.map((r) => [String(r.workDate), r]));
+
+    // Build date range safely in UTC to avoid TZ drift
+    const workingDaysSet = new Set<number>(
+      Array.isArray(general?.workingDays) && general.workingDays.length > 0
+        ? general.workingDays.map(Number)
+        : [1, 2, 3, 4, 5, 6],
+    );
+    const DOW_LABELS = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
+
+    const [sy, sm, sd] = startDate.split('-').map(Number);
+    const [ey, em, ed] = endDate.split('-').map(Number);
+    const cursor = new Date(Date.UTC(sy, (sm || 1) - 1, sd || 1));
+    const endUtc = new Date(Date.UTC(ey, (em || 1) - 1, ed || 1));
+
+    const days: Array<{
+      date: string;
+      day: number;
+      dayOfWeek: string;
+      isWeekend: boolean;
+      holidayName: string | null;
+      source: 'DAILY_PLAN' | 'ASSIGNMENT' | 'DEFAULT' | 'WEEKEND' | 'HOLIDAY';
+      shiftType: 'FIXED' | 'FLEXIBLE' | 'OFF' | 'HOLIDAY' | 'WEEKEND';
+      shiftId: number | null;
+      shiftCode: string | null;
+      shiftName: string | null;
+      startTime: string | null;
+      endTime: string | null;
+      breakStart: string | null;
+      breakEnd: string | null;
+      breakMinutes: number;
+      workHours: number | null;
+      supportDepartment: string | null;
+      adminHours: number;
+      note: string | null;
+      updatedBy: string | null;
+    }> = [];
+
+    const maxGuard = 65;
+    let count = 0;
+    while (cursor <= endUtc && count < maxGuard) {
+      count++;
+      const yyyy = cursor.getUTCFullYear();
+      const mm = String(cursor.getUTCMonth() + 1).padStart(2, '0');
+      const dd = String(cursor.getUTCDate()).padStart(2, '0');
+      const dateStr = `${yyyy}-${mm}-${dd}`;
+      const dow = cursor.getUTCDay(); // 0=CN, 1=T2...
+      const isWeekend = !workingDaysSet.has(dow);
+      const holidayName = holidayByDate.get(dateStr) || null;
+      const plan = planByDate.get(dateStr);
+
+      if (plan) {
+        const sType = String(plan.shiftType || 'FIXED').toUpperCase() as 'FIXED' | 'FLEXIBLE' | 'OFF';
+        const shift = plan.shiftId != null ? shiftById.get(Number(plan.shiftId)) : null;
+        days.push({
+          date: dateStr,
+          day: Number(dd),
+          dayOfWeek: DOW_LABELS[dow],
+          isWeekend,
+          holidayName,
+          source: 'DAILY_PLAN',
+          shiftType: sType,
+          shiftId: shift ? shift.id : null,
+          shiftCode: sType === 'OFF' ? 'OFF' : sType === 'FLEXIBLE' ? 'LH' : shift?.code || 'CA',
+          shiftName:
+            sType === 'OFF'
+              ? 'Nghỉ theo lịch phân ca'
+              : sType === 'FLEXIBLE'
+                ? 'Ca linh hoạt'
+                : shift?.name || 'Ca phân công',
+          startTime:
+            sType === 'OFF'
+              ? null
+              : sType === 'FLEXIBLE'
+                ? plan.customStartTime || null
+                : shift?.startTime || null,
+          endTime:
+            sType === 'OFF'
+              ? null
+              : sType === 'FLEXIBLE'
+                ? plan.customEndTime || null
+                : shift?.endTime || null,
+          breakStart: sType === 'FIXED' ? shift?.breakStart || null : null,
+          breakEnd: sType === 'FIXED' ? shift?.breakEnd || null : null,
+          breakMinutes: Number(plan.customBreakMinutes || 0),
+          workHours: sType === 'OFF' ? 0 : shift ? Number(shift.workHours) : null,
+          supportDepartment: plan.supportDepartment ? String(plan.supportDepartment) : null,
+          adminHours: Number(plan.adminHours || 0),
+          note: plan.note ? String(plan.note) : null,
+          updatedBy: plan.updatedBy ? String(plan.updatedBy) : null,
+        });
+      } else if (holidayName) {
+        days.push({
+          date: dateStr,
+          day: Number(dd),
+          dayOfWeek: DOW_LABELS[dow],
+          isWeekend,
+          holidayName,
+          source: 'HOLIDAY',
+          shiftType: 'HOLIDAY',
+          shiftId: null,
+          shiftCode: 'LỄ',
+          shiftName: holidayName,
+          startTime: null,
+          endTime: null,
+          breakStart: null,
+          breakEnd: null,
+          breakMinutes: 0,
+          workHours: 0,
+          supportDepartment: null,
+          adminHours: 0,
+          note: null,
+          updatedBy: null,
+        });
+      } else if (isWeekend) {
+        days.push({
+          date: dateStr,
+          day: Number(dd),
+          dayOfWeek: DOW_LABELS[dow],
+          isWeekend: true,
+          holidayName: null,
+          source: 'WEEKEND',
+          shiftType: 'WEEKEND',
+          shiftId: null,
+          shiftCode: 'CN',
+          shiftName: 'Nghỉ cuối tuần',
+          startTime: null,
+          endTime: null,
+          breakStart: null,
+          breakEnd: null,
+          breakMinutes: 0,
+          workHours: 0,
+          supportDepartment: null,
+          adminHours: 0,
+          note: null,
+          updatedBy: null,
+        });
+      } else {
+        // Check effective shift assignment (employee-specific first, then department)
+        const matchingEmpAssign = assignments.find(
+          (a) =>
+            String(a.targetType).toLowerCase() === 'employee' &&
+            String(a.targetCode).trim().toUpperCase() === cleanCode.toUpperCase() &&
+            (!a.effectiveFrom || a.effectiveFrom <= dateStr) &&
+            (!a.effectiveTo || a.effectiveTo >= dateStr),
+        );
+        const matchingDeptAssign = !matchingEmpAssign
+          ? assignments.find(
+              (a) =>
+                String(a.targetType).toLowerCase() === 'department' &&
+                (String(a.targetCode).trim().toLowerCase() === departmentCode.toLowerCase() ||
+                  String(a.targetCode).trim().toLowerCase() === departmentName.toLowerCase()) &&
+                (!a.effectiveFrom || a.effectiveFrom <= dateStr) &&
+                (!a.effectiveTo || a.effectiveTo >= dateStr),
+            )
+          : null;
+        const chosenAssign = matchingEmpAssign || matchingDeptAssign;
+        const shift = chosenAssign ? shiftById.get(Number(chosenAssign.shiftId)) : defaultShift;
+
+        days.push({
+          date: dateStr,
+          day: Number(dd),
+          dayOfWeek: DOW_LABELS[dow],
+          isWeekend: false,
+          holidayName: null,
+          source: chosenAssign ? 'ASSIGNMENT' : 'DEFAULT',
+          shiftType: 'FIXED',
+          shiftId: shift ? shift.id : null,
+          shiftCode: shift?.code || 'HC',
+          shiftName: shift?.name || 'Ca hành chính',
+          startTime: shift?.startTime || '08:00',
+          endTime: shift?.endTime || '17:00',
+          breakStart: shift?.breakStart || null,
+          breakEnd: shift?.breakEnd || null,
+          breakMinutes: 0,
+          workHours: shift ? Number(shift.workHours) : 8,
+          supportDepartment: null,
+          adminHours: 0,
+          note: null,
+          updatedBy: null,
+        });
+      }
+
+      cursor.setUTCDate(cursor.getUTCDate() + 1);
+    }
+
+    return {
+      employeeCode: cleanCode,
+      employeeName,
+      departmentName,
+      startDate,
+      endDate,
+      days,
+    };
+  }
+
   private async assertEmployeeInDepartment(employeeCode: string, scopedDepartment: string) {
     const [rows] = await this.pool.query<RowDataPacket[]>(
       `SELECT pb.TenPhongBan AS departmentName

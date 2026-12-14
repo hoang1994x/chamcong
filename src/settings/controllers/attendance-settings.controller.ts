@@ -13,6 +13,7 @@ import {
   Post,
   Put,
   Query,
+  Req,
   UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiParam, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
@@ -139,6 +140,37 @@ export class AttendanceSettingsController {
       }
     }
     return undefined;
+  }
+
+  @Get('my-schedule')
+  @ApiOperation({ summary: 'Lịch phân ca làm việc cá nhân của nhân viên đang đăng nhập' })
+  @ApiQuery({ name: 'month', required: false, description: 'Tháng (YYYY-MM)' })
+  @ApiQuery({ name: 'startDate', required: false, description: 'Ngày bắt đầu (YYYY-MM-DD)' })
+  @ApiQuery({ name: 'endDate', required: false, description: 'Ngày kết thúc (YYYY-MM-DD)' })
+  getMySchedule(
+    @Req() req: any,
+    @Query('month') month?: string,
+    @Query('startDate') startDate?: string,
+    @Query('endDate') endDate?: string,
+    @Headers('x-user-code') headerUserCode?: string,
+  ) {
+    const employeeCode = String(
+      req?.user?.employeeCode || req?.user?.MaNhanVien || headerUserCode || req?.user?.username || '',
+    ).trim();
+
+    let from = startDate;
+    let to = endDate;
+    if (!from || !to) {
+      const m = month && /^\d{4}-\d{2}$/.test(month)
+        ? month
+        : new Date().toISOString().slice(0, 7);
+      const [y, mo] = m.split('-').map(Number);
+      const lastDay = new Date(Date.UTC(y, mo, 0)).getUTCDate();
+      from = `${m}-01`;
+      to = `${m}-${String(lastDay).padStart(2, '0')}`;
+    }
+
+    return this.settingsService.getMySchedule(employeeCode, from, to);
   }
 
   @Get('daily-plans')
