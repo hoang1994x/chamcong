@@ -7,6 +7,11 @@
   "scripts": {
     "postinstall": "node tools/patch-node-zklib-timeout.mjs",
     "prisma:generate": "prisma generate",
+    "org:v2:generate": "prisma generate --config prisma/organization.config.ts",
+    "org:v2:migrate": "prisma migrate deploy --config prisma/organization.config.ts",
+    "org:v2:preview": "node scripts/organization-v2-import.mjs",
+    "org:v2:import": "node scripts/organization-v2-import.mjs --apply",
+    "org:v2:compare": "node scripts/organization-v2-import.mjs --compare",
     "db:unify:phase1": "node scripts/unify-db-phase1.mjs",
     "db:unify:tables": "node scripts/unify-db-tables.mjs",
     "build:backend": "tsc -p tsconfig.build.json",
@@ -18,7 +23,7 @@
     "dev:request": "npm run --prefix frontend-request dev",
     "start": "node dist/main.js",
     "start:dev": "ts-node --files --project tsconfig.json src/main.ts",
-    "test": "jest --runInBand",
+    "test": "jest --config jest.config.js --runInBand",
     "test:e2e": "jest --config test/jest-e2e.json --runInBand"
   },
   "dependencies": {
@@ -47,6 +52,7 @@
     "docxtemplater": "^3.65.1",
     "dotenv": "^16.4.7",
     "exceljs": "^4.4.0",
+    "firebase-admin": "^14.6.0",
     "helmet": "^8.1.0",
     "multer": "^1.4.5-lts.1",
     "multer-storage-cloudinary": "^4.0.0",

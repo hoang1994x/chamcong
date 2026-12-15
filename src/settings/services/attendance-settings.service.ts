@@ -5,6 +5,7 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { createHash } from 'crypto';
 import {
@@ -13,6 +14,7 @@ import {
   RowDataPacket,
 } from 'mysql2/promise';
 import { MYSQL_POOL } from '../../database/mysql/mysql-pool.module';
+import { NotificationsService } from '../../modules/notifications/notifications.service';
 import {
   DailyShiftPlanDto,
   GeneralSettingsDto,
@@ -826,7 +828,10 @@ export class AttendanceSettingsService {
   private readonly logger = new Logger(AttendanceSettingsService.name);
   private initPromise?: Promise<void>;
 
-  constructor(@Inject(MYSQL_POOL) private readonly pool: Pool) {}
+  constructor(
+    @Inject(MYSQL_POOL) private readonly pool: Pool,
+    @Optional() private readonly notificationsService?: NotificationsService,
+  ) {}
 
   // ---------------------------------------------------------------------------
   // Khởi tạo bảng (bảng mới, không đụng tới bảng Mitaco cũ)
@@ -1547,6 +1552,7 @@ export class AttendanceSettingsService {
     dto: DailyShiftPlanDto,
     updatedBy?: string,
     scopedDepartment?: string,
+    suppressNotify = false,
   ) {
     await this.ensureInitialized();
     const empCode = dto.employeeCode.trim();
@@ -1583,6 +1589,22 @@ export class AttendanceSettingsService {
         updatedBy || null,
       ],
     );
+    if (!suppressNotify && this.notificationsService) {
+      const shiftDesc =
+        dto.shiftType === 'OFF'
+          ? 'Nghỉ theo lịch phân ca'
+          : dto.shiftType === 'FLEXIBLE'
+            ? `Ca linh hoạt (${dto.customStartTime || ''}–${dto.customEndTime || ''})`
+            : 'Ca làm việc mới';
+      void this.notificationsService
+        .notifyEmployees([empCode], {
+          title: 'Cập nhật Lịch đi ca',
+          message: `Ngày ${dto.workDate}: ${shiftDesc}${supportDept ? ` • Hỗ trợ: ${supportDept}` : ''}.`,
+          endpoint: '/cong-cua-toi',
+          category: 'shift',
+        })
+        .catch(() => {});
+    }
     return { id: result.insertId, workDate: dto.workDate, employeeCode: empCode };
   }
 
@@ -1593,9 +1615,24 @@ export class AttendanceSettingsService {
   ) {
     await this.ensureInitialized();
     let count = 0;
+    const daysByEmp = new Map<string, number>();
     for (const item of items) {
-      await this.upsertDailyPlan(item, updatedBy, scopedDepartment);
+      await this.upsertDailyPlan(item, updatedBy, scopedDepartment, true);
+      const code = item.employeeCode.trim();
+      daysByEmp.set(code, (daysByEmp.get(code) || 0) + 1);
       count++;
+    }
+    if (this.notificationsService && daysByEmp.size > 0) {
+      for (const [code, dayCnt] of daysByEmp.entries()) {
+        void this.notificationsService
+          .notifyEmployees([code], {
+            title: 'Lịch phân ca / Xoay ca mới',
+            message: `Lịch đi ca của bạn vừa được cập nhật (${dayCnt} ngày). Bấm để xem chi tiết ca làm việc.`,
+            endpoint: '/cong-cua-toi',
+            category: 'shift',
+          })
+          .catch(() => {});
+      }
     }
     return { success: true, count };
   }

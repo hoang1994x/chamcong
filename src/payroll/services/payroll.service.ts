@@ -6,9 +6,11 @@ import {
   Logger,
   NotFoundException,
   OnModuleInit,
+  Optional,
 } from '@nestjs/common';
 import { Pool, RowDataPacket } from 'mysql2/promise';
 import { MYSQL_POOL } from '../../database/mysql/mysql-pool.module';
+import { NotificationsService } from '../../modules/notifications/notifications.service';
 import { AttendanceSummaryService, MonthlyRecordItem, EmployeeDaySummary } from '../../attendance/services/attendance-summary.service';
 import {
   AssessCompetencyDto,
@@ -76,6 +78,7 @@ export class PayrollService implements OnModuleInit {
   constructor(
     @Inject(MYSQL_POOL) private readonly pool: Pool,
     private readonly attendanceSummaryService: AttendanceSummaryService,
+    @Optional() private readonly notificationsService?: NotificationsService,
   ) {}
 
   async onModuleInit() {
@@ -996,6 +999,7 @@ export class PayrollService implements OnModuleInit {
     },
     updatedBy?: string,
   ) {
+    const prev = await this.getPayslipAccess(dto.monthPeriod);
     await this.pool.query(
       `INSERT INTO att_payslip_access (monthPeriod, isOpen, allowedRoles, allowedDepartments, noticeMessage, updatedBy)
        VALUES (?, ?, ?, ?, ?, ?)
@@ -1016,6 +1020,42 @@ export class PayrollService implements OnModuleInit {
         updatedBy || null,
       ],
     );
+
+    if (dto.isOpen && !prev.isOpen && this.notificationsService) {
+      void (async () => {
+        try {
+          const depts = Array.isArray(dto.allowedDepartments)
+            ? dto.allowedDepartments.filter(Boolean)
+            : [];
+          const [empRows] =
+            depts.length > 0
+              ? await this.pool.query<RowDataPacket[]>(
+                  `SELECT nv.MaNhanVien FROM NHANVIEN nv
+                   LEFT JOIN PHONGBAN pb ON pb.MaPhongBan = nv.MaPhongBan
+                   WHERE (nv.DaNghiViec IS NULL OR nv.DaNghiViec = 0)
+                     AND pb.TenPhongBan IN (?)`,
+                  [depts],
+                )
+              : await this.pool.query<RowDataPacket[]>(
+                  `SELECT MaNhanVien FROM NHANVIEN WHERE (DaNghiViec IS NULL OR DaNghiViec = 0)`,
+                );
+          const codes = empRows.map((r) => String(r.MaNhanVien || '').trim()).filter(Boolean);
+          if (codes.length > 0) {
+            await this.notificationsService!.notifyEmployees(codes, {
+              title: `Phiếu lương tháng ${dto.monthPeriod} đã mở`,
+              message:
+                dto.noticeMessage?.trim() ||
+                `Phiếu lương tháng ${dto.monthPeriod} đã được mở xem. Bấm để kiểm tra chi tiết.`,
+              endpoint: '/phieu-luong-cua-toi',
+              category: 'payslip',
+            });
+          }
+        } catch {
+          // ignore notification error
+        }
+      })();
+    }
+
     return this.getPayslipAccess(dto.monthPeriod);
   }
 

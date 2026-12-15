@@ -58,6 +58,17 @@ jobs:
           VITE_API_HOST: https://chamcong.dkpharma.io.vn
         run: npm run build
 
+      - name: Inject Firebase google-services.json (if configured)
+        env:
+          FIREBASE_B64: ${{ secrets.FIREBASE_GOOGLE_SERVICES_JSON_B64 }}
+        run: |
+          if [ -n "$FIREBASE_B64" ]; then
+            echo "$FIREBASE_B64" | base64 --decode > frontend/android/app/google-services.json
+            echo "Injected frontend/android/app/google-services.json"
+          else
+            echo "FIREBASE_GOOGLE_SERVICES_JSON_B64 not set — building without FCM google-services.json"
+          fi
+
       - name: Sync Capacitor Android
         working-directory: frontend
         run: npx cap sync android

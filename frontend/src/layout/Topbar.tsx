@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Bell, Menu, Search } from 'lucide-react';
+import { Bell, BellRing, CheckCheck, Menu, Search, Send } from 'lucide-react';
+import { toast } from 'sonner';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -9,6 +10,18 @@ import { Separator } from '@/components/ui/separator';
 import BrandLogo from '../components/BrandLogo';
 import { MENU_GROUPS, ROLES, canAccess, type MenuItem } from '../config/roles';
 import { useAuth } from '../context/AuthContext';
+import {
+  fetchNotifications,
+  initMobileNotifications,
+  isNativeMobile,
+  isShiftRemindersEnabled,
+  markAllNotificationsRead,
+  markNotificationRead,
+  sendTestNotification,
+  setShiftRemindersEnabled,
+  syncShiftReminderNotifications,
+  type NotificationItem,
+} from '../services/mobileNotifications';
 import UserCard from './UserCard';
 
 export interface TopbarProps {
@@ -30,8 +43,98 @@ export default function Topbar({ onToggleSidebar }: TopbarProps) {
     '';
 
   const [notifOpen, setNotifOpen] = useState<boolean>(false);
+  const [notifications, setNotifications] = useState<NotificationItem[]>([]);
+  const [unreadCount, setUnreadCount] = useState<number>(0);
+  const [loadingNotifs, setLoadingNotifs] = useState<boolean>(false);
+  const [shiftRemindersOn, setShiftRemindersOn] = useState<boolean>(() => isShiftRemindersEnabled());
+  const [sendingTest, setSendingTest] = useState<boolean>(false);
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [searchFocused, setSearchFocused] = useState<boolean>(false);
+
+  const loadNotifications = useCallback(async () => {
+    if (!user) return;
+    setLoadingNotifs(true);
+    try {
+      const res = await fetchNotifications();
+      setNotifications(res.result);
+      setUnreadCount(res.unreadCount);
+    } catch {
+      // ignore transient network errors
+    } finally {
+      setLoadingNotifs(false);
+    }
+  }, [user]);
+
+  useEffect(() => {
+    if (!user) return;
+    void loadNotifications();
+    void initMobileNotifications(navigate, loadNotifications);
+    void syncShiftReminderNotifications();
+
+    const interval = window.setInterval(() => {
+      void loadNotifications();
+    }, 60_000);
+    return () => window.clearInterval(interval);
+  }, [user, navigate, loadNotifications]);
+
+  useEffect(() => {
+    if (notifOpen) {
+      void loadNotifications();
+    }
+  }, [notifOpen, loadNotifications]);
+
+  const handleClickNotif = async (item: NotificationItem) => {
+    if (!item.is_read) {
+      setNotifications((prev) =>
+        prev.map((n) => (n.id === item.id ? { ...n, is_read: true } : n)),
+      );
+      setUnreadCount((c) => Math.max(0, c - 1));
+      void markNotificationRead(item.id).catch(() => {});
+    }
+    setNotifOpen(false);
+    if (item.endpoint && item.endpoint.startsWith('/')) {
+      navigate(item.endpoint);
+    }
+  };
+
+  const handleMarkAllRead = async () => {
+    setNotifications((prev) => prev.map((n) => ({ ...n, is_read: true })));
+    setUnreadCount(0);
+    try {
+      await markAllNotificationsRead();
+    } catch {
+      void loadNotifications();
+    }
+  };
+
+  const handleToggleShiftReminders = async () => {
+    const next = !shiftRemindersOn;
+    setShiftRemindersOn(next);
+    setShiftRemindersEnabled(next);
+    const count = await syncShiftReminderNotifications();
+    toast.success(
+      next
+        ? `Đã bật nhắc lịch vào/ra ca tự động (${count} lịch nhắc cho 7 ngày tới).`
+        : 'Đã tắt nhắc lịch vào/ra ca trên thiết bị này.',
+    );
+  };
+
+  const handleSendTest = async () => {
+    setSendingTest(true);
+    try {
+      const res = await sendTestNotification();
+      await loadNotifications();
+      toast.success(
+        res.fcmConfigured
+          ? `Đã gửi thông báo thử (Push gửi: ${res.pushSent} thiết bị).`
+          : 'Đã tạo thông báo thử trên app (FCM chưa nạp khóa Firebase nên chưa đẩy ra ngoài khi tắt app).',
+      );
+    } catch {
+      toast.error('Không gửi được thông báo thử.');
+    } finally {
+      setSendingTest(false);
+    }
+  };
 
   const searchWrapRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
@@ -195,40 +298,134 @@ export default function Topbar({ onToggleSidebar }: TopbarProps) {
                 aria-label="Thông báo hệ thống"
                 aria-expanded={notifOpen}
                 aria-haspopup="dialog"
-                className="text-muted-foreground hover:text-foreground"
+                className="relative text-muted-foreground hover:text-foreground"
               >
                 <Bell className="size-[18px]" aria-hidden="true" />
+                {unreadCount > 0 && (
+                  <span className="absolute top-1.5 right-1.5 flex min-w-[16px] items-center justify-center rounded-full bg-destructive px-1 text-[10px] leading-4 font-bold text-white">
+                    {unreadCount > 99 ? '99+' : unreadCount}
+                  </span>
+                )}
               </Button>
             </PopoverTrigger>
             <PopoverContent
               align="end"
               sideOffset={8}
-              className="w-[300px] max-w-[calc(100vw-2rem)] p-3"
+              className="w-[360px] max-w-[calc(100vw-1.5rem)] p-0"
               role="region"
               aria-label="Thông báo hệ thống"
             >
-              <div className="mb-2 flex items-center justify-between gap-2 border-b border-border pb-2 text-[13.5px] font-bold text-foreground">
-                <span>Thông báo hệ thống</span>
-                {currentRoleLabel && (
-                  <Badge
-                    variant="secondary"
-                    className="border border-info/20 bg-info-soft text-info"
+              <div className="flex items-center justify-between gap-2 border-b border-border px-3.5 py-2.5">
+                <div className="flex items-center gap-2">
+                  <span className="text-[13.5px] font-bold text-foreground">Thông báo</span>
+                  {unreadCount > 0 && (
+                    <Badge variant="destructive" className="h-5 px-1.5 text-[10px]">
+                      {unreadCount} mới
+                    </Badge>
+                  )}
+                </div>
+                <div className="flex items-center gap-1">
+                  {unreadCount > 0 && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="xs"
+                      className="h-7 text-[11px] text-primary"
+                      onClick={handleMarkAllRead}
+                    >
+                      <CheckCheck className="size-3.5 mr-1" /> Đọc tất cả
+                    </Button>
+                  )}
+                  {(role === 'admin' || role === 'hr') && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="xs"
+                      className="h-7 text-[11px]"
+                      disabled={sendingTest}
+                      onClick={handleSendTest}
+                      title="Gửi 1 thông báo thử nghiệm tới tài khoản & điện thoại của bạn"
+                    >
+                      <Send className="size-3 mr-1" /> Test
+                    </Button>
+                  )}
+                </div>
+              </div>
+
+              {isNativeMobile() && (
+                <div className="flex items-center justify-between gap-2 border-b border-border bg-muted/40 px-3.5 py-2 text-xs">
+                  <span className="flex items-center gap-1.5 font-medium text-foreground">
+                    <BellRing className="size-3.5 text-primary" />
+                    Nhắc vào/ra ca tự động
+                  </span>
+                  <Button
+                    type="button"
+                    size="xs"
+                    variant={shiftRemindersOn ? 'default' : 'outline'}
+                    className="h-6 px-2 text-[11px]"
+                    onClick={handleToggleShiftReminders}
                   >
+                    {shiftRemindersOn ? 'Đang bật' : 'Đang tắt'}
+                  </Button>
+                </div>
+              )}
+
+              <div className="max-h-[340px] overflow-y-auto divide-y divide-border">
+                {loadingNotifs && notifications.length === 0 ? (
+                  <div className="px-4 py-6 text-center text-xs text-muted-foreground">
+                    Đang tải thông báo...
+                  </div>
+                ) : notifications.length === 0 ? (
+                  <div className="px-4 py-6 text-center text-xs text-muted-foreground">
+                    Chưa có thông báo nào. Khi có lịch phân ca, đơn từ hoặc phiếu lương mới sẽ hiển thị tại đây.
+                  </div>
+                ) : (
+                  notifications.slice(0, 25).map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => void handleClickNotif(item)}
+                      className={`flex w-full cursor-pointer items-start gap-2.5 px-3.5 py-2.5 text-left transition-colors hover:bg-muted/50 ${
+                        !item.is_read ? 'bg-primary/5' : ''
+                      }`}
+                    >
+                      <span
+                        className={`mt-1.5 size-2 shrink-0 rounded-full ${
+                          !item.is_read ? 'bg-primary' : 'bg-transparent'
+                        }`}
+                      />
+                      <div className="min-w-0 flex-1 space-y-0.5">
+                        {item.title && (
+                          <div className="text-xs font-semibold text-foreground line-clamp-1">
+                            {item.title}
+                          </div>
+                        )}
+                        <div className="text-xs leading-snug text-foreground/85 line-clamp-2">
+                          {item.message}
+                        </div>
+                        <div className="text-[10.5px] text-muted-foreground">
+                          {item.created_at
+                            ? new Date(item.created_at).toLocaleString('vi-VN', {
+                                hour: '2-digit',
+                                minute: '2-digit',
+                                day: '2-digit',
+                                month: '2-digit',
+                              })
+                            : ''}
+                        </div>
+                      </div>
+                    </button>
+                  ))
+                )}
+              </div>
+
+              <div className="flex items-center justify-between border-t border-border bg-muted/20 px-3.5 py-2 text-[11px] text-muted-foreground">
+                <span>Phím tắt tìm nhanh: Ctrl + K</span>
+                {currentRoleLabel && (
+                  <Badge variant="secondary" className="h-5 text-[10px]">
                     {currentRoleLabel}
                   </Badge>
                 )}
-              </div>
-              <div className="flex flex-col gap-2.5">
-                <div className="rounded-md border-l-[3px] border-l-info bg-info-soft/60 px-3.5 py-3 text-[13px] leading-relaxed text-foreground">
-                  <strong className="mb-0.5 block text-[13.5px] font-semibold">
-                    Phím tắt điều hướng
-                  </strong>
-                  Nhấn{' '}
-                  <code className="rounded border border-border bg-card px-1 py-0.5 font-mono text-xs">
-                    Ctrl + K
-                  </code>{' '}
-                  để tìm và chuyển nhanh tới bất kỳ chức năng nào.
-                </div>
               </div>
             </PopoverContent>
           </Popover>

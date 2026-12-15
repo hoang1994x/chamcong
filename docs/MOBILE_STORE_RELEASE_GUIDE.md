@@ -56,3 +56,34 @@ Vào **GitHub → Actions → Build Android Release AAB (Google Play) → Run wo
 Vào **GitHub → Actions → Build iOS App (Verify & TestFlight) → Run workflow**:
 - Chọn `mode = verify-compile` để kiểm tra biên dịch Swift/Xcode (không cần tài khoản Apple).
 - Chọn `mode = testflight-upload` để tự ký `.ipa` và đẩy thẳng lên **TestFlight / App Store Connect**.
+
+
+---
+
+## 5. Cấu hình Thông báo Đẩy (Push Notifications — FCM & APNs)
+
+Hệ thống đã tích hợp sẵn **3 lớp thông báo**:
+1. **Local Notification (Nhắc vào/ra ca tự động)**: Hoạt động ngay trên Android & iOS mà **không cần** khóa Firebase.
+2. **In-App Notification Bell**: Hoạt động ngay trên Web & Mobile qua `/api/v1/notifications`.
+3. **FCM Push Notification (bắn khi tắt app)**: Cần nạp 3 file khóa sau từ [Firebase Console](https://console.firebase.google.com/):
+
+### Bước A — Android (`google-services.json`)
+1. Tạo ứng dụng Android với Package Name: `vn.io.dkpharma.chamcong`.
+2. Tải `google-services.json`:
+   - Build cục bộ: đặt vào `frontend/android/app/google-services.json`.
+   - Build trên GitHub Actions: mã hóa Base64 và lưu vào Secret `FIREBASE_GOOGLE_SERVICES_JSON_B64`.
+
+### Bước B — iOS (APNs `.p8` + `GoogleService-Info.plist`)
+1. Trên Apple Developer Portal, bật **Push Notifications** cho App ID `vn.io.dkpharma.chamcong` và tạo **APNs Auth Key (.p8)**.
+2. Trong Firebase Console → Project Settings → Cloud Messaging → upload file `.p8` kèm Key ID & Team ID.
+3. Tải `GoogleService-Info.plist` và thêm vào Xcode target `App` (`frontend/ios/App/App/`).
+
+### Bước C — Backend Server (`.env`)
+1. Trong Firebase Console → Project Settings → Service Accounts → **Generate new private key** (file JSON).
+2. Lưu file trên server (không commit lên Git) và cấu hình 1 trong 2 biến trong `.env`:
+   ```env
+   FIREBASE_SERVICE_ACCOUNT_PATH=./secrets/firebase-service-account.json
+   # Hoặc chuỗi JSON / Base64 trực tiếp:
+   # FIREBASE_SERVICE_ACCOUNT_JSON=...
+   ```
+3. Khởi động lại backend → kiểm tra `GET /api/v1/notifications/status` thấy `"fcmConfigured": true` và bấm nút **Test** trên biểu tượng Chuông thông báo!

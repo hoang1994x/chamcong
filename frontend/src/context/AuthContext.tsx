@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { apiGet, apiPost, getMe, invalidateMeCache } from '../api';
+import { unregisterMobileNotifications } from '../services/mobileNotifications';
 import { ROLES as DEFAULT_ROLES, ROLE_LIST as DEFAULT_ROLE_LIST } from '../config/roles';
 import type { DataScope, PermissionAction, RbacModule, RoleDefinition, User } from '../types';
 import {
@@ -212,6 +213,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const logout = useCallback(async () => {
+    void unregisterMobileNotifications();
     setLocallyLoggedOut(true);
     clearAuthTokens();
     invalidateMeCache();
