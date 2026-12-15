@@ -79,8 +79,8 @@ export const apiPatch = <T = any>(path: string, body?: unknown): Promise<T> =>
 export const apiDelete = <T = any>(path: string): Promise<T> =>
   apiFetch<T>(path, { method: 'DELETE' });
 
-export async function getMe(): Promise<User | null> {
-  if (meCache) return meCache;
+export async function getMe(forceRefresh = false): Promise<User | null> {
+  if (!forceRefresh && meCache) return meCache;
   const res = await apiGet<({ user?: User } & Partial<User>) | null>('/api/v1/auth/me');
   meCache = res?.user || (res as User | null) || null;
   return meCache;

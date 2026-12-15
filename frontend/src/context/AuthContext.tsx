@@ -63,30 +63,51 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  // Tải lại danh sách vai trò & ma trận phân quyền ngay khi user đăng nhập hoặc đổi tài khoản
+  const userIdentity = user ? `${user.employeeCode || ''}|${user.username || ''}|${user.role || ''}` : '';
   useEffect(() => {
-    refreshRoles();
-  }, [refreshRoles]);
+    if (!userIdentity && !getAccessToken()) return;
+    void refreshRoles();
+  }, [userIdentity, refreshRoles]);
 
-  // Đồng bộ phiên đăng nhập từ JWT Cookie / Token khi tải ứng dụng
+  // Luôn đồng bộ phiên đăng nhập & vai trò mới nhất từ /api/v1/auth/me khi mở app / F5
   useEffect(() => {
     if (isLocallyLoggedOut()) return;
-    if (user && getAccessToken()) return;
 
     let active = true;
-    getMe()
-      .then((profile) => {
+    const syncMe = async () => {
+      try {
+        const profile = await getMe(true);
         if (!active || !profile) return;
         localStorage.setItem(STORAGE_KEY, JSON.stringify(profile));
-        setUser(profile);
-      })
-      .catch(() => {
-        // Chưa có phiên cookie hợp lệ
-      });
+        setUser((prev) => {
+          const prevStr = prev ? JSON.stringify(prev) : '';
+          const nextStr = JSON.stringify(profile);
+          return prevStr === nextStr ? prev : profile;
+        });
+        await refreshRoles();
+      } catch {
+        // Chưa có phiên cookie/token hợp lệ
+      }
+    };
+
+    void syncMe();
+
+    // Khi người dùng quay lại tab sau khi Admin vừa cập nhật quyền -> tự động đồng bộ lại (tối đa mỗi 20s)
+    let lastFocusSync = Date.now();
+    const handleFocus = () => {
+      if (isLocallyLoggedOut()) return;
+      if (Date.now() - lastFocusSync < 20_000) return;
+      lastFocusSync = Date.now();
+      void syncMe();
+    };
+    window.addEventListener('focus', handleFocus);
 
     return () => {
       active = false;
+      window.removeEventListener('focus', handleFocus);
     };
-  }, [user]);
+  }, [refreshRoles]);
 
   const rolesMap = useMemo<Record<string, RoleDefinition>>(() => {
     if (dynamicRoles.length === 0) return DEFAULT_ROLES;
@@ -176,14 +197,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [getDataScope, getAllowedDepartments, user?.companyDepartments, user?.departmentName],
   );
 
-  const login = useCallback((profile: User, accessToken: string | null = null) => {
-    if (accessToken) {
-      saveAuthTokens(accessToken, null, profile?.hrmId);
-    }
-    setLocallyLoggedOut(false);
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(profile));
-    setUser(profile);
-  }, []);
+  const login = useCallback(
+    (profile: User, accessToken: string | null = null) => {
+      if (accessToken) {
+        saveAuthTokens(accessToken, null, profile?.hrmId);
+      }
+      setLocallyLoggedOut(false);
+      invalidateMeCache();
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(profile));
+      setUser(profile);
+      void refreshRoles();
+    },
+    [refreshRoles],
+  );
 
   const logout = useCallback(async () => {
     setLocallyLoggedOut(true);

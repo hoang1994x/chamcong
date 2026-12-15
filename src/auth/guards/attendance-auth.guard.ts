@@ -14,8 +14,9 @@ import { IS_PUBLIC_KEY } from '../decorators/public.decorator';
 import { ATTENDANCE_ROLES_KEY, AttendanceRole } from '../decorators/roles.decorator';
 
 const COOKIE_NAMES = ['dk_access_token', 'access_token', 'token'];
-const SESSION_CACHE_TTL_MS = 60_000;
+const SESSION_CACHE_TTL_MS = 5_000;
 const SESSION_CACHE_MAX = 1000;
+const BUILTIN_ROLES = new Set(['employee', 'manager', 'hr', 'director', 'admin']);
 
 interface CachedSession {
   user: AuthUserProfile;
@@ -53,7 +54,11 @@ function mapLocalRolesToAttendanceRole(roles: unknown): AttendanceRole {
 
 @Injectable()
 export class AttendanceAuthGuard implements CanActivate {
-  private readonly sessionCache = new Map<string, CachedSession>();
+  private static readonly sharedSessionCache = new Map<string, CachedSession>();
+
+  static clearSessionCache() {
+    AttendanceAuthGuard.sharedSessionCache.clear();
+  }
 
   constructor(
     private readonly reflector: Reflector,
@@ -62,21 +67,21 @@ export class AttendanceAuthGuard implements CanActivate {
   ) {}
 
   private getCached(key: string): AuthUserProfile | null {
-    const entry = this.sessionCache.get(key);
+    const entry = AttendanceAuthGuard.sharedSessionCache.get(key);
     if (!entry) return null;
     if (Date.now() > entry.expiresAt) {
-      this.sessionCache.delete(key);
+      AttendanceAuthGuard.sharedSessionCache.delete(key);
       return null;
     }
     return entry.user;
   }
 
   private setCached(key: string, user: AuthUserProfile) {
-    if (this.sessionCache.size >= SESSION_CACHE_MAX) {
-      const oldestKey = this.sessionCache.keys().next().value;
-      if (oldestKey) this.sessionCache.delete(oldestKey);
+    if (AttendanceAuthGuard.sharedSessionCache.size >= SESSION_CACHE_MAX) {
+      const oldestKey = AttendanceAuthGuard.sharedSessionCache.keys().next().value;
+      if (oldestKey) AttendanceAuthGuard.sharedSessionCache.delete(oldestKey);
     }
-    this.sessionCache.set(key, {
+    AttendanceAuthGuard.sharedSessionCache.set(key, {
       user,
       expiresAt: Date.now() + SESSION_CACHE_TTL_MS,
     });
@@ -129,15 +134,20 @@ export class AttendanceAuthGuard implements CanActivate {
         try {
           const decoded = jwt.verify(token, jwtSecret) as Record<string, any>;
           if (decoded && (decoded.id || decoded.username || decoded.employee_code)) {
-            const role = mapLocalRolesToAttendanceRole(decoded.roles || decoded.role);
+            const empCode = String(decoded.employee_code || decoded.username || decoded.id || '');
+            const baseRole = mapLocalRolesToAttendanceRole(decoded.roles || decoded.role);
+            const override = await this.attendanceAuthService.resolveLocalAccountOverride(
+              empCode,
+              baseRole,
+            );
             user = {
-              employeeCode: String(decoded.employee_code || decoded.username || decoded.id || ''),
+              employeeCode: empCode,
               machineUserId: decoded.MaChamCong ? Number(decoded.MaChamCong) : null,
               employeeName: String(decoded.name || decoded.username || decoded.email || ''),
               departmentName: String(decoded.department || decoded.departmentName || ''),
               title: String(decoded.position || ''),
-              role,
-              allowedDepartments: [],
+              role: override.role,
+              allowedDepartments: override.allowedDepartments,
               hrmId: decoded.id ?? null,
               username: String(decoded.username || decoded.employee_code || decoded.email || ''),
               avatar: decoded.avatar || null,
@@ -168,10 +178,20 @@ export class AttendanceAuthGuard implements CanActivate {
       [context.getHandler(), context.getClass()],
     );
     if (requiredRoles && requiredRoles.length > 0) {
-      if (!requiredRoles.includes(user.role)) {
-        throw new ForbiddenException(
-          'Bạn không có quyền thực hiện thao tác này.',
-        );
+      const roleStr = String(user.role || '');
+      const allowedByList = requiredRoles.includes(roleStr as AttendanceRole);
+      if (!allowedByList) {
+        // Nếu là vai trò tùy chỉnh trong att_roles và endpoint không chỉ dành riêng cho Admin
+        const isAdminOnly = requiredRoles.every((r) => r === 'admin');
+        const allowedCustom =
+          !isAdminOnly &&
+          !BUILTIN_ROLES.has(roleStr) &&
+          (await this.attendanceAuthService.isValidCustomRole(roleStr));
+        if (!allowedCustom) {
+          throw new ForbiddenException(
+            'Bạn không có quyền thực hiện thao tác này.',
+          );
+        }
       }
     }
 

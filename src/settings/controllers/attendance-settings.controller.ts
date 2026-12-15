@@ -296,7 +296,9 @@ export class AttendanceSettingsController {
       }
     }
 
-    return this.settingsService.upsertRole(dto);
+    const res = await this.settingsService.upsertRole(dto);
+    AttendanceAuthGuard.clearSessionCache();
+    return res;
   }
 
   @Post('roles/reset-defaults')
@@ -305,7 +307,9 @@ export class AttendanceSettingsController {
     if (role && role !== 'admin') {
       throw new ForbiddenException('Chỉ Admin hệ thống mới được khôi phục phân quyền mặc định.');
     }
-    return this.settingsService.resetDefaultRoles();
+    const res = await this.settingsService.resetDefaultRoles();
+    AttendanceAuthGuard.clearSessionCache();
+    return res;
   }
 
   @Delete('roles/:roleKey')
@@ -317,7 +321,9 @@ export class AttendanceSettingsController {
     if (role && role !== 'admin') {
       throw new ForbiddenException('Chỉ Admin hệ thống mới được xóa vai trò.');
     }
-    return this.settingsService.deleteRole(roleKey);
+    const res = await this.settingsService.deleteRole(roleKey);
+    AttendanceAuthGuard.clearSessionCache();
+    return res;
   }
 
   @Get('accounts')
@@ -361,7 +367,9 @@ export class AttendanceSettingsController {
         }
       }
     }
-    return this.settingsService.upsertUserAccount(dto);
+    const res = await this.settingsService.upsertUserAccount(dto);
+    AttendanceAuthGuard.clearSessionCache();
+    return res;
   }
 
   @Patch('accounts/:id/toggle')

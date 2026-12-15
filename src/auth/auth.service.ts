@@ -10,7 +10,7 @@ export interface AuthUserProfile {
   employeeName: string;
   departmentName: string;
   title: string;
-  role: 'employee' | 'manager' | 'hr' | 'director' | 'admin';
+  role: string;
   allowedDepartments?: string[];
   companyDepartments?: string[];
   managedOrgUnitIds?: number[];
@@ -165,7 +165,7 @@ export class AuthService {
       }
     }
 
-    let role = this.mapHrmRole(
+    let role: string = this.mapHrmRole(
       hrmUserData?.roles ||
         hrmUserData?.role ||
         jwtPayload?.roles ||
@@ -199,7 +199,8 @@ export class AuthService {
         );
       });
       if (matchedAcc?.role) {
-        role = this.mapHrmRole(matchedAcc.role);
+        // Giữ nguyên roleKey từ att_user_accounts (bao gồm cả vai trò tùy chỉnh trong att_roles)
+        role = String(matchedAcc.role).trim();
         hasManualRole = true;
       }
       if (matchedAcc?.allowedDepartments) {
@@ -493,5 +494,62 @@ export class AuthService {
     }
 
     throw new UnauthorizedException('Không thể khôi phục phiên đăng nhập.');
+  }
+
+  /**
+   * Tra cứu role & allowedDepartments mới nhất trong att_user_accounts cho Local JWT.
+   */
+  async resolveLocalAccountOverride(
+    usernameOrCode: string,
+    fallbackRole: string,
+  ): Promise<{ role: string; allowedDepartments: string[] }> {
+    const clean = String(usernameOrCode || '').trim().toLowerCase();
+    const noZero = clean.replace(/^0+/, '') || '0';
+    if (!clean) return { role: fallbackRole, allowedDepartments: [] };
+    try {
+      const localAccounts = await this.settingsService.listUserAccounts();
+      const matched = localAccounts.find((acc) => {
+        if (!acc.active) return false;
+        const u = String(acc.username || '').trim().toLowerCase();
+        const c = String(acc.employeeCode || '').trim().toLowerCase();
+        return (
+          u === clean ||
+          c === clean ||
+          (u && (u.replace(/^0+/, '') || '0') === noZero) ||
+          (c && (c.replace(/^0+/, '') || '0') === noZero)
+        );
+      });
+      if (matched) {
+        const allowedDepartments = matched.allowedDepartments
+          ? Array.from(
+              new Set(
+                String(matched.allowedDepartments)
+                  .split(/[,;]+/)
+                  .map((s) => s.trim())
+                  .filter(Boolean),
+              ),
+            )
+          : [];
+        return {
+          role: matched.role ? String(matched.role).trim() : fallbackRole,
+          allowedDepartments,
+        };
+      }
+    } catch {
+      // ignore
+    }
+    return { role: fallbackRole, allowedDepartments: [] };
+  }
+
+  /** Kiểm tra role tùy chỉnh có tồn tại trong att_roles hay không */
+  async isValidCustomRole(roleKey: string): Promise<boolean> {
+    const clean = String(roleKey || '').trim();
+    if (!clean) return false;
+    try {
+      const roles = await this.settingsService.listRoles();
+      return roles.some((r) => String(r.roleKey) === clean);
+    } catch {
+      return false;
+    }
   }
 }
