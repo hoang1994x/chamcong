@@ -74,7 +74,7 @@ jobs:
           ASC_KEY_P8: ${{ secrets.APP_STORE_CONNECT_KEY_P8 }}
         run: |
           if [ -z "$P12_B64" ] || [ -z "$P12_PASS" ] || [ -z "$PROFILE_B64" ] || [ -z "$TEAM_ID" ] || [ -z "$ASC_KEY_ID" ] || [ -z "$ASC_ISSUER_ID" ] || [ -z "$ASC_KEY_P8" ]; then
-            echo "::error::Thiếu GitHub Secrets Apple Developer! Xem hướng dẫn trong MOBILE_STORE_RELEASE_GUIDE.md."
+            echo "::error::Thiếu GitHub Secrets Apple Developer! Xem hướng dẫn trong docs/MOBILE_STORE_RELEASE_GUIDE.md."
             exit 1
           fi
 

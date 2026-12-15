@@ -27,7 +27,7 @@ jobs:
           KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           if [ -z "$KEYSTORE_B64" ] || [ -z "$KEYSTORE_PASS" ] || [ -z "$KEY_ALIAS" ] || [ -z "$KEY_PASS" ]; then
-            echo "::error::Thiếu GitHub Secrets ký số Android! Vui lòng thêm ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD (xem MOBILE_STORE_RELEASE_GUIDE.md)."
+            echo "::error::Thiếu GitHub Secrets ký số Android! Vui lòng thêm ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD (xem docs/MOBILE_STORE_RELEASE_GUIDE.md)."
             exit 1
           fi
 

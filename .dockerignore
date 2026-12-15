@@ -6,10 +6,12 @@ node_modules
 frontend/node_modules
 /dist
 /data
+/backups
+/reference
+/docs
 /mysql
 *.md
 *.sql
-Cham_cong_va_Tinh_luong.html
 docker-compose.yml
 Dockerfile
 .dockerignore

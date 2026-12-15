@@ -12,6 +12,9 @@ public/index.html
 *.log
 *.xlsx
 att_backup_*.sql
+backups/db/*.sql
+backups/db/*.gz
+backups/db/*.zip
 
 frontend-request/node_modules
 frontend-request/build

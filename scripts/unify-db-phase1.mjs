@@ -43,7 +43,7 @@ function sanitizeDumpForTargetDb(sqlText, srcDbName) {
 }
 
 async function main() {
-  const backupDir = join(process.cwd(), 'data', 'db-backups');
+  const backupDir = join(process.cwd(), 'backups', 'db');
   mkdirSync(backupDir, { recursive: true });
   const ts = stamp();
 
