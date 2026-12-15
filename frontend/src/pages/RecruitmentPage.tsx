@@ -80,10 +80,16 @@ const PROBATION_RESULT_LABELS: Record<ProbationResult, string> = {
 };
 
 export default function RecruitmentPage() {
-  const { user } = useAuth();
+  const { hasPermission } = useAuth();
   const { showToast } = useToast();
-  const canManage = ['admin', 'hr', 'director', 'manager'].includes(String(user?.role || ''));
-  const canConvert = ['admin', 'hr', 'director'].includes(String(user?.role || ''));
+  const canManage =
+    hasPermission('recruitment.candidates', 'edit') ||
+    hasPermission('recruitment.candidates', 'create') ||
+    hasPermission('recruitment.interviews', 'edit') ||
+    hasPermission('recruitment', 'edit');
+  const canConvert =
+    hasPermission('recruitment', 'approve') ||
+    hasPermission('recruitment.probation', 'approve');
 
   const [activeTab, setActiveTab] = useState('candidates');
   const [loading, setLoading] = useState(true);

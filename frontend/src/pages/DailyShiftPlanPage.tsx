@@ -189,10 +189,15 @@ function getCellAppearance(
 }
 
 export default function DailyShiftPlanPage({ embedded = false }: Props) {
-  const { user } = useAuth();
+  const { user, hasPermission } = useAuth();
   const role: string = user?.role || 'employee';
   const isManager = role === 'manager';
   const managerDept: string = user?.departmentName || '';
+  const canEditPlan =
+    hasPermission('daily_shift_plan', 'edit') ||
+    hasPermission('daily_shift_plan', 'create') ||
+    hasPermission('settings.assignments', 'edit') ||
+    hasPermission('settings.assignments', 'create');
   const { showToast } = useToast();
   const {
     companies,
@@ -332,6 +337,10 @@ export default function DailyShiftPlanPage({ embedded = false }: Props) {
   }, [departments, form.supportDepartment]);
 
   const openCellModal = (emp: EmployeeRecord, dayMeta: DayMeta) => {
+    if (!canEditPlan) {
+      showToast('Bạn đang ở chế độ Chỉ xem lịch phân ca (không có quyền chỉnh sửa).', 'warning');
+      return;
+    }
     const empCode = getEmployeeCode(emp);
     const empName = getEmployeeName(emp);
     const existing = planMap.get(`${empCode}_${dayMeta.date}`);
@@ -605,28 +614,34 @@ export default function DailyShiftPlanPage({ embedded = false }: Props) {
             />
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              className="border-primary/40 text-primary hover:bg-primary/5"
-              onClick={() => {
-                if (selectedEmpCodes.length === 0) {
-                  showToast('Vui lòng tick chọn ít nhất 1 nhân sự (VD: 2 nhân viên xoay ca) rồi bấm Xoay ca nhanh!', 'warning');
-                  return;
-                }
-                setRotationOpen(true);
-              }}
-            >
-              <Repeat className="size-4" aria-hidden="true" />
-              <span>Xoay ca nhanh ({selectedEmpCodes.length})</span>
-            </Button>
-            <Button type="button" size="sm" onClick={openBatchModal}>
-              <CheckSquare className="size-4" aria-hidden="true" />
-              <span>Phân ca hàng loạt ({selectedEmpCodes.length})</span>
-            </Button>
-          </div>
+          {canEditPlan ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className="border-primary/40 text-primary hover:bg-primary/5"
+                onClick={() => {
+                  if (selectedEmpCodes.length === 0) {
+                    showToast('Vui lòng tick chọn ít nhất 1 nhân sự (VD: 2 nhân viên xoay ca) rồi bấm Xoay ca nhanh!', 'warning');
+                    return;
+                  }
+                  setRotationOpen(true);
+                }}
+              >
+                <Repeat className="size-4" aria-hidden="true" />
+                <span>Xoay ca nhanh ({selectedEmpCodes.length})</span>
+              </Button>
+              <Button type="button" size="sm" onClick={openBatchModal}>
+                <CheckSquare className="size-4" aria-hidden="true" />
+                <span>Phân ca hàng loạt ({selectedEmpCodes.length})</span>
+              </Button>
+            </div>
+          ) : (
+            <Badge variant="outline" className="border-amber-300 bg-amber-50 text-amber-800 text-xs">
+              Chế độ Chỉ xem (Read-only)
+            </Badge>
+          )}
         </CardContent>
       </Card>
 

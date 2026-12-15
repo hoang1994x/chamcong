@@ -30,22 +30,22 @@ export default function SystemSettingsPage() {
   // Tab ban đầu lấy từ query param ?tab=... hoặc mặc định là 'shifts'
   const currentTab = searchParams.get('tab') || 'shifts';
 
+  const getSettingModuleKey = useCallback((id: SettingTabId): string => {
+    if (id === 'permissions') return 'settings.permissions';
+    if (id === 'accounts') return 'settings.accounts';
+    return `settings.${id.replace(/-/g, '_')}`;
+  }, []);
+
   const canViewSettingTab = useCallback(
     (item: SettingItem): boolean => {
       if (!role || role === 'admin') return true;
-      if (item.id === 'payslip-access') return item.roles.includes(role);
-      const subKey =
-        item.id === 'permissions'
-          ? 'settings.permissions'
-          : item.id === 'accounts'
-            ? 'settings.accounts'
-            : `settings.${item.id.replace(/-/g, '_')}`;
+      const subKey = getSettingModuleKey(item.id);
       if (rolesMap?.[role]?.permissions?.[subKey]) {
         return hasPermission(subKey, 'view');
       }
       return item.roles.includes(role);
     },
-    [role, rolesMap, hasPermission],
+    [role, rolesMap, hasPermission, getSettingModuleKey],
   );
 
   // Tìm tab hiện tại hợp lệ với quyền của user
@@ -63,6 +63,13 @@ export default function SystemSettingsPage() {
   }, [currentTab, canViewSettingTab]);
 
   const effectiveTab: SettingTabId = activeItem.id;
+  const activeSubKey = getSettingModuleKey(effectiveTab);
+  const canEditActiveTab =
+    role === 'admin' ||
+    hasPermission(activeSubKey, 'edit') ||
+    hasPermission(activeSubKey, 'create') ||
+    hasPermission(activeSubKey, 'approve');
+  const canCreateAccounts = role === 'admin' || hasPermission('settings.accounts', 'create');
 
   const handleSelectTab = (tabId: SettingTabId) => {
     setSearchParams({ tab: tabId });
@@ -179,7 +186,14 @@ export default function SystemSettingsPage() {
                   <IconActive className="size-5" aria-hidden="true" />
                 </div>
                 <div className="min-w-0">
-                  <h2 className="text-lg font-bold text-foreground">{activeItem.label}</h2>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h2 className="text-lg font-bold text-foreground">{activeItem.label}</h2>
+                    {!canEditActiveTab && (
+                      <Badge variant="outline" className="border-amber-300 bg-amber-50 text-amber-800 text-[11px]">
+                        Chế độ Chỉ xem (Read-only)
+                      </Badge>
+                    )}
+                  </div>
                   <p className="mt-0.5 text-xs text-muted-foreground sm:text-sm">
                     {activeItem.desc}
                   </p>
@@ -187,7 +201,7 @@ export default function SystemSettingsPage() {
               </div>
 
               {/* Quick action buttons per tab */}
-              {effectiveTab === 'accounts' && (
+              {effectiveTab === 'accounts' && canCreateAccounts && (
                 <div className="flex flex-wrap gap-2">
                   <Button
                     type="button"

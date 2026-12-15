@@ -21,10 +21,19 @@ import OrgChartTab from './organization/OrgChartTab';
 import PositionsTab from './organization/PositionsTab';
 
 export default function OrganizationPage() {
-  const { user } = useAuth();
+  const { hasPermission } = useAuth();
   const { showToast } = useToast();
-  const canEdit = ['admin', 'hr', 'director'].includes(String(user?.role || ''));
-  const canSetSalary = ['admin', 'hr', 'director'].includes(String(user?.role || ''));
+  const canViewTree = hasPermission('org_structure.org_chart', 'view') || hasPermission('org_structure', 'view');
+  const canViewPositions = hasPermission('org_structure.positions', 'view') || hasPermission('org_structure', 'view');
+  const canViewCareer = hasPermission('org_structure.career_grades', 'view') || hasPermission('org_structure', 'view');
+
+  const canEditTree = hasPermission('org_structure.org_chart', 'edit') || hasPermission('org_structure.org_chart', 'create');
+  const canEditPositions = hasPermission('org_structure.positions', 'edit') || hasPermission('org_structure.positions', 'create');
+  const canEditCareer = hasPermission('org_structure.career_grades', 'edit') || hasPermission('org_structure.career_grades', 'create');
+  const canEditOrg = hasPermission('org_structure', 'edit') || hasPermission('org_structure', 'create');
+  const canSetSalary =
+    hasPermission('org_structure.career_grades', 'approve') ||
+    hasPermission('settings.grades', 'edit');
 
   const [activeTab, setActiveTab] = useState('tree');
   const [loading, setLoading] = useState(true);
@@ -87,18 +96,24 @@ export default function OrganizationPage() {
 
       <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
         <TabsList className="flex h-auto flex-wrap justify-start gap-1 bg-card border border-border p-1">
-          <TabsTrigger value="tree" className="gap-1.5">
-            <Network className="size-4" />
-            Sơ đồ Tổ chức ({treeData?.stats.totalUnits ?? 0})
-          </TabsTrigger>
-          <TabsTrigger value="positions" className="gap-1.5">
-            <Layers className="size-4" />
-            Vị trí, Tuyến báo cáo & Kiêm nhiệm ({positions.length})
-          </TabsTrigger>
-          <TabsTrigger value="career" className="gap-1.5">
-            <TrendingUp className="size-4" />
-            Sơ đồ Ngạch bậc, JD & P2 ({jobProfiles.length})
-          </TabsTrigger>
+          {canViewTree && (
+            <TabsTrigger value="tree" className="gap-1.5">
+              <Network className="size-4" />
+              Sơ đồ Tổ chức ({treeData?.stats.totalUnits ?? 0})
+            </TabsTrigger>
+          )}
+          {canViewPositions && (
+            <TabsTrigger value="positions" className="gap-1.5">
+              <Layers className="size-4" />
+              Vị trí, Tuyến báo cáo & Kiêm nhiệm ({positions.length})
+            </TabsTrigger>
+          )}
+          {canViewCareer && (
+            <TabsTrigger value="career" className="gap-1.5">
+              <TrendingUp className="size-4" />
+              Sơ đồ Ngạch bậc, JD & P2 ({jobProfiles.length})
+            </TabsTrigger>
+          )}
           <TabsTrigger value="simulator" className="gap-1.5">
             <GitBranch className="size-4" />
             Mô phỏng Luồng duyệt & Ủy quyền
@@ -108,7 +123,7 @@ export default function OrganizationPage() {
         <TabsContent value="tree">
           <OrgChartTab
             data={treeData}
-            canEdit={canEdit}
+            canEdit={canEditTree}
             onRefresh={loadAll}
             onSelectUnitForPositions={handleJumpToPositions}
             showToast={showToast}
@@ -124,7 +139,7 @@ export default function OrganizationPage() {
             employees={employees}
             selectedUnitId={selectedUnitId}
             onSelectUnitId={setSelectedUnitId}
-            canEdit={canEdit}
+            canEdit={canEditPositions}
             onRefresh={loadAll}
             showToast={showToast}
           />
@@ -136,7 +151,7 @@ export default function OrganizationPage() {
             jobLevels={jobLevels}
             salaryGrades={salaryGrades}
             jobProfiles={jobProfiles}
-            canEdit={canEdit}
+            canEdit={canEditCareer}
             canSetSalary={canSetSalary}
             onRefresh={loadAll}
             showToast={showToast}
@@ -148,7 +163,7 @@ export default function OrganizationPage() {
             employees={employees}
             positions={positions}
             delegations={delegations}
-            canEdit={canEdit}
+            canEdit={canEditOrg}
             onRefresh={loadAll}
             showToast={showToast}
           />

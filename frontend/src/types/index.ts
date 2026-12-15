@@ -35,6 +35,7 @@ export interface RoleDefinition extends RoleAccessEntry {
 export interface RbacModule {
   key: string;
   label: string;
+  group?: string;
   description?: string;
   parentKey?: string | null;
   actions: string[];

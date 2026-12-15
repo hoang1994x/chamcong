@@ -921,7 +921,7 @@ function DkSyncModal({
 }
 
 export default function EmployeesPage() {
-  const { user, getScopedDepartments } = useAuth();
+  const { user, rolesMap, hasPermission, getScopedDepartments } = useAuth();
   const scopedDepts = getScopedDepartments('employees');
   const scopeDeptSet = useMemo(
     () =>
@@ -930,8 +930,11 @@ export default function EmployeesPage() {
         : null,
     [scopedDepts],
   );
-  const readOnly = isReadOnly(user?.role, '/nhan-vien');
-  const canManageOrganization = !readOnly && (user?.role === 'admin' || (user?.role === 'hr' && !user.allowedDepartments?.length));
+  const readOnly = isReadOnly(user?.role, '/nhan-vien', rolesMap);
+  const canManageOrganization =
+    !readOnly &&
+    (hasPermission('org_structure', 'edit') || hasPermission('org_structure.org_chart', 'edit')) &&
+    (user?.role === 'admin' || !user?.allowedDepartments?.length);
   const { showToast } = useToast();
 
   const [employees, setEmployees] = useState<Employee[]>([]);

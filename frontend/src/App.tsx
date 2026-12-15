@@ -40,6 +40,7 @@ const SalaryGradeP2Page = lazy(
     }>,
 );
 const MealAttendancePage = lazy(() => import('./pages/MealAttendancePage'));
+const DailyShiftPlanPage = lazy(() => import('./pages/DailyShiftPlanPage'));
 const SystemSettingsPage = lazy(() => import('./pages/SystemSettingsPage'));
 const PrivacyPolicyPage = lazy(() => import('./pages/PrivacyPolicyPage'));
 
@@ -76,10 +77,13 @@ function ProtectedRoute({ children, path }: ProtectedRouteProps) {
 }
 
 function RoleRoutes() {
-  const { user, getScopedDepartments } = useAuth();
+  const { user, getScopedDepartments, hasPermission } = useAuth();
   const role = user?.role;
   const requestsScopeDepts = getScopedDepartments('requests');
   const attendanceScopeDepts = getScopedDepartments('attendance_board');
+  const canManageDevices = hasPermission('devices', 'edit') || hasPermission('settings.devices', 'edit');
+  const canPullRequests = hasPermission('requests', 'approve') || hasPermission('attendance_board', 'edit');
+  const canExportAttendance = hasPermission('attendance_board', 'export');
 
   return (
     <Suspense fallback={<PageLoader />}>
@@ -179,7 +183,7 @@ function RoleRoutes() {
                   allowedTabs={['requests']}
                   scopeDepartments={requestsScopeDepts}
                   scopeMachineUserId={role === 'employee' ? user?.machineUserId ?? null : null}
-                  canPullRequests={role === 'hr'}
+                  canPullRequests={canPullRequests}
                   canManageDevice={false}
                   canExport={false}
                 />
@@ -195,9 +199,9 @@ function RoleRoutes() {
                 <AttendanceWorkspace
                   allowedTabs={['daily', 'monthly', 'monthly-hours', 'monthly-ot']}
                   scopeDepartments={attendanceScopeDepts}
-                  canManageDevice={role === 'hr'}
-                  canPullRequests={role === 'hr'}
-                  canExport={true}
+                  canManageDevice={canManageDevices}
+                  canPullRequests={canPullRequests}
+                  canExport={canExportAttendance}
                 />
               </ProtectedRoute>
             }
@@ -213,8 +217,15 @@ function RoleRoutes() {
             }
           />
 
-          {/* Chuyển hướng phân ca về Cài đặt hệ thống */}
-          <Route path="phan-ca" element={<Navigate to="/cai-dat-he-thong?tab=assignments" replace />} />
+          {/* Phân ca & Xoay ca tự động trực tiếp trên Sidebar */}
+          <Route
+            path="phan-ca"
+            element={
+              <ProtectedRoute path="/phan-ca">
+                <DailyShiftPlanPage />
+              </ProtectedRoute>
+            }
+          />
 
           {/* Log chấm công thô: HR, Admin */}
           <Route
@@ -223,8 +234,8 @@ function RoleRoutes() {
               <ProtectedRoute path="/nhat-ky">
                 <AttendanceWorkspace
                   allowedTabs={['raw-logs']}
-                  canManageDevice={role === 'hr' || role === 'admin'}
-                  canExport={false}
+                  canManageDevice={canManageDevices}
+                  canExport={hasPermission('raw_logs', 'export')}
                 />
               </ProtectedRoute>
             }

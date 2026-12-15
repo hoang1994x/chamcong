@@ -1,6 +1,7 @@
 import {
   LayoutDashboard,
   CalendarCheck,
+  CalendarClock,
   FileText,
   Users,
   CalendarRange,
@@ -50,34 +51,45 @@ export const ROLE_LIST: RoleDefinition[] = Object.values(ROLES);
  */
 export const MENU_GROUPS: MenuGroup[] = [
   {
-    title: 'Cá nhân & Chấm công',
+    title: 'Không gian cá nhân',
     items: [
       { path: '/', label: 'Tổng quan', icon: LayoutDashboard, roles: ['employee', 'manager', 'hr', 'director', 'admin'] },
       { path: '/cham-cong-gps', label: 'Chấm công GPS & Ảnh', icon: Camera, roles: ['employee', 'manager', 'hr', 'director', 'admin'] },
       { path: '/cong-cua-toi', label: 'Công & Lịch ca của tôi', icon: CalendarCheck, roles: ['employee', 'manager', 'hr', 'director', 'admin'] },
       { path: '/phieu-luong-cua-toi', label: 'Phiếu lương của tôi', icon: Receipt, roles: ['employee', 'manager', 'hr', 'director', 'admin'] },
       { path: '/don-tu', label: 'Đơn từ', icon: FileText, roles: ['employee', 'manager', 'hr', 'admin'] },
+      { path: '/tinh-gross-net', label: 'Tính Gross ⇄ Net & Thuế', icon: Calculator, roles: ['employee', 'manager', 'hr', 'director', 'admin'] },
     ],
   },
   {
-    title: 'Quản lý chấm công & Lương',
+    title: 'Chấm công & Phân ca',
     items: [
       { path: '/cham-cong', label: 'Bảng chấm công', icon: CalendarRange, roles: ['manager', 'hr', 'director', 'admin'] },
+      { path: '/phan-ca', label: 'Phân ca & Xoay ca', icon: CalendarClock, roles: ['manager', 'hr', 'director', 'admin'] },
       { path: '/bao-cong-an', label: 'Báo công ăn', icon: Utensils, roles: ['manager', 'hr', 'director', 'admin'] },
+      { path: '/nhat-ky', label: 'Log chấm công thô', icon: Activity, roles: ['hr', 'admin'] },
+    ],
+  },
+  {
+    title: 'Nhân sự & Tổ chức',
+    items: [
+      { path: '/co-cau-to-chuc', label: 'Cơ cấu tổ chức & Ngạch JD', icon: Network, roles: ['manager', 'hr', 'director', 'admin'] },
+      { path: '/nhan-vien', label: 'Hồ sơ Nhân viên (360°)', icon: Users, roles: ['hr', 'admin'] },
+      { path: '/tuyen-dung', label: 'Tuyển dụng & Thử việc', icon: UserPlus, roles: ['manager', 'hr', 'director', 'admin'] },
+    ],
+  },
+  {
+    title: 'Tiền lương, P2 & Thuế',
+    items: [
       { path: '/bang-luong', label: 'Bảng thanh toán lương', icon: Wallet, roles: ['hr', 'director', 'admin'] },
       { path: '/ngach-luong-p2', label: 'Đánh giá Năng lực BM01_P2', icon: Award, roles: ['hr', 'director', 'admin'] },
       { path: '/bao-cao-thue', label: 'Quyết toán thuế & BHXH', icon: FileSpreadsheet, roles: ['hr', 'director', 'admin'] },
-      { path: '/tinh-gross-net', label: 'Tính Gross ⇄ Net & Thuế', icon: Calculator, roles: ['employee', 'manager', 'hr', 'director', 'admin'] },
-      { path: '/nhat-ky', label: 'Log chấm công thô', icon: Activity, roles: ['hr', 'admin'] },
-      { path: '/nhan-vien', label: 'Nhân viên & phòng ban', icon: Users, roles: ['hr', 'admin'] },
-      { path: '/co-cau-to-chuc', label: 'Cơ cấu tổ chức (VIP)', icon: Network, roles: ['manager', 'hr', 'director', 'admin'] },
-      { path: '/tuyen-dung', label: 'Tuyển dụng & Thử việc', icon: UserPlus, roles: ['manager', 'hr', 'director', 'admin'] },
-      { path: '/bao-cao', label: 'Báo cáo tổng hợp', icon: BarChart3, roles: ['manager', 'hr', 'director', 'admin'] },
     ],
   },
   {
-    title: 'Hệ thống & Cài đặt',
+    title: 'Báo cáo & Hệ thống',
     items: [
+      { path: '/bao-cao', label: 'Báo cáo tổng hợp', icon: BarChart3, roles: ['manager', 'hr', 'director', 'admin'] },
       { path: '/cai-dat-he-thong', label: 'Cài đặt hệ thống', icon: Settings, roles: ['manager', 'hr', 'director', 'admin'] },
       { path: '/gioi-thieu', label: 'Giới thiệu', icon: Building2, roles: ['employee', 'manager', 'hr', 'director', 'admin'] },
     ],
@@ -90,13 +102,14 @@ export const PATH_TO_MODULE: Record<string, string | null> = {
   '/cong-cua-toi': 'my_attendance',
   '/phieu-luong-cua-toi': 'my_payslip',
   '/don-tu': 'requests',
+  '/tinh-gross-net': 'gross_net',
   '/cham-cong': 'attendance_board',
+  '/phan-ca': 'daily_shift_plan',
   '/bao-cong-an': 'meal_attendance',
   '/chot-cong': 'attendance_board',
   '/bang-luong': 'payroll',
   '/ngach-luong-p2': 'salary_grade_p2',
   '/bao-cao-thue': 'tax_report',
-  '/tinh-gross-net': 'gross_net',
   '/nhat-ky': 'raw_logs',
   '/nhan-vien': 'employees',
   '/co-cau-to-chuc': 'org_structure',

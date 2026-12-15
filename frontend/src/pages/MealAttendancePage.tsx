@@ -340,10 +340,9 @@ export default function MealAttendancePage() {
   }, [canViewMatrix, canViewCost, canViewRegimes]);
 
   const canEdit =
-    hasPermission?.('meal_attendance', 'edit') ||
-    hasPermission?.('meal_attendance', 'create') ||
-    user?.role === 'admin' ||
-    user?.role === 'hr';
+    hasPermission('meal_attendance', 'edit') ||
+    hasPermission('meal_attendance', 'create') ||
+    hasPermission('meal_attendance.matrix', 'edit');
 
   const [monthValue, setMonthValue] = useState<string>(thisMonthStr());
   const [year, month] = useMemo<[number, number]>(() => {

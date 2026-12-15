@@ -85,8 +85,11 @@ function DetailList({ rows }: { rows: DetailRow[] }) {
 }
 
 export default function DeviceManagerPage({ embedded = false }: Props) {
-  const { user } = useAuth();
-  const readOnly = Boolean(isReadOnly(user?.role, '/may-cham-cong'));
+  const { user, rolesMap, hasPermission } = useAuth();
+  const readOnly =
+    isReadOnly(user?.role, '/may-cham-cong', rolesMap) &&
+    !hasPermission('settings.devices', 'edit') &&
+    !hasPermission('devices', 'edit');
   const { showToast } = useToast();
 
   const [deviceStatus, setDeviceStatus] = useState<DeviceStatus | null>(null);
