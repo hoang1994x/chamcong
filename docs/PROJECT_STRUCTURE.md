@@ -16,7 +16,6 @@ Thư mục dự án được phân tách rõ thành **4 nhóm chính**: Mã ngu�
 | `template/` | **24 mẫu biểu Excel / Word** được Backend dùng trực tiếp để xuất báo cáo & phiếu đề nghị |
 | `masterData/` | Dữ liệu gốc CSV dùng cho seed hệ thống (`src/database/seed.ts`) |
 | `tools/` | Công cụ & driver máy chấm công (`patch-node-zklib-timeout.mjs`, `timmy-device.ps1`, `FP_CLOCK.ocx`, `TMPCCOMM.dll`, `export-mitaco-core-to-mysql.mjs`) |
-| `mysql/` | Script khởi tạo & import dữ liệu MySQL cho Docker (`docker-compose.yml`) |
 | `scripts/` | Script vận hành: `scripts/migrations/` (migration DB), `scripts/db/` (tiện ích DB lẻ), `scripts/sync-ui.mjs`, `scripts/unify-db-*.mjs` |
 | `test/` | Unit tests (`test/unit/`) và E2E tests (`app.e2e-spec.ts`) |
 

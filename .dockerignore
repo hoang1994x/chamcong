@@ -9,7 +9,6 @@ frontend/node_modules
 /backups
 /reference
 /docs
-/mysql
 *.md
 *.sql
 docker-compose.yml
