@@ -138,8 +138,11 @@ async function run() {
       const [maxSort] = await conn.query('SELECT COALESCE(MAX(sort), 34) AS m FROM requesttypes');
       const nextSort = Number(maxSort[0].m || 34) + 1;
       const [deptRows] = await conn.query(
-        `SELECT TenPhongBan FROM phongban WHERE TenPhongBan LIKE ? OR TenPhongBan LIKE ? LIMIT 1`,
-        ['%Kỹ thuật%', '%Cơ điện%'],
+        `SELECT TenPhongBan FROM phongban
+         WHERE TenPhongBan LIKE ? OR TenPhongBan LIKE ?
+         ORDER BY CASE WHEN TenPhongBan LIKE ? THEN 0 ELSE 1 END
+         LIMIT 1`,
+        ['%Kỹ Thuật%', '%Cơ Điện%', '%Kỹ Thuật%'],
       );
       const deptName = deptRows[0]?.TenPhongBan || null;
       const [ins] = await conn.query(
