@@ -213,8 +213,8 @@ export class FirebasePushService implements OnModuleInit {
       const [rows] = await this.pool.query<RowDataPacket[]>(
         `SELECT DISTINCT udt.token
          FROM user_device_tokens udt
-         LEFT JOIN users u ON u.employee_code COLLATE utf8mb4_unicode_ci = udt.employee_code COLLATE utf8mb4_unicode_ci
-         WHERE udt.is_active = 1 AND (udt.user_id IN (?) OR u.id IN (?))`,
+         LEFT JOIN nhanvien nv ON nv.MaNhanVien COLLATE utf8mb4_unicode_ci = udt.employee_code COLLATE utf8mb4_unicode_ci
+         WHERE udt.is_active = 1 AND (udt.user_id IN (?) OR nv.id IN (?))`,
         [clean, clean],
       );
       const tokens = rows.map((r) => String(r.token));
