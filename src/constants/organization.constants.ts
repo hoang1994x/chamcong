@@ -5,6 +5,7 @@
 export const DEPARTMENT_NAMES = Object.freeze({
   BGD: 'BGĐ',
   TO_CHUC: 'Tổ chức',
+  HANH_CHINH: 'HC',
   KE_TOAN: 'Kế Toán SX & DA',
   KY_THUAT: 'Kỹ Thuật',
   CONG_DOAN: 'Công Đoàn',
@@ -48,13 +49,23 @@ export const FUNCTIONAL_DEPARTMENTS: Record<
     aliases: [
       'Tổ chức',
       'Phòng Tổ chức',
-      'Tổ chức - Hành chính',
       'Nhân sự',
       'Phòng Nhân sự',
-      'Hành chính - Nhân sự',
       'Tổ chức ',
     ],
     description: 'Bộ phận Tổ chức - Nhân sự',
+  },
+  HANH_CHINH: {
+    key: 'HANH_CHINH',
+    envKey: 'DEPT_HANH_CHINH',
+    defaultName: 'HC',
+    aliases: [
+      'HC',
+      'Hành chính',
+      'Phòng Hành chính',
+      'Phòng HC',
+    ],
+    description: 'Bộ phận Hành chính',
   },
   KE_TOAN: {
     key: 'KE_TOAN',
