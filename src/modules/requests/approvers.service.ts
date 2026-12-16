@@ -5,8 +5,10 @@ import {
   ForbiddenException,
   BadRequestException,
   InternalServerErrorException,
+  Optional,
 } from '@nestjs/common';
 import { PrismaService } from '../../database/prisma/prisma.service';
+import { EquipmentIntegrationService } from '../equipment-integration/equipment-integration.service';
 import {
   UpdateApprovalStatusDto,
   ForwardApprovalDto,
@@ -41,6 +43,7 @@ export class ApproversService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly requestIntegrationService: RequestIntegrationService,
+    @Optional() private readonly equipmentIntegration?: EquipmentIntegrationService,
   ) {}
 
   // --- Các luồng giải quyết danh sách người phê duyệt chuẩn hóa theo nghiệp vụ ---
@@ -552,6 +555,13 @@ export class ApproversService {
                   subject: `Yêu cầu "${request.requestName}" đã được phê duyệt hoàn tất`,
                   body: `Yêu cầu của bạn đã được phê duyệt bởi ${approverName}. Bạn có thể xem chi tiết tại đây: ${appUrl}${detailEndpoint}`,
                 });
+              }
+
+              // Bắn webhook đồng bộ sang CMMS App Thiết bị (PJ01) nếu là PR mua thiết bị hoặc phiếu Tạm ứng/Thanh toán liên kết
+              if (this.equipmentIntegration) {
+                void this.equipmentIntegration
+                  .onRequestFullyApproved(numRequestId)
+                  .catch(() => {});
               }
             }
           }

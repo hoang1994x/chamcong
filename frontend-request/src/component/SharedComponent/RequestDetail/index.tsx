@@ -11,6 +11,7 @@ import Action from '../Action/MainAction';
 import LoadingPage from '../LoadingPage';
 import AttachmentsDetail from '../DetailComponents/AttachmentsDetail';
 import DynamicDetailViewer from '../DetailComponents/DynamicDetailViewer';
+import EquipmentChainCard from '../DetailComponents/EquipmentChainCard';
 import OtherAction from '../Action/OtherAction';
 import { getRequestDetailComponent, REQUEST_DETAIL_REGISTRY } from '../../../config/requestFormRegistry';
 
@@ -106,6 +107,9 @@ function RequestDetail() {
                 <div className="mb-6">
                     <Action />
                 </div>
+
+                {/* Chuỗi liên kết Mua sắm Thiết bị (DK Request <-> CMMS) nếu có */}
+                <EquipmentChainCard requestId={requestDetail?.id} />
 
                 {/* Details Section */}
                 <h3 className="mb-4 text-base font-bold">THÔNG TIN CHI TIẾT</h3>

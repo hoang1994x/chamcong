@@ -25,6 +25,7 @@ import { AuthModule as UnifiedAuthModule } from './modules/auth/auth.module';
 import { CommentsModule } from './modules/comments/comments.module';
 import { CommonDataModule } from './modules/common-data/common-data.module';
 import { DepartmentsModule } from './modules/departments/departments.module';
+import { EquipmentIntegrationModule } from './modules/equipment-integration/equipment-integration.module';
 import { FilesModule } from './modules/files/files.module';
 import { HealthModule } from './modules/health/health.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
@@ -80,6 +81,7 @@ import { WorkflowsModule } from './modules/workflows/workflows.module';
     ReportsModule,
     CommonDataModule,
     NotificationsModule,
+    EquipmentIntegrationModule,
     SyncModule,
   ],
   providers: [
