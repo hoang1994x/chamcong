@@ -14,6 +14,7 @@ import { ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
 import { AttendanceAuthGuard } from '../../auth/guards/attendance-auth.guard';
 import {
   CreateFinancialFromCmmsDto,
+  CreatePurchaseRequestFromCmmsDto,
   EquipmentIntegrationService,
   SyncCmmsCaseStatusDto,
 } from './equipment-integration.service';
@@ -22,6 +23,31 @@ import {
 @Controller('integrations/equipment')
 export class EquipmentIntegrationController {
   constructor(private readonly integrationService: EquipmentIntegrationService) {}
+
+  @Post('create-purchase-request')
+  @ApiOperation({
+    summary:
+      'Zero-Switch: CMMS tự tạo Đề nghị mua thiết bị/vật tư trên DK Request + tự gán người duyệt + bắn thông báo ngay',
+  })
+  createPurchaseRequest(
+    @Headers('x-integration-key') integrationKey: string | undefined,
+    @Body() body: CreatePurchaseRequestFromCmmsDto,
+  ) {
+    this.integrationService.verifyIntegrationKey(integrationKey);
+    return this.integrationService.createPurchaseRequestFromCmms(body);
+  }
+
+  @Get('request-status/:requestId')
+  @ApiOperation({
+    summary: 'CMMS lấy trạng thái duyệt trực tiếp từng bước (Step 1..N) hiển thị ngay trong App Thiết bị',
+  })
+  getRequestStatus(
+    @Headers('x-integration-key') integrationKey: string | undefined,
+    @Param('requestId', ParseIntPipe) requestId: number,
+  ) {
+    this.integrationService.verifyIntegrationKey(integrationKey);
+    return this.integrationService.getRequestApprovalStatus(requestId);
+  }
 
   @Get('purchase-requests')
   @ApiOperation({
@@ -38,7 +64,7 @@ export class EquipmentIntegrationController {
 
   @Post('create-financial-request')
   @ApiOperation({
-    summary: 'Contract 2: CMMS tạo phiếu Tạm ứng hoặc Đề nghị Thanh toán gắn vào PR gốc',
+    summary: 'Contract 2: CMMS tạo phiếu Tạm ứng hoặc Đề nghị Thanh toán gắn vào PR gốc + tự gán người duyệt',
   })
   createFinancialRequest(
     @Headers('x-integration-key') integrationKey: string | undefined,

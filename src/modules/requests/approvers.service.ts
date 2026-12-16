@@ -575,6 +575,11 @@ export class ApproversService {
                   }. Bạn có thể xem chi tiết tại đây: ${appUrl}${detailEndpoint}`,
               });
             }
+            if (this.equipmentIntegration) {
+              void this.equipmentIntegration
+                .onRequestRejectedOrCanceled(numRequestId, 'REJECTED', note, approverName)
+                .catch(() => {});
+            }
           }
         } catch (bgError) {
           this.logger.error(
@@ -817,6 +822,12 @@ export class ApproversService {
         this.logger.error(
           `[Phase 2 Sync] Failed removing synced data on cancel Request #${numRequestId}: ${syncErr?.message || syncErr}`,
         );
+      }
+
+      if (this.equipmentIntegration) {
+        void this.equipmentIntegration
+          .onRequestRejectedOrCanceled(numRequestId, 'CANCELED', 'Đề xuất đã bị hủy')
+          .catch(() => {});
       }
 
       setImmediate(async () => {
