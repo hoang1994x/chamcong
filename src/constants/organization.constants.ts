@@ -7,6 +7,7 @@ export const DEPARTMENT_NAMES = Object.freeze({
   TO_CHUC: 'Tổ chức',
   HANH_CHINH: 'HC',
   KE_TOAN: 'Kế Toán SX & DA',
+  KE_TOAN_KD: 'KTKD & TC',
   KY_THUAT: 'Kỹ Thuật',
   CONG_DOAN: 'Công Đoàn',
 });
@@ -66,6 +67,18 @@ export const FUNCTIONAL_DEPARTMENTS: Record<
       'Phòng HC',
     ],
     description: 'Bộ phận Hành chính',
+  },
+  KE_TOAN_KD: {
+    key: 'KE_TOAN_KD',
+    envKey: 'DEPT_KE_TOAN_KD',
+    defaultName: 'KTKD & TC',
+    aliases: [
+      'KTKD & TC',
+      'Kế toán kinh doanh',
+      'Kế toán KD',
+      'KTKD',
+    ],
+    description: 'Bộ phận Kế toán Kinh doanh & Tài chính',
   },
   KE_TOAN: {
     key: 'KE_TOAN',
