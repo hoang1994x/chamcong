@@ -7,6 +7,9 @@ import { PrismaService } from '../../database/prisma/prisma.service';
 import { createNotification } from '../notifications/notifications.service';
 import { sendEmail } from '../../service/sendmailService';
 
+import { Logger } from '@nestjs/common';
+const moduleLogger = new Logger('CommentsService');
+
 @Injectable()
 export class CommentsService {
   constructor(private readonly prisma: PrismaService) {}
@@ -261,7 +264,7 @@ export class CommentsService {
               endpoint: detailEndpoint,
               is_read: false,
             }).catch((err: any) =>
-              console.warn('[Comment Notification Error]:', err.message),
+              moduleLogger.warn('[Comment Notification Error]:', err.message),
             );
           });
 
@@ -272,13 +275,13 @@ export class CommentsService {
               subject: `Bình luận mới từ ${senderName} về yêu cầu "${request.requestName}"`,
               body: `${senderName} đã bình luận về yêu cầu "${request.requestName}".\n\nNội dung: "${data.comment_text}"\n\nXem chi tiết tại: ${appUrl}${detailEndpoint}`,
             }).catch((err: any) =>
-              console.warn('[Comment Email Error]:', err.message),
+              moduleLogger.warn('[Comment Email Error]:', err.message),
             );
           });
 
           await Promise.allSettled([...notificationPromises, ...emailPromises]);
         } catch (bgError) {
-          console.error('[Comment Background Task Error]:', bgError);
+          moduleLogger.error('[Comment Background Task Error]:', bgError);
         }
       });
 

@@ -7,6 +7,7 @@ import {
     ChevronUp,
     Clock,
     Hourglass,
+    MessageSquare,
     XCircle,
 } from 'lucide-react';
 import dayjs from 'dayjs';
@@ -250,8 +251,9 @@ function Approver() {
                                                             : 'border-slate-400 bg-slate-50',
                                                     )}
                                                 >
-                                                    <p className="text-xs italic text-slate-700">
-                                                        💬 Ghi chú: {approver.note}
+                                                    <p className="flex items-start gap-1.5 text-xs italic text-slate-700">
+                                                        <MessageSquare className="mt-0.5 size-3.5 shrink-0 text-slate-500" aria-hidden="true" />
+                                                        <span>Ghi chú: {approver.note}</span>
                                                     </p>
                                                 </div>
                                             )}

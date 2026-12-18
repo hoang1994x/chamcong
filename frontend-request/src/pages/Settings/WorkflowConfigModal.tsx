@@ -12,6 +12,8 @@ import {
     X,
     Play,
     ArrowRight,
+    Settings2,
+    ListChecks,
 } from 'lucide-react';
 import {
     Dialog,
@@ -239,8 +241,9 @@ export default function WorkflowConfigModal({
 
                     {/* Các thiết lập chung */}
                     <div className="mb-6 rounded-xl border border-border bg-card p-4 shadow-xs">
-                        <h3 className="mb-3 text-sm font-bold text-slate-700">
-                            ⚙️ Cài đặt chung của luồng
+                        <h3 className="mb-3 flex items-center gap-1.5 text-sm font-bold text-slate-700">
+                            <Settings2 className="size-4 text-slate-500" aria-hidden="true" />
+                            <span>Cài đặt chung của luồng</span>
                         </h3>
                         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                             <div className="space-y-1.5">
@@ -276,8 +279,9 @@ export default function WorkflowConfigModal({
 
                     {/* Danh sách các cấp duyệt */}
                     <div className="mb-4 flex items-center justify-between gap-3">
-                        <h3 className="text-base font-bold text-slate-800">
-                            📋 Trình tự các cấp phê duyệt:
+                        <h3 className="flex items-center gap-1.5 text-base font-bold text-slate-800">
+                            <ListChecks className="size-4 text-sky-600" aria-hidden="true" />
+                            <span>Trình tự các cấp phê duyệt:</span>
                         </h3>
                         <Button
                             type="button"

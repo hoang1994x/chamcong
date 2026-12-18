@@ -11,6 +11,8 @@ import { PrismaService } from '../../database/prisma/prisma.service';
 import { RbacService } from '../rbac/rbac.service';
 import { AuthService as AttendanceAuthService } from '../../auth/auth.service';
 
+const moduleLogger = new Logger('AuthServiceLog');
+
 @Injectable()
 export class AuthService {
   private readonly logger = new Logger(AuthService.name);
@@ -88,7 +90,7 @@ export class AuthService {
           data: { password: hashedPassword },
         });
       } catch (err) {
-        console.warn('[Auth] Failed to auto-hash plaintext password:', err);
+        moduleLogger.warn('[Auth] Failed to auto-hash plaintext password:', err);
       }
     } else if (user.password) {
       try {

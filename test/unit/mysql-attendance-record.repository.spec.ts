@@ -64,8 +64,8 @@ describe('MySqlAttendanceRecordRepository', () => {
       } as ListAttendanceRecordsQueryDto);
 
       expect(result.whereSql).toContain('WHERE');
-      expect(result.whereSql).toContain('nv.MaNhanVien = ?');
-      expect(result.whereSql).toContain("CAST(cio.MaChamCong AS CHAR) = ?");
+      expect(result.whereSql).toContain('nv.employee_code = ?');
+      expect(result.whereSql).toContain("CAST(cio.machine_user_id AS CHAR) = ?");
       expect(result.params).toEqual(['1001', '1001']);
     });
 
@@ -74,7 +74,7 @@ describe('MySqlAttendanceRecordRepository', () => {
         deviceIp: '192.168.100.201',
       } as ListAttendanceRecordsQueryDto);
 
-      expect(result.whereSql).toContain('m.DiaChiIP = ?');
+      expect(result.whereSql).toContain('m.ip_address = ?');
       expect(result.params).toEqual(['192.168.100.201']);
     });
 
@@ -84,8 +84,8 @@ describe('MySqlAttendanceRecordRepository', () => {
         to: '2026-01-31T23:59:59.999Z',
       } as ListAttendanceRecordsQueryDto);
 
-      expect(result.whereSql).toContain('cio.GioCham >= ?');
-      expect(result.whereSql).toContain('cio.GioCham <= ?');
+      expect(result.whereSql).toContain('cio.punch_time >= ?');
+      expect(result.whereSql).toContain('cio.punch_time <= ?');
       expect(result.params.length).toBe(2);
     });
 

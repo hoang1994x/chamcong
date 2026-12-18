@@ -33,6 +33,8 @@ import { createNotification } from '../notifications/notifications.service';
 import { sendEmail } from '../../service/sendmailService';
 import { RequestIntegrationService } from '../../request/services/request-integration.service';
 
+const moduleLogger = new Logger('ApproversServiceLog');
+
 const hasValue = (value: any): boolean =>
   value !== undefined && value !== null && String(value).trim() !== '';
 
@@ -852,7 +854,7 @@ export class ApproversService {
               endpoint: `${normalizedPath}?view=detail&requestid=${request.id}`,
               is_read: false,
             }).catch((err: any) =>
-              console.warn('[Cancel Notification Error]:', err.message),
+              moduleLogger.warn('[Cancel Notification Error]:', err.message),
             );
           }
         } catch (notifyErr) {

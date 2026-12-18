@@ -9,6 +9,9 @@ import type { ApprovalRuleStep } from '../org-structure/org-structure.types';
 
 let orgStructureServiceRef: OrgStructureService | null = null;
 
+import { Logger } from '@nestjs/common';
+const moduleLogger = new Logger('ApprovalWorkflow');
+
 export const registerOrgStructureService = (service: OrgStructureService) => {
   orgStructureServiceRef = service;
 };
@@ -111,7 +114,7 @@ export const getUsersByEmployeeCodes = async (
       select: USER_BASIC_SELECT,
     });
   } catch (error) {
-    console.error('Error fetching users by employee codes:', error);
+    moduleLogger.error('Error fetching users by employee codes:', error);
     return [];
   }
 };
@@ -196,7 +199,7 @@ export const resolveUsersByRole = async (roleConfig: any): Promise<any[]> => {
 
     return [];
   } catch (error) {
-    console.error('Error resolving users by role:', error);
+    moduleLogger.error('Error resolving users by role:', error);
     return [];
   }
 };
@@ -297,7 +300,7 @@ export const findDepartmentDynamically = async (
     setCachedDepartment(trimmedKey, result);
     return result;
   } catch (error) {
-    console.error(
+    moduleLogger.error(
       `Error finding department dynamically (${departmentKeyOrName}):`,
       error,
     );
@@ -334,7 +337,7 @@ export const getCeo = async (): Promise<any | null> => {
 
     return ceoByPosition;
   } catch (error) {
-    console.error('Error fetching CEO:', error);
+    moduleLogger.error('Error fetching CEO:', error);
     return null;
   }
 };
@@ -355,7 +358,7 @@ export const getLeaderOfDepartment = async (
       select: USER_BASIC_SELECT,
     });
   } catch (error) {
-    console.error(
+    moduleLogger.error(
       `Error fetching leader of department ${departmentKeyOrName}:`,
       error,
     );
@@ -408,7 +411,7 @@ export const getTeamLeader = async (
       select: USER_BASIC_SELECT,
     });
   } catch (error) {
-    console.error('Error fetching team leader:', error);
+    moduleLogger.error('Error fetching team leader:', error);
     return null;
   }
 };
@@ -432,7 +435,7 @@ export const isDepartmentTeamLeader = async (
     const department = await findDepartmentDynamically(user.department);
     return String(department?.team_leader) === String(userId);
   } catch (error) {
-    console.error('Error checking department team leader:', error);
+    moduleLogger.error('Error checking department team leader:', error);
     return false;
   }
 };
@@ -462,7 +465,7 @@ export const getManagerLevel2 = async (
       select: USER_BASIC_SELECT,
     });
   } catch (error) {
-    console.error('Error fetching manager level 2:', error);
+    moduleLogger.error('Error fetching manager level 2:', error);
     return null;
   }
 };
@@ -674,7 +677,7 @@ export const resolveApproversFromDbWorkflow = async (
             handledByOrgV2 = true;
           }
         } catch (orgErr) {
-          console.warn(
+          moduleLogger.warn(
             `[OrgV2 fallback] Step ${stepType} fell back to legacy resolver:`,
             (orgErr as any)?.message || orgErr,
           );
@@ -693,7 +696,7 @@ export const resolveApproversFromDbWorkflow = async (
       ? processApproversList(resolvedEntries)
       : null;
   } catch (error) {
-    console.error(
+    moduleLogger.error(
       `Error resolving approvers from DB workflow (type: ${requestTypeId}):`,
       error,
     );
@@ -713,7 +716,7 @@ export const resolveApproversPipeline = async (
         try {
           return typeof r === 'function' ? await r() : await r;
         } catch (err) {
-          console.error('Error executing resolver in pipeline:', err);
+          moduleLogger.error('Error executing resolver in pipeline:', err);
           return null;
         }
       }),
@@ -721,7 +724,7 @@ export const resolveApproversPipeline = async (
     const flattened = (resolved as any).flat(Infinity).filter(Boolean);
     return processApproversList(flattened);
   } catch (error) {
-    console.error('Error in resolveApproversPipeline:', error);
+    moduleLogger.error('Error in resolveApproversPipeline:', error);
     return [];
   }
 };

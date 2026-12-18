@@ -19,6 +19,9 @@ import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { RbacGuard } from '../rbac/rbac.guard';
 import { RequirePermissions } from '../rbac/rbac.decorators';
 
+import { Logger } from '@nestjs/common';
+const moduleLogger = new Logger('SyncController');
+
 @ApiTags('HRM Data Sync')
 @Controller('sync')
 export class SyncController {
@@ -33,7 +36,7 @@ export class SyncController {
       (!process.env.SYNC_SECRET_KEY ||
         process.env.SYNC_SECRET_KEY.includes('default'))
     ) {
-      console.warn(
+      moduleLogger.warn(
         '⚠️ [Security Warning] SYNC_SECRET_KEY is not configured securely for production!',
       );
     }

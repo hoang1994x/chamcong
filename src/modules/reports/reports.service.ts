@@ -3,6 +3,9 @@ import { Request, Response } from 'express';
 import { PrismaService } from '../../database/prisma/prisma.service';
 import { handleExportReport } from './strategies';
 
+import { Logger } from '@nestjs/common';
+const moduleLogger = new Logger('ReportsService');
+
 @Injectable()
 export class ReportsService {
   constructor(private readonly prisma: PrismaService) {}
@@ -53,7 +56,7 @@ export class ReportsService {
         res,
       });
     } catch (error) {
-      console.error('Error generating report:', error);
+      moduleLogger.error('Error generating report:', error);
       if (!res.headersSent) {
         return res.status(500).send({ error: 'Error generating report' });
       }

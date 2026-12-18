@@ -4,6 +4,9 @@ import { Response } from 'express';
 import { prismaClient } from '../../../database/prisma/prisma.service';
 import { formatPrismaRequest } from '../../requests/requests.service';
 
+import { Logger } from '@nestjs/common';
+const moduleLogger = new Logger('ReportHelpers');
+
 const candidateRoot = path.resolve(__dirname, '../../../../');
 export const destinationPath = fs.existsSync(
   path.join(candidateRoot, 'template'),
@@ -216,7 +219,7 @@ export const sendExcelFileResponse = async (
     await workbook.xlsx.write(res);
     res.end();
   } catch (err) {
-    console.error('Error streaming Excel file:', err);
+    moduleLogger.error('Error streaming Excel file:', err);
     if (!res.headersSent) {
       res.status(500).send({ error: 'Error downloading file' });
     }

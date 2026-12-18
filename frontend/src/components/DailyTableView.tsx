@@ -1,4 +1,4 @@
-import { Briefcase, Check, Palmtree, Star, X } from 'lucide-react';
+import { Briefcase, Check, Clock, Palmtree, Star, X } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -308,7 +308,8 @@ export default function DailyTableView({
                               className="border-amber-300 bg-amber-50 px-1.5 py-0 text-[11px] font-semibold text-amber-800"
                               title={`Đơn #${pr.requestId} đang chờ duyệt${pr.pendingApprovers?.length ? ` (${pr.pendingApprovers.join(', ')})` : ''}${pr.reason ? `: ${pr.reason}` : ''}`}
                             >
-                              ⏳ Chờ duyệt: {pr.label} (#{pr.requestId})
+                              <Clock className="mr-1 inline size-3" aria-hidden="true" />
+                              Chờ duyệt: {pr.label} (#{pr.requestId})
                             </Badge>
                           ))}
                         </div>

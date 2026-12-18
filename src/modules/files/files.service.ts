@@ -18,6 +18,9 @@ import {
 } from '../../utils/organizationRequestExport';
 import { REQUEST_TYPE_CODES } from '../../constants/requestTypes.constants';
 
+import { Logger } from '@nestjs/common';
+const moduleLogger = new Logger('FilesService');
+
 const candidateRoot = path.resolve(__dirname, '../../../');
 const destinationPath = fs.existsSync(path.join(candidateRoot, 'template'))
   ? candidateRoot
@@ -76,7 +79,7 @@ export class FilesService {
       res.setHeader('Content-Type', this.getContentType(fileName));
       return res.sendFile(fullPath);
     } catch (error) {
-      console.error('Error retrieving file:', error);
+      moduleLogger.error('Error retrieving file:', error);
       return res.status(500).send({ error: 'Error retrieving file' });
     }
   }
@@ -149,7 +152,7 @@ export class FilesService {
         doc.render(renderData);
         buffer = doc.getZip().generate({ type: 'nodebuffer' });
       } catch (error: any) {
-        console.error('Error rendering export file:', error);
+        moduleLogger.error('Error rendering export file:', error);
         return res.status(500).send({
           error: 'EXPORT_RENDER_FAILED',
           message: error.message || 'Không render được file xuất',
@@ -169,7 +172,7 @@ export class FilesService {
       );
       return res.send(buffer);
     } catch (error: any) {
-      console.error('Error generating file:', error);
+      moduleLogger.error('Error generating file:', error);
       return res
         .status(500)
         .send({ error: error.message || 'Error generating file' });
