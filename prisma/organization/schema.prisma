@@ -1,0 +1,101 @@
+// Staging schema for the first migration slice. The current application keeps using prisma/schema.prisma.
+generator client {
+  provider = "prisma-client-js"
+  output   = "../../data/generated/organization-v2"
+}
+
+datasource db {
+  provider = "mysql"
+}
+
+enum EmployeeStatus {
+  ACTIVE
+  INACTIVE
+}
+
+enum EmployeeIdentitySource {
+  DK_REQUEST
+  HRM
+}
+
+model Company {
+  id          Int          @id @default(autoincrement())
+  code        String       @unique @db.VarChar(32)
+  name        String       @db.VarChar(255)
+  active      Boolean      @default(true)
+  departments Department[]
+  employees   Employee[]
+
+  @@map("companies")
+}
+
+model Department {
+  id        Int        @id @default(autoincrement())
+  code      String     @unique @db.VarChar(32)
+  name      String     @db.VarChar(255)
+  active    Boolean    @default(true)
+  companyId Int?       @map("company_id")
+  company   Company?   @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  employees Employee[]
+
+  @@unique([companyId, id])
+  @@unique([companyId, name])
+  @@map("departments")
+}
+
+model Employee {
+  id           Int                @id @default(autoincrement())
+  code         String             @unique @db.VarChar(32)
+  fullName     String             @map("full_name") @db.VarChar(255)
+  status       EmployeeStatus     @default(ACTIVE)
+  title        String?            @db.VarChar(100)
+  email        String?            @db.VarChar(255)
+  phone        String?            @db.VarChar(50)
+  birthDate    DateTime?          @map("birth_date") @db.Date
+  hireDate     DateTime?          @map("hire_date") @db.Date
+  companyId    Int?               @map("company_id")
+  departmentId Int?               @map("department_id")
+  company      Company?           @relation(fields: [companyId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  department   Department?        @relation(fields: [companyId, departmentId], references: [companyId, id], onDelete: Restrict, onUpdate: Restrict)
+  identities   EmployeeIdentity[]
+  legacyProfile LegacyEmployeeProfile?
+
+  @@index([companyId, status, code])
+  @@index([companyId, departmentId, status])
+  @@map("employees")
+}
+
+// Compatibility snapshot until device assignments and payroll have their own migrations.
+model LegacyEmployeeProfile {
+  employeeId    Int       @id @map("employee_id")
+  employee      Employee  @relation(fields: [employeeId], references: [id], onDelete: Restrict)
+  machineUserId Int?      @map("machine_user_id")
+  machineName   String?   @map("machine_name") @db.VarChar(255)
+  gender        String    @db.VarChar(12)
+  probation     Boolean   @default(false)
+  note          String?   @db.Text
+  idCard        String?   @map("id_card") @db.VarChar(50)
+  luongCB       Decimal   @default(0) @map("base_salary") @db.Decimal(19, 4)
+  luongBH       Decimal   @default(0) @map("insurance_salary") @db.Decimal(19, 4)
+  pcChiuThue    Decimal   @default(0) @map("taxable_allowance") @db.Decimal(19, 4)
+  pcKhongThue   Decimal   @default(0) @map("non_taxable_allowance") @db.Decimal(19, 4)
+  soNPT         Int       @default(0) @map("dependent_count")
+  mst           String?   @map("tax_code") @db.VarChar(50)
+  nganHang      String?   @map("bank_name") @db.VarChar(100)
+  stk           String?   @map("bank_account") @db.VarChar(50)
+
+  @@index([machineUserId])
+  @@map("legacy_employee_profiles")
+}
+
+model EmployeeIdentity {
+  id         Int                    @id @default(autoincrement())
+  source     EmployeeIdentitySource
+  externalId String                 @map("external_id") @db.VarChar(64)
+  employeeId Int                    @map("employee_id")
+  employee   Employee               @relation(fields: [employeeId], references: [id], onDelete: Restrict)
+
+  @@unique([source, externalId])
+  @@unique([employeeId, source])
+  @@map("employee_identities")
+}

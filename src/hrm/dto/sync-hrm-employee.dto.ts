@@ -21,6 +21,8 @@ export class SyncHrmEmployeeDto {
   @IsString()
   machineName?: string;
 
+  companyCode?: string;
+
   @IsOptional()
   @IsString()
   departmentCode?: string;
@@ -72,4 +74,10 @@ export class SyncHrmEmployeeDto {
   @IsOptional()
   @IsString()
   stk?: string;
+}
+
+export class SaveEmployeeDto extends SyncHrmEmployeeDto {
+  @IsOptional()
+  @IsString()
+  declare companyCode?: string;
 }
