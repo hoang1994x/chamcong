@@ -72,15 +72,15 @@ export default function Request() {
 
     const view = searchParams.get('view');
 
-    const narrow = width < 720;
-    const splitDetail = width >= 1200;
+    const narrow = width < 768;
+    const splitDetail = width >= 1120;
 
     return (
         <div
             ref={elementRef}
             className={cn(
                 'grid h-full w-full min-w-0 gap-3 overflow-hidden',
-                view === 'detail' && !narrow && 'grid-cols-[minmax(0,5fr)_minmax(0,7fr)]',
+                view === 'detail' && !narrow && 'grid-cols-[minmax(280px,360px)_minmax(0,1fr)]',
             )}
         >
             <section
@@ -93,7 +93,7 @@ export default function Request() {
             </section>
 
             {view === 'detail' && (
-                <div className="h-full min-w-0 overflow-y-auto">
+                <div className="h-full min-w-0 overflow-y-auto overflow-x-hidden">
                     {narrow && (
                         <Button
                             type="button"
@@ -109,12 +109,17 @@ export default function Request() {
                             Quay lại danh sách đề nghị
                         </Button>
                     )}
-                    <div className={cn('grid min-w-0 gap-3', splitDetail && 'h-full grid-cols-[minmax(0,7fr)_minmax(0,5fr)]')}>
-                        <div className={cn('grid min-w-0 content-start gap-3', splitDetail && 'overflow-y-auto pr-0.5')}>
+                    <div
+                        className={cn(
+                            'grid min-w-0 grid-cols-1 gap-3',
+                            splitDetail && 'h-full grid-cols-[minmax(0,1fr)_minmax(260px,310px)]',
+                        )}
+                    >
+                        <div className={cn('flex min-w-0 flex-col gap-3', splitDetail && 'overflow-y-auto overflow-x-hidden pr-0.5')}>
                             <RequestDetail />
                             <Comment />
                         </div>
-                        <div className={cn('grid min-w-0 content-start gap-3', splitDetail && 'overflow-y-auto pr-0.5')}>
+                        <div className={cn('flex min-w-0 flex-col gap-3', splitDetail && 'overflow-y-auto overflow-x-hidden pr-0.5')}>
                             <Approver />
                             <Follower />
                             <Progress />

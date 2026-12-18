@@ -93,7 +93,7 @@ function Comment() {
     }
 
     return (
-        <div className="rounded-xl border border-border bg-card p-6 shadow-xs">
+        <div className="min-w-0 rounded-xl border border-border bg-card p-6 shadow-xs">
             <h3 className="mb-4 text-[15px] font-bold text-slate-800">
                 BÌNH LUẬN &amp; TRAO ĐỔI ({comments?.length || 0})
             </h3>

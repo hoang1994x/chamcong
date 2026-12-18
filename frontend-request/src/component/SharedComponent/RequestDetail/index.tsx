@@ -18,7 +18,7 @@ import { getRequestDetailComponent, REQUEST_DETAIL_REGISTRY } from '../../../con
 const DetailItem = ({ label, value }: { label: string; value: React.ReactNode }) => (
     <div className="grid min-w-0 gap-1 rounded-md px-3 py-2.5 text-sm hover:bg-muted sm:grid-cols-[150px_minmax(0,1fr)] sm:gap-4">
         <span className="font-semibold text-muted-foreground">{label}</span>
-        <span className="wrap-break-word font-medium text-foreground">{value}</span>
+        <span className="min-w-0 break-words font-medium text-foreground">{value}</span>
     </div>
 );
 
@@ -64,10 +64,10 @@ function RequestDetail() {
     }[requestDetail.status as string] || { label: 'Đang chờ duyệt', className: 'bg-warning-soft text-warning' };
 
     return (
-        <Card className="gap-0 py-0 shadow-xs">
-            <CardHeader className="gap-2 p-4 pb-0 sm:p-6 sm:pb-0">
-                <div className="flex items-start justify-between gap-2">
-                    <h2 className="min-w-0 wrap-break-word text-lg font-extrabold text-foreground">
+        <Card className="w-full min-w-0 gap-0 overflow-hidden py-0 shadow-xs">
+            <CardHeader className="min-w-0 gap-2 p-4 pb-0 sm:p-6 sm:pb-0">
+                <div className="flex min-w-0 items-start justify-between gap-2">
+                    <h2 className="min-w-0 break-words text-lg font-extrabold text-foreground">
                         {requestDetail?.requestName || '-'}
                     </h2>
                     {/* Popover for OtherAction */}
@@ -99,7 +99,7 @@ function RequestDetail() {
                 </div>
             </CardHeader>
 
-            <CardContent className="p-4 pt-0 sm:p-6 sm:pt-0">
+            <CardContent className="min-w-0 p-4 pt-0 sm:p-6 sm:pt-0">
                 {/* Content - Always visible */}
                 <Separator className="my-4" />
 
@@ -113,7 +113,7 @@ function RequestDetail() {
 
                 {/* Details Section */}
                 <h3 className="mb-4 text-base font-bold">THÔNG TIN CHI TIẾT</h3>
-                <div className="divide-y divide-border">
+                <div className="min-w-0 divide-y divide-border">
                     <DetailItem label="Tên đề nghị" value={requestDetail?.requestName || '-'} />
                     <DetailItem label="Ngày đề nghị" value={formatDate(requestDetail?.createAt)} />
                     <DetailItem label="Người đề nghị" value={`${requestorName} - ${requestorDept}`} />

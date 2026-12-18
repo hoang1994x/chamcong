@@ -155,17 +155,17 @@ function Action() {
     const dialogTitle = actionType === 'approved' ? 'Chấp thuận' : actionType === 'rejected' ? 'Từ chối' : 'Chuyển tiếp';
 
     return (
-        <div className="rounded-md bg-card p-4">
-            <div className="flex flex-wrap justify-center gap-4">
-                <Button type="button" className="min-w-[120px] bg-success text-white hover:bg-success/90" onClick={handleApprove}>
+        <div className="rounded-md bg-card py-2">
+            <div className="flex flex-wrap justify-center gap-2.5">
+                <Button type="button" className="min-w-[108px] bg-success text-white hover:bg-success/90" onClick={handleApprove}>
                     <CircleCheck aria-hidden="true" />
                     Chấp thuận
                 </Button>
-                <Button type="button" className="min-w-[120px]" onClick={handleForward}>
+                <Button type="button" className="min-w-[108px]" onClick={handleForward}>
                     <Forward aria-hidden="true" />
                     Chuyển tiếp
                 </Button>
-                <Button type="button" variant="destructive" className="min-w-[120px]" onClick={handleReject}>
+                <Button type="button" variant="destructive" className="min-w-[108px]" onClick={handleReject}>
                     <CircleX aria-hidden="true" />
                     Từ chối
                 </Button>
