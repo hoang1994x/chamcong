@@ -60,9 +60,9 @@ export class HrmIntegrationService {
     if (action === 'delete' || dto.status === 'inactive') {
       await this.pool.execute(
         `
-          UPDATE NHANVIEN 
-          SET NghiViecTamThoi = 1, UserEnable = 'False'
-          WHERE MaChamCong = ? OR MaNhanVien = ?
+          UPDATE employees 
+          SET is_inactive = 1, is_enabled = 'False'
+          WHERE machine_user_id = ? OR employee_code = ?
         `,
         [dto.machineUserId, dto.employeeCode],
       );
@@ -101,9 +101,9 @@ export class HrmIntegrationService {
     // Check if employee exists by MaChamCong or MaNhanVien
     const [existing] = await this.pool.execute<EmployeeRow[]>(
       `
-        SELECT MaNhanVien, MaChamCong, TenNhanVien, MaPhongBan
-        FROM NHANVIEN
-        WHERE MaChamCong = ? OR MaNhanVien = ?
+        SELECT employee_code AS MaNhanVien, machine_user_id AS MaChamCong, full_name AS TenNhanVien, department_code AS MaPhongBan
+        FROM employees
+        WHERE machine_user_id = ? OR employee_code = ?
         LIMIT 1
       `,
       [dto.machineUserId, dto.employeeCode],
@@ -119,24 +119,24 @@ export class HrmIntegrationService {
       const unifiedDepartment = departmentName ? await this.hasUnifiedDepartmentColumn() : false;
       await this.pool.execute(
         `
-          UPDATE NHANVIEN
+          UPDATE employees
           SET 
-            MaNhanVien = ?,
-            TenNhanVien = ?,
-            TenChamCong = ?,
-            MaCongTy = COALESCE(?, MaCongTy),
-            MaPhongBan = COALESCE(?, MaPhongBan),
+            employee_code = ?,
+            full_name = ?,
+            machine_name = ?,
+            company_code = COALESCE(?, company_code),
+            department_code = COALESCE(?, department_code),
             ${unifiedDepartment ? 'department = ?,' : ''}
-            UserEnable = 'True',
-            NghiViecTamThoi = 0,
+            is_enabled = 'True',
+            is_inactive = 0,
             Email = COALESCE(?, Email),
-            DienThoaiLienHe = COALESCE(?, DienThoaiLienHe),
-            ChucVu = COALESCE(?, ChucVu),
-            GioiTinh = COALESCE(?, GioiTinh),
-            NgaySinh = COALESCE(?, NgaySinh),
-            CMND = COALESCE(?, CMND),
-            NgayVaoLamViec = COALESCE(?, NgayVaoLamViec)
-          WHERE MaChamCong = ? OR MaNhanVien = ?
+            phone = COALESCE(?, phone),
+            job_title = COALESCE(?, job_title),
+            gender_code = COALESCE(?, gender_code),
+            birth_date = COALESCE(?, birth_date),
+            national_id = COALESCE(?, national_id),
+            hire_date = COALESCE(?, hire_date)
+          WHERE machine_user_id = ? OR employee_code = ?
         `,
         [
           dto.employeeCode,
@@ -179,23 +179,23 @@ export class HrmIntegrationService {
     // Insert new employee
     await this.pool.execute(
       `
-        INSERT INTO NHANVIEN (
-          MaNhanVien,
-          TenNhanVien,
-          MaChamCong,
-          TenChamCong,
-          MaCongTy,
-          MaKhuVuc,
-          MaPhongBan,
-          UserEnable,
-          NghiViecTamThoi,
+        INSERT INTO employees (
+          employee_code,
+          full_name,
+          machine_user_id,
+          machine_name,
+          company_code,
+          area_code,
+          department_code,
+          is_enabled,
+          is_inactive,
           Email,
-          DienThoaiLienHe,
-          ChucVu,
-          GioiTinh,
-          NgaySinh,
-          CMND,
-          NgayVaoLamViec
+          phone,
+          job_title,
+          gender_code,
+          birth_date,
+          national_id,
+          hire_date
         ) VALUES (
           ?, ?, ?, ?, ?, ?, ?, 'True', 0, ?, ?, ?, ?, ?, ?, ?
         )
@@ -264,23 +264,23 @@ export class HrmIntegrationService {
   async listEmployees(query?: { search?: string; companyCode?: string; department?: string; status?: string }) {
     let sql = `
       SELECT
-        nv.MaNhanVien AS employeeCode,
-        nv.MaChamCong AS machineUserId,
-        nv.TenNhanVien AS employeeName,
-        nv.TenChamCong AS machineName,
-        CASE WHEN nv.GioiTinh = 0 THEN 'Nữ' ELSE 'Nam' END AS gender,
-        nv.ChucVu AS title,
+        nv.employee_code AS employeeCode,
+        nv.machine_user_id AS machineUserId,
+        nv.full_name AS employeeName,
+        nv.machine_name AS machineName,
+        CASE WHEN nv.gender_code = 0 THEN 'Nữ' ELSE 'Nam' END AS gender,
+        nv.job_title AS title,
         nv.Email AS email,
-        nv.DienThoaiLienHe AS phone,
-        COALESCE(NULLIF(s.cccd, ''), nv.CMND) AS idCard,
-        DATE_FORMAT(nv.NgayVaoLamViec, '%Y-%m-%d') AS hireDate,
-        DATE_FORMAT(nv.NgaySinh, '%Y-%m-%d') AS birthDate,
-        nv.GhiChu AS note,
-        nv.MaCongTy AS companyCode,
-        ct.TenCongTy AS companyName,
-        nv.MaPhongBan AS departmentCode,
-        pb.TenPhongBan AS departmentName,
-        COALESCE(s.luongCB, nv.LuongHopDong, nv.TienLuong, 0) AS luongCB,
+        nv.phone AS phone,
+        COALESCE(NULLIF(s.cccd, ''), nv.national_id) AS idCard,
+        DATE_FORMAT(nv.hire_date, '%Y-%m-%d') AS hireDate,
+        DATE_FORMAT(nv.birth_date, '%Y-%m-%d') AS birthDate,
+        nv.notes AS note,
+        nv.company_code AS companyCode,
+        ct.name AS companyName,
+        nv.department_code AS departmentCode,
+        pb.name AS departmentName,
+        COALESCE(s.luongCB, nv.contract_salary, nv.base_salary, 0) AS luongCB,
         COALESCE(s.luongBH, s.luongP2, s.luongCB, 0) AS luongBH,
         COALESCE(s.pcChiuThue, 0) AS pcChiuThue,
         COALESCE(s.pcKhongThue, 0) AS pcKhongThue,
@@ -289,42 +289,42 @@ export class HrmIntegrationService {
         s.nganHang AS nganHang,
         s.stk AS stk,
         CASE
-          WHEN nv.NghiViecTamThoi = 1 OR nv.UserEnable = 'False' THEN 'Nghỉ việc'
-          WHEN COALESCE(nv.NhanVienMoi, 0) = 1 THEN 'Thử việc'
+          WHEN nv.is_inactive = 1 OR nv.is_enabled = 'False' THEN 'Nghỉ việc'
+          WHEN COALESCE(nv.is_new_employee, 0) = 1 THEN 'Thử việc'
           ELSE 'Đang làm'
         END AS workState,
-        CASE WHEN nv.NghiViecTamThoi = 1 OR nv.UserEnable = 'False' THEN 'inactive' ELSE 'active' END AS status
-      FROM NHANVIEN nv
-      LEFT JOIN CONGTY ct ON ct.MaCongTy = nv.MaCongTy
-      LEFT JOIN PHONGBAN pb ON pb.MaPhongBan = nv.MaPhongBan
-      LEFT JOIN att_payroll_salaries s ON nv.MaNhanVien = s.employeeCode
+        CASE WHEN nv.is_inactive = 1 OR nv.is_enabled = 'False' THEN 'inactive' ELSE 'active' END AS status
+      FROM employees nv
+      LEFT JOIN companies ct ON ct.company_code = nv.company_code
+      LEFT JOIN departments pb ON pb.department_code = nv.department_code
+      LEFT JOIN att_payroll_salaries s ON nv.employee_code = s.employeeCode
       WHERE 1=1
     `;
     const params: Array<string | number> = [];
 
     if (query?.status === 'active') {
-      sql += ` AND COALESCE(nv.NghiViecTamThoi, 0) = 0 AND COALESCE(nv.UserEnable, 'True') <> 'False'`;
+      sql += ` AND COALESCE(nv.is_inactive, 0) = 0 AND COALESCE(nv.is_enabled, 'True') <> 'False'`;
     } else if (query?.status === 'inactive') {
-      sql += ` AND (nv.NghiViecTamThoi = 1 OR nv.UserEnable = 'False')`;
+      sql += ` AND (nv.is_inactive = 1 OR nv.is_enabled = 'False')`;
     }
 
     if (query?.department) {
-      sql += ` AND (pb.TenPhongBan = ? OR nv.MaPhongBan = ?)`;
+      sql += ` AND (pb.name = ? OR nv.department_code = ?)`;
       params.push(query.department, query.department);
     }
 
     if (query?.companyCode) {
-      sql += ` AND nv.MaCongTy = ?`;
+      sql += ` AND nv.company_code = ?`;
       params.push(query.companyCode);
     }
 
     if (query?.search) {
-      sql += ` AND (nv.TenNhanVien LIKE ? OR nv.MaNhanVien LIKE ? OR CAST(nv.MaChamCong AS CHAR) LIKE ?)`;
+      sql += ` AND (nv.full_name LIKE ? OR nv.employee_code LIKE ? OR CAST(nv.machine_user_id AS CHAR) LIKE ?)`;
       const s = `%${query.search}%`;
       params.push(s, s, s);
     }
 
-    sql += ` ORDER BY status ASC, pb.TenPhongBan, nv.MaNhanVien, nv.MaChamCong`;
+    sql += ` ORDER BY status ASC, pb.name, nv.employee_code, nv.machine_user_id`;
 
     const [rows] = await this.pool.execute<RowDataPacket[]>(sql, params);
     return rows;
@@ -334,22 +334,22 @@ export class HrmIntegrationService {
     const [rows] = await this.pool.execute<RowDataPacket[]>(
       `
         SELECT
-          nv.MaNhanVien AS employeeCode,
-          nv.MaChamCong AS machineUserId,
-          nv.TenNhanVien AS employeeName,
-          nv.TenChamCong AS machineName,
-          nv.ChucVu AS title,
+          nv.employee_code AS employeeCode,
+          nv.machine_user_id AS machineUserId,
+          nv.full_name AS employeeName,
+          nv.machine_name AS machineName,
+          nv.job_title AS title,
           nv.Email AS email,
-          nv.DienThoaiLienHe AS phone,
-          nv.MaCongTy AS companyCode,
-          ct.TenCongTy AS companyName,
-          nv.MaPhongBan AS departmentCode,
-          pb.TenPhongBan AS departmentName,
-          CASE WHEN nv.NghiViecTamThoi = 1 OR nv.UserEnable = 'False' THEN 'inactive' ELSE 'active' END AS status
-        FROM NHANVIEN nv
-        LEFT JOIN CONGTY ct ON ct.MaCongTy = nv.MaCongTy
-        LEFT JOIN PHONGBAN pb ON pb.MaPhongBan = nv.MaPhongBan
-        WHERE nv.MaNhanVien = ? OR CAST(nv.MaChamCong AS CHAR) = ?
+          nv.phone AS phone,
+          nv.company_code AS companyCode,
+          ct.name AS companyName,
+          nv.department_code AS departmentCode,
+          pb.name AS departmentName,
+          CASE WHEN nv.is_inactive = 1 OR nv.is_enabled = 'False' THEN 'inactive' ELSE 'active' END AS status
+        FROM employees nv
+        LEFT JOIN companies ct ON ct.company_code = nv.company_code
+        LEFT JOIN departments pb ON pb.department_code = nv.department_code
+        WHERE nv.employee_code = ? OR CAST(nv.machine_user_id AS CHAR) = ?
         LIMIT 1
       `,
       [employeeCode, employeeCode],
@@ -372,11 +372,11 @@ export class HrmIntegrationService {
     const isInactive = status === 'inactive';
     await this.pool.execute(
       `
-        UPDATE NHANVIEN
-        SET NghiViecTamThoi = ?,
-            UserEnable = ?,
-            GhiChu = COALESCE(?, GhiChu)
-        WHERE MaNhanVien = ? OR CAST(MaChamCong AS CHAR) = ?
+        UPDATE employees
+        SET is_inactive = ?,
+            is_enabled = ?,
+            notes = COALESCE(?, notes)
+        WHERE employee_code = ? OR CAST(machine_user_id AS CHAR) = ?
       `,
       [isInactive ? 1 : 0, isInactive ? 'False' : 'True', note?.trim() || null, employeeCode, employeeCode],
     );
@@ -431,7 +431,7 @@ export class HrmIntegrationService {
     },
   ) {
     const [existing] = await this.pool.execute<EmployeeRow[]>(
-      `SELECT MaNhanVien, MaChamCong, MaPhongBan FROM NHANVIEN WHERE MaNhanVien = ? LIMIT 1`,
+      `SELECT employee_code AS MaNhanVien, machine_user_id AS MaChamCong, department_code AS MaPhongBan FROM employees WHERE employee_code = ? LIMIT 1`,
       [employeeCode],
     );
     if (existing.length === 0) {
@@ -474,23 +474,23 @@ export class HrmIntegrationService {
 
     await this.pool.execute(
       `
-        UPDATE NHANVIEN
-        SET TenNhanVien = COALESCE(?, TenNhanVien),
-            GioiTinh = COALESCE(?, GioiTinh),
-            NgaySinh = COALESCE(?, NgaySinh),
-            ${updateOrganization ? 'MaCongTy = ?,' : ''}
-            MaPhongBan = COALESCE(?, MaPhongBan),
+        UPDATE employees
+        SET full_name = COALESCE(?, full_name),
+            gender_code = COALESCE(?, gender_code),
+            birth_date = COALESCE(?, birth_date),
+            ${updateOrganization ? 'company_code = ?,' : ''}
+            department_code = COALESCE(?, department_code),
             ${unifiedDepartment ? 'department = ?,' : ''}
-            ChucVu = COALESCE(?, ChucVu),
-            DienThoaiLienHe = COALESCE(?, DienThoaiLienHe),
+            job_title = COALESCE(?, job_title),
+            phone = COALESCE(?, phone),
             Email = COALESCE(?, Email),
-            CMND = COALESCE(?, CMND),
-            NgayVaoLamViec = COALESCE(?, NgayVaoLamViec),
-            GhiChu = ?,
-            NghiViecTamThoi = COALESCE(?, NghiViecTamThoi),
-            UserEnable = COALESCE(?, UserEnable),
-            NhanVienMoi = COALESCE(?, NhanVienMoi)
-        WHERE MaNhanVien = ?
+            national_id = COALESCE(?, national_id),
+            hire_date = COALESCE(?, hire_date),
+            notes = ?,
+            is_inactive = COALESCE(?, is_inactive),
+            is_enabled = COALESCE(?, is_enabled),
+            is_new_employee = COALESCE(?, is_new_employee)
+        WHERE employee_code = ?
       `,
       [
         dto.employeeName?.trim() || null,
@@ -559,7 +559,7 @@ export class HrmIntegrationService {
 
   async getNextMachineUserId(): Promise<{ nextId: number }> {
     const [rows] = await this.pool.execute<RowDataPacket[]>(
-      `SELECT MAX(MaChamCong) AS maxId FROM NHANVIEN`,
+      `SELECT MAX(machine_user_id) AS maxId FROM employees`,
     );
     const maxId = Number(rows[0]?.maxId ?? 0);
     return { nextId: maxId + 1 };
@@ -576,9 +576,9 @@ export class HrmIntegrationService {
 
     // 1. Kiểm tra mã mới đã bị nhân viên nào khác dùng chưa
     const [conflict] = await this.pool.execute<EmployeeRow[]>(
-      `SELECT MaNhanVien, TenNhanVien, MaChamCong, NghiViecTamThoi, UserEnable
-       FROM NHANVIEN
-       WHERE MaChamCong = ? AND MaNhanVien <> ?
+      `SELECT employee_code AS MaNhanVien, full_name AS TenNhanVien, machine_user_id AS MaChamCong, is_inactive AS NghiViecTamThoi, is_enabled AS UserEnable
+       FROM employees
+       WHERE machine_user_id = ? AND employee_code <> ?
        LIMIT 1`,
       [dto.newMachineUserId, dto.employeeCode],
     );
@@ -597,16 +597,16 @@ export class HrmIntegrationService {
 
       // Nhân viên giữ mã cũ đã nghỉ việc -> giải phóng mã bằng cách chuyển người nghỉ việc sang mã âm duy nhất
       const [[minRow]] = await this.pool.execute<RowDataPacket[]>(
-        `SELECT COALESCE(MIN(MaChamCong), 0) AS minMcc FROM NHANVIEN`,
+        `SELECT COALESCE(MIN(machine_user_id), 0) AS minMcc FROM employees`,
       );
       const releasedMcc = Math.min(0, Number(minRow?.minMcc ?? 0)) - 1;
 
       await this.pool.execute(
-        `UPDATE NHANVIEN SET MaChamCong = ? WHERE MaNhanVien = ?`,
+        `UPDATE employees SET machine_user_id = ? WHERE employee_code = ?`,
         [releasedMcc, holder.MaNhanVien],
       );
       await this.pool.execute(
-        `UPDATE CheckInOut SET MaChamCong = ? WHERE MaChamCong = ?`,
+        `UPDATE attendance_logs SET machine_user_id = ? WHERE machine_user_id = ?`,
         [releasedMcc, dto.newMachineUserId],
       );
       await this.pool.execute(
@@ -620,7 +620,7 @@ export class HrmIntegrationService {
 
     // 2. Cập nhật mã máy cho nhân viên
     const [oldEmp] = await this.pool.execute<EmployeeRow[]>(
-      `SELECT MaChamCong, TenNhanVien FROM NHANVIEN WHERE MaNhanVien = ? LIMIT 1`,
+      `SELECT machine_user_id AS MaChamCong, full_name AS TenNhanVien FROM employees WHERE employee_code = ? LIMIT 1`,
       [dto.employeeCode],
     );
 
@@ -631,17 +631,17 @@ export class HrmIntegrationService {
     const oldMachineUserId = oldEmp[0].MaChamCong;
 
     await this.pool.execute(
-      `UPDATE NHANVIEN 
-       SET MaChamCong = ?, 
-           TenChamCong = COALESCE(?, TenChamCong)
-       WHERE MaNhanVien = ?`,
+      `UPDATE employees 
+       SET machine_user_id = ?, 
+           machine_name = COALESCE(?, machine_name)
+       WHERE employee_code = ?`,
       [dto.newMachineUserId, dto.newMachineName || null, dto.employeeCode],
     );
 
     // Cập nhật cả các bản ghi quẹt thẻ cũ (nếu có) từ mã cũ sang mã mới
     if (oldMachineUserId && oldMachineUserId !== dto.newMachineUserId) {
       await this.pool.execute(
-        `UPDATE CheckInOut SET MaChamCong = ? WHERE MaChamCong = ?`,
+        `UPDATE attendance_logs SET machine_user_id = ? WHERE machine_user_id = ?`,
         [dto.newMachineUserId, oldMachineUserId],
       );
       await this.pool.execute(
@@ -676,10 +676,10 @@ export class HrmIntegrationService {
     // Check if department exists by code or case-insensitive trimmed name
     const [existing] = await this.pool.execute<DepartmentRow[]>(
       `
-        SELECT MaPhongBan, TenPhongBan
-        FROM PHONGBAN
-        WHERE (? != '' AND MaPhongBan = ?)
-           OR LOWER(TRIM(TenPhongBan)) = LOWER(TRIM(?))
+        SELECT department_code AS MaPhongBan, name AS TenPhongBan
+        FROM departments
+        WHERE (? != '' AND department_code = ?)
+           OR LOWER(TRIM(name)) = LOWER(TRIM(?))
         LIMIT 1
       `,
       [code, code, name],
@@ -694,7 +694,7 @@ export class HrmIntegrationService {
 
     await this.pool.execute(
       `
-        INSERT INTO PHONGBAN (MaPhongBan, MaCongTy, MaKhuVuc, TenPhongBan, SoTienSanLuong)
+        INSERT INTO departments (department_code, company_code, area_code, name, piecework_amount)
         VALUES (?, 'CT00001', 'KV00001', ?, 0)
       `,
       [newCode, name || newCode],
@@ -706,16 +706,16 @@ export class HrmIntegrationService {
 
   async listCompanies() {
     const [rows] = await this.pool.execute<RowDataPacket[]>(
-      `SELECT MaCongTy AS companyCode, TenCongTy AS companyName FROM CONGTY ORDER BY TenCongTy, MaCongTy`,
+      `SELECT company_code AS companyCode, name AS companyName FROM companies ORDER BY name, company_code`,
     );
     return rows;
   }
 
   async listDepartments() {
     const [rows] = await this.pool.execute<RowDataPacket[]>(
-      `SELECT MaPhongBan AS departmentCode, TenPhongBan AS departmentName, MaCongTy AS companyCode
-       FROM PHONGBAN
-       ORDER BY TenPhongBan ASC`,
+      `SELECT department_code AS departmentCode, name AS departmentName, company_code AS companyCode
+       FROM departments
+       ORDER BY name ASC`,
     );
     return rows;
   }
@@ -724,10 +724,10 @@ export class HrmIntegrationService {
     const companyCode = this.organizationCode(rawCode, 'Mã công ty');
     const companyName = this.organizationName(rawName, 'Tên công ty');
     if (create) {
-      await this.insertOrganizationRow('INSERT INTO CONGTY (MaCongTy, TenCongTy) VALUES (?, ?)', [companyCode, companyName]);
+      await this.insertOrganizationRow('INSERT INTO companies (company_code, name) VALUES (?, ?)', [companyCode, companyName]);
     } else {
       const [updated] = await this.pool.execute<ResultSetHeader>(
-        'UPDATE CONGTY SET TenCongTy = ? WHERE MaCongTy = ?', [companyName, companyCode],
+        'UPDATE companies SET name = ? WHERE company_code = ?', [companyName, companyCode],
       );
       if (!updated.affectedRows) throw new NotFoundException('Công ty không tồn tại.');
     }
@@ -740,11 +740,11 @@ export class HrmIntegrationService {
     const companyCode = this.organizationCode(rawCompanyCode, 'Mã công ty');
     await this.resolveEmployeeOrganization(companyCode);
     const [matches] = await this.pool.execute<RowDataPacket[]>(
-      'SELECT MaPhongBan FROM PHONGBAN WHERE TenPhongBan = ? LIMIT 1', [departmentName],
+      'SELECT department_code AS MaPhongBan FROM departments WHERE name = ? LIMIT 1', [departmentName],
     );
     if (matches.length) throw new ConflictException('Tên phòng ban đã tồn tại trong danh mục dùng chung.');
     await this.insertOrganizationRow(
-      'INSERT INTO PHONGBAN (MaPhongBan, TenPhongBan, MaCongTy) VALUES (?, ?, ?)',
+      'INSERT INTO departments (department_code, name, company_code) VALUES (?, ?, ?)',
       [departmentCode, departmentName, companyCode],
     );
     return { departmentCode, departmentName, companyCode };
@@ -755,7 +755,7 @@ export class HrmIntegrationService {
     const companyCode = this.organizationCode(rawCompanyCode, 'Mã công ty');
     await this.resolveEmployeeOrganization(companyCode);
     const [updated] = await this.pool.execute<ResultSetHeader>(
-      'UPDATE PHONGBAN SET MaCongTy = ? WHERE MaPhongBan = ? AND (MaCongTy IS NULL OR MaCongTy = ?)',
+      'UPDATE departments SET company_code = ? WHERE department_code = ? AND (company_code IS NULL OR company_code = ?)',
       [companyCode, departmentCode, companyCode],
     );
     if (!updated.affectedRows) {
@@ -807,10 +807,10 @@ export class HrmIntegrationService {
     }
 
     const [matches] = await this.pool.execute<RowDataPacket[]>(
-      `SELECT ct.MaCongTy AS companyCode, pb.MaPhongBan AS departmentCode, pb.TenPhongBan AS departmentName
-       FROM CONGTY ct
-       LEFT JOIN PHONGBAN pb ON pb.MaCongTy = ct.MaCongTy AND pb.MaPhongBan = ?
-       WHERE ct.MaCongTy = ? LIMIT 1`,
+      `SELECT ct.company_code AS companyCode, pb.department_code AS departmentCode, pb.name AS departmentName
+       FROM companies ct
+       LEFT JOIN departments pb ON pb.company_code = ct.company_code AND pb.department_code = ?
+       WHERE ct.company_code = ? LIMIT 1`,
       [departmentCode, companyCode],
     );
     if (!matches.length) throw new BadRequestException('Công ty không tồn tại.');
@@ -1183,11 +1183,11 @@ export class HrmIntegrationService {
     const { users, sourceUrl } = await this.fetchDkpharmaUsers(options);
 
     const [existingRows] = await this.pool.execute<RowDataPacket[]>(
-      `SELECT nv.MaNhanVien, nv.TenNhanVien, nv.MaChamCong, nv.ChucVu, nv.Email,
-              pb.TenPhongBan AS departmentName,
-              CASE WHEN nv.NghiViecTamThoi = 1 OR nv.UserEnable = 'False' THEN 'inactive' ELSE 'active' END AS status
-       FROM NHANVIEN nv
-       LEFT JOIN PHONGBAN pb ON pb.MaPhongBan = nv.MaPhongBan`,
+      `SELECT nv.employee_code AS MaNhanVien, nv.full_name AS TenNhanVien, nv.machine_user_id AS MaChamCong, nv.job_title AS ChucVu, nv.Email,
+              pb.name AS departmentName,
+              CASE WHEN nv.is_inactive = 1 OR nv.is_enabled = 'False' THEN 'inactive' ELSE 'active' END AS status
+       FROM employees nv
+       LEFT JOIN departments pb ON pb.department_code = nv.department_code`,
     );
     const existingMap = new Map<string, RowDataPacket>();
     const existingNoZeroMap = new Map<string, RowDataPacket>();
@@ -1306,7 +1306,7 @@ export class HrmIntegrationService {
     let deactivatedCount = 0;
 
     const [[minMccRow]] = await this.pool.execute<RowDataPacket[]>(
-      `SELECT COALESCE(MIN(MaChamCong), 0) AS minMcc FROM NHANVIEN`,
+      `SELECT COALESCE(MIN(machine_user_id), 0) AS minMcc FROM employees`,
     );
     let nextTempMcc = Math.min(0, Number(minMccRow?.minMcc ?? 0)) - 1;
 
@@ -1327,11 +1327,11 @@ export class HrmIntegrationService {
 
       if (item.action === 'DEACTIVATE') {
         await this.pool.execute(
-          `UPDATE NHANVIEN
-           SET NghiViecTamThoi = 1,
-               UserEnable = 'False',
-               MaPhongBan = COALESCE(?, MaPhongBan)
-           WHERE MaNhanVien = ?`,
+          `UPDATE employees
+           SET is_inactive = 1,
+               is_enabled = 'False',
+               department_code = COALESCE(?, department_code)
+           WHERE employee_code = ?`,
           [departmentCode, lookupCode],
         );
         deactivatedCount++;
@@ -1349,29 +1349,29 @@ export class HrmIntegrationService {
         let targetCode = code;
         if (lookupCode !== code) {
           const [conflict] = await this.pool.execute<RowDataPacket[]>(
-            `SELECT MaNhanVien FROM NHANVIEN WHERE MaNhanVien = ? LIMIT 1`,
+            `SELECT employee_code AS MaNhanVien FROM employees WHERE employee_code = ? LIMIT 1`,
             [code],
           );
           if (conflict.length > 0) targetCode = lookupCode;
         }
 
         await this.pool.execute(
-          `UPDATE NHANVIEN
-           SET MaNhanVien = ?,
-               TenNhanVien = ?,
-               TenChamCong = COALESCE(NULLIF(TenChamCong, ''), ?),
-               MaChamCong = CASE WHEN COALESCE(MaChamCong, 0) <= 0 AND ? IS NOT NULL THEN ? ELSE MaChamCong END,
+          `UPDATE employees
+           SET employee_code = ?,
+               full_name = ?,
+               machine_name = COALESCE(NULLIF(machine_name, ''), ?),
+               machine_user_id = CASE WHEN COALESCE(machine_user_id, 0) <= 0 AND ? IS NOT NULL THEN ? ELSE machine_user_id END,
                Email = COALESCE(?, Email),
-               DienThoaiLienHe = COALESCE(?, DienThoaiLienHe),
-               ChucVu = COALESCE(?, ChucVu),
-               MaPhongBan = COALESCE(?, MaPhongBan),
-               GioiTinh = COALESCE(?, GioiTinh),
-               NgaySinh = COALESCE(?, NgaySinh),
-               CMND = COALESCE(?, CMND),
-               NgayVaoLamViec = COALESCE(?, NgayVaoLamViec),
-               NghiViecTamThoi = 0,
-               UserEnable = 'True'
-           WHERE MaNhanVien = ?`,
+               phone = COALESCE(?, phone),
+               job_title = COALESCE(?, job_title),
+               department_code = COALESCE(?, department_code),
+               gender_code = COALESCE(?, gender_code),
+               birth_date = COALESCE(?, birth_date),
+               national_id = COALESCE(?, national_id),
+               hire_date = COALESCE(?, hire_date),
+               is_inactive = 0,
+               is_enabled = 'True'
+           WHERE employee_code = ?`,
           [
             targetCode,
             item.employeeName,
@@ -1394,21 +1394,21 @@ export class HrmIntegrationService {
       } else if (item.action === 'INSERT') {
         const insertMcc = machineIdVal ?? nextTempMcc--;
         await this.pool.execute(
-          `INSERT INTO NHANVIEN
-             (MaNhanVien, MaChamCong, TenNhanVien, TenChamCong, Email, DienThoaiLienHe, ChucVu, MaPhongBan, GioiTinh, NgaySinh, CMND, NgayVaoLamViec, NghiViecTamThoi, UserEnable, MaCongTy)
+          `INSERT INTO employees
+             (employee_code, machine_user_id, full_name, machine_name, Email, phone, job_title, department_code, gender_code, birth_date, national_id, hire_date, is_inactive, is_enabled, company_code)
            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 'True', 'CT00001')
            ON DUPLICATE KEY UPDATE
-             TenNhanVien = VALUES(TenNhanVien),
+             full_name = VALUES(full_name),
              Email = COALESCE(VALUES(Email), Email),
-             DienThoaiLienHe = COALESCE(VALUES(DienThoaiLienHe), DienThoaiLienHe),
-             ChucVu = COALESCE(VALUES(ChucVu), ChucVu),
-             MaPhongBan = COALESCE(VALUES(MaPhongBan), MaPhongBan),
-             GioiTinh = COALESCE(VALUES(GioiTinh), GioiTinh),
-             NgaySinh = COALESCE(VALUES(NgaySinh), NgaySinh),
-             CMND = COALESCE(VALUES(CMND), CMND),
-             NgayVaoLamViec = COALESCE(VALUES(NgayVaoLamViec), NgayVaoLamViec),
-             NghiViecTamThoi = 0,
-             UserEnable = 'True'`,
+             phone = COALESCE(VALUES(phone), phone),
+             job_title = COALESCE(VALUES(job_title), job_title),
+             department_code = COALESCE(VALUES(department_code), department_code),
+             gender_code = COALESCE(VALUES(gender_code), gender_code),
+             birth_date = COALESCE(VALUES(birth_date), birth_date),
+             national_id = COALESCE(VALUES(national_id), national_id),
+             hire_date = COALESCE(VALUES(hire_date), hire_date),
+             is_inactive = 0,
+             is_enabled = 'True'`,
           [
             code,
             insertMcc,
@@ -1449,7 +1449,7 @@ export class HrmIntegrationService {
   ) {
     // 1. Lấy tất cả MaChamCong & MaNhanVien hiện có trong NHANVIEN
     const [existingRows] = await this.pool.execute<RowDataPacket[]>(
-      `SELECT MaNhanVien, MaChamCong, TenNhanVien, TenChamCong FROM NHANVIEN`,
+      `SELECT employee_code AS MaNhanVien, machine_user_id AS MaChamCong, full_name AS TenNhanVien, machine_name AS TenChamCong FROM employees`,
     );
     const byMachineId = new Map<number, RowDataPacket>();
     const byEmpCode = new Set<string>();
@@ -1464,7 +1464,7 @@ export class HrmIntegrationService {
 
     // 2. Quét thêm các MaChamCong đã có quẹt thẻ trong CheckInOut mà chưa có trong NHANVIEN
     const [logUsers] = await this.pool.execute<RowDataPacket[]>(
-      `SELECT DISTINCT MaChamCong FROM CheckInOut WHERE MaChamCong IS NOT NULL AND MaChamCong > 0`,
+      `SELECT DISTINCT machine_user_id AS MaChamCong FROM attendance_logs WHERE machine_user_id IS NOT NULL AND machine_user_id > 0`,
     );
 
     const candidateMap = new Map<number, string>();
@@ -1495,10 +1495,10 @@ export class HrmIntegrationService {
 
         if (isRealDeviceName && (isPlaceholderName || isPlaceholderMachineName)) {
           await this.pool.execute(
-            `UPDATE NHANVIEN
-             SET TenNhanVien = CASE WHEN ? = 1 THEN ? ELSE TenNhanVien END,
-                 TenChamCong = CASE WHEN ? = 1 THEN ? ELSE TenChamCong END
-             WHERE MaChamCong = ?`,
+            `UPDATE employees
+             SET full_name = CASE WHEN ? = 1 THEN ? ELSE full_name END,
+                 machine_name = CASE WHEN ? = 1 THEN ? ELSE machine_name END
+             WHERE machine_user_id = ?`,
             [
               isPlaceholderName ? 1 : 0,
               name,
@@ -1520,8 +1520,8 @@ export class HrmIntegrationService {
       byEmpCode.add(empCode);
 
       await this.pool.execute(
-        `INSERT INTO NHANVIEN
-           (MaNhanVien, MaChamCong, TenNhanVien, TenChamCong, MaPhongBan, NghiViecTamThoi, UserEnable, MaCongTy)
+        `INSERT INTO employees
+           (employee_code, machine_user_id, full_name, machine_name, department_code, is_inactive, is_enabled, company_code)
          VALUES (?, ?, ?, ?, NULL, 0, 'True', 'CT00001')`,
         [empCode, machineUserId, name, name],
       );

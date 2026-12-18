@@ -778,17 +778,17 @@ model task_registrations {
 }
 
 model teams {
-  MaPhongBan                     String?        @unique @db.Char(7)
-  name                           String         @id @unique(map: "uq_phongban_TenPhongBan") @map("TenPhongBan") @db.VarChar(255)
+  MaPhongBan                     String?        @unique @map("department_code") @db.Char(7)
+  name                           String         @id @unique(map: "uq_phongban_TenPhongBan") @db.VarChar(255)
   description                    String?        @db.Text
-  team_leader                    Int?
+  team_leader                    Int?           @map("team_leader_id")
   created_at                     DateTime?      @db.Timestamp(0)
   requestTypes                   requesttypes[]
   teamLeader                     users?         @relation("teams_team_leaderTousers", fields: [team_leader], references: [id], map: "fk_phongban_team_leader")
   users                          users[]        @relation("users_departmentToteams")
 
   @@index([team_leader], map: "team_leader")
-  @@map("phongban")
+  @@map("departments")
 }
 
 model tokens {
@@ -939,19 +939,19 @@ model user_roles {
 
 model users {
   id                                                   Int                               @id @default(autoincrement())
-  employee_code                                        String?                           @unique(map: "uq_nhanvien_MaNhanVien") @map("MaNhanVien") @db.VarChar(20)
-  MaChamCong                                           Int?                              @unique(map: "uq_nhanvien_MaChamCong")
-  MaPhongBan                                           String?                           @db.Char(7)
-  name                                                 String                            @map("TenNhanVien") @db.VarChar(255)
+  employee_code                                        String?                           @unique(map: "uq_nhanvien_MaNhanVien") @db.VarChar(20)
+  MaChamCong                                           Int?                              @unique(map: "uq_nhanvien_MaChamCong") @map("machine_user_id")
+  MaPhongBan                                           String?                           @map("department_code") @db.Char(7)
+  name                                                 String                            @map("full_name") @db.VarChar(255)
   department                                           String                            @db.VarChar(255)
-  position                                             String?                           @map("ChucVu") @db.VarChar(100)
-  email                                                String                            @unique(map: "uq_nhanvien_Email") @map("Email") @db.VarChar(255)
+  position                                             String?                           @map("job_title") @db.VarChar(100)
+  email                                                String                            @unique(map: "uq_nhanvien_Email") @db.VarChar(255)
   avatar                                               String?                           @db.VarChar(255)
-  phoneNumber                                          String?                           @map("DienThoaiLienHe") @db.VarChar(50)
-  password                                             String?                           @map("PassWord") @db.VarChar(255)
+  phoneNumber                                          String?                           @map("phone") @db.VarChar(50)
+  password                                             String?                           @map("password_hash") @db.VarChar(255)
   sex                                                  String?                           @db.VarChar(20)
-  createAt                                             DateTime?                         @db.Timestamp(0)
-  updateAt                                             DateTime?                         @db.Timestamp(0)
+  createAt                                             DateTime?                         @map("created_at") @db.Timestamp(0)
+  updateAt                                             DateTime?                         @map("updated_at") @db.Timestamp(0)
   deleted_at                                           DateTime?                         @db.DateTime(0)
   advance_money_requests                               advance_money_requests[]
   business_advance_money_requests                      business_advance_money_requests[]
@@ -979,7 +979,7 @@ model users {
   teams_users_departmentToteams                        teams                             @relation("users_departmentToteams", fields: [department], references: [name], onDelete: Restrict, map: "fk_nhanvien_department_pb")
 
   @@index([department], map: "department")
-  @@map("nhanvien")
+  @@map("employees")
 }
 
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments

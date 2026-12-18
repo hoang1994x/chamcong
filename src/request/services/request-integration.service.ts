@@ -36,6 +36,15 @@ export type ApprovedRequestRow = RowDataPacket & {
   departmentName?: string;
 };
 
+export type PendingRequestBadge = {
+  requestId: number;
+  type: 'LEAVE' | 'OT' | 'WORK_CONFIRM' | 'MEAL_CUT';
+  label: string;
+  reason: string;
+  leaveType?: string;
+  pendingApprovers: string[];
+};
+
 @Injectable()
 export class RequestIntegrationService {
   private readonly logger = new Logger(RequestIntegrationService.name);
@@ -174,11 +183,11 @@ export class RequestIntegrationService {
     let sql = `
       SELECT 
         r.*,
-        nv.TenNhanVien AS employeeName,
-        pb.TenPhongBan AS departmentName
+        nv.full_name AS employeeName,
+        pb.name AS departmentName
       FROM ApprovedRequests r
-      LEFT JOIN NHANVIEN nv ON nv.MaChamCong = r.machineUserId
-      LEFT JOIN PHONGBAN pb ON pb.MaPhongBan = nv.MaPhongBan
+      LEFT JOIN employees nv ON nv.machine_user_id = r.machineUserId
+      LEFT JOIN departments pb ON pb.department_code = nv.department_code
       WHERE 1=1
     `;
     const queryParams: Array<string | number> = [];
@@ -436,6 +445,33 @@ export class RequestIntegrationService {
     return dates;
   }
 
+  private resolveLeaveDates(
+    startStr: string,
+    endStr: string,
+    hours: number | null | undefined,
+    leaveType: string,
+  ): string[] {
+    let dates = this.expandDateRange(startStr, endStr);
+    if (dates.length <= 1) return dates;
+
+    const isMaternity = String(leaveType || '').toUpperCase() === 'MATERNITY';
+    if (!isMaternity) {
+      // Loại bỏ Chủ nhật (dow === 0) trong khoảng nghỉ nhiều ngày để không ghi đè CN
+      const nonSundays = dates.filter((d) => new Date(`${d}T00:00:00Z`).getUTCDay() !== 0);
+      if (nonSundays.length > 0) dates = nonSundays;
+
+      // Chống lỗi nhân viên chọn nhầm tháng kết thúc (VD: hours = 8 nhưng end_time cách 1 tháng)
+      const numHours = Number(hours || 0);
+      if (numHours > 0) {
+        const expectedDays = Math.max(1, Math.ceil(numHours / 8));
+        if (dates.length > expectedDays + 1) {
+          dates = dates.slice(0, expectedDays);
+        }
+      }
+    }
+    return dates;
+  }
+
   private detectLeaveType(reason?: string | null) {
     return detectLeaveTypeFromReason(reason);
   }
@@ -529,8 +565,8 @@ export class RequestIntegrationService {
         const row = rows[i];
         const startDate = this.formatVnDate(row.start_time);
         const endDate = this.formatVnDate(row.end_time);
-        const dates = this.expandDateRange(startDate, endDate);
         const leaveType = this.detectLeaveType(row.reason || req.description);
+        const dates = this.resolveLeaveDates(startDate, endDate, Number(row.hours || 0), leaveType);
         const startTimeStr = this.formatVnTime(row.start_time);
         const endTimeStr = this.formatVnTime(row.end_time);
 
@@ -666,19 +702,48 @@ export class RequestIntegrationService {
     month?: string;
     from?: string;
     to?: string;
+    limit?: number;
   }) {
     await this.ensureTableCreated();
 
+    const whereClause: any = {
+      requestType_id: { in: [3, 7, 8, 27] },
+    };
+
+    // Optional date filtering (when called from Attendance UI for a specific month/range)
+    let fromDate: Date | null = null;
+    let toDate: Date | null = null;
+    if (options?.month && /^\d{4}-\d{2}$/.test(options.month)) {
+      const [y, m] = options.month.split('-').map(Number);
+      // Buffer +/- 35 days on createAt to catch requests created earlier for that month
+      fromDate = new Date(Date.UTC(y, m - 1, 1));
+      fromDate.setUTCDate(fromDate.getUTCDate() - 35);
+      toDate = new Date(Date.UTC(y, m, 0, 23, 59, 59));
+      toDate.setUTCDate(toDate.getUTCDate() + 15);
+    } else {
+      if (options?.from) {
+        fromDate = new Date(`${options.from}T00:00:00Z`);
+        fromDate.setUTCDate(fromDate.getUTCDate() - 35);
+      }
+      if (options?.to) {
+        toDate = new Date(`${options.to}T23:59:59Z`);
+        toDate.setUTCDate(toDate.getUTCDate() + 15);
+      }
+    }
+    if (fromDate || toDate) {
+      whereClause.createAt = {};
+      if (fromDate && !Number.isNaN(fromDate.getTime())) whereClause.createAt.gte = fromDate;
+      if (toDate && !Number.isNaN(toDate.getTime())) whereClause.createAt.lte = toDate;
+    }
+
     const candidates = await this.prisma.requests.findMany({
-      where: {
-        requestType_id: { in: [3, 7, 8, 27] },
-      },
+      where: whereClause,
       include: {
         request_approvers: true,
         request_statuses: true,
       },
       orderBy: { id: 'desc' },
-      take: 500,
+      ...(options?.limit ? { take: Number(options.limit) } : {}),
     });
 
     const approvedList = candidates.filter((r) => {
@@ -705,5 +770,117 @@ export class RequestIntegrationService {
       mealCutCount,
       filter: options || null,
     };
+  }
+
+  /**
+   * Lấy danh sách đơn từ ĐANG CHỜ DUYỆT (#3 Xin nghỉ, #7 Tăng ca, #8 Xác nhận CV, #27 Dừng ăn trưa)
+   * trong khoảng ngày [startDate, endDate] trực tiếp từ dkpharma_db để hiển thị cảnh báo tức thì
+   * trên bảng chấm công (KHÔNG cộng công/phép cho tới khi đơn được duyệt xong).
+   */
+  async getPendingRequestsMapForRange(
+    startDate: string,
+    endDate: string,
+  ): Promise<Map<string, PendingRequestBadge[]>> {
+    const map = new Map<string, PendingRequestBadge[]>();
+    try {
+      const [rows] = await this.pool.execute<RowDataPacket[]>(
+        `
+        SELECT
+          r.id AS requestId,
+          r.requestType_id AS requestTypeId,
+          r.requestName,
+          r.description,
+          n.machine_user_id AS machineUserId,
+          COALESCE(lr.start_time, ot.start_time, tr.start_time, ls.from_date) AS startTime,
+          COALESCE(lr.end_time, ot.end_time, tr.end_time, ls.to_date, ls.from_date) AS endTime,
+          COALESCE(lr.reason, ot.reason, tr.reason, ls.reason, r.requestName, '') AS reason,
+          (
+            SELECT GROUP_CONCAT(DISTINCT n2.full_name ORDER BY a2.step SEPARATOR ', ')
+            FROM request_approvers a2
+            JOIN employees n2 ON n2.id = a2.user_id
+            WHERE a2.request_id = r.id AND a2.status = 'pending'
+          ) AS pendingApproverNames
+        FROM requests r
+        JOIN employees n ON n.id = r.requestor_id
+        LEFT JOIN request_statuses s ON s.request_id = r.id
+        LEFT JOIN leave_registrations lr ON lr.request_id = r.id AND r.requestType_id = 3
+        LEFT JOIN overtime_registrations ot ON ot.request_id = r.id AND r.requestType_id = 7
+        LEFT JOIN task_registrations tr ON tr.request_id = r.id AND r.requestType_id = 8
+        LEFT JOIN lunch_stop_requests ls ON ls.request_id = r.id AND r.requestType_id = 27
+        WHERE r.requestType_id IN (3, 7, 8, 27)
+          AND COALESCE(s.isCanceled, 0) = 0
+          AND COALESCE(s.isBlocked, 0) = 0
+          AND EXISTS (SELECT 1 FROM request_approvers a WHERE a.request_id = r.id AND a.status = 'pending')
+          AND NOT EXISTS (SELECT 1 FROM request_approvers a WHERE a.request_id = r.id AND a.status = 'rejected')
+          AND n.machine_user_id > 0
+          AND COALESCE(lr.start_time, ot.start_time, tr.start_time, ls.from_date) IS NOT NULL
+          AND DATE(COALESCE(lr.start_time, ot.start_time, tr.start_time, ls.from_date)) <= ?
+          AND DATE(COALESCE(lr.end_time, ot.end_time, tr.end_time, ls.to_date, ls.from_date)) >= ?
+        ORDER BY r.id DESC
+        `,
+        [endDate, startDate],
+      );
+
+      for (const row of rows) {
+        const machineUserId = Number(row.machineUserId || 0);
+        if (!machineUserId) continue;
+
+        const typeId = Number(row.requestTypeId);
+        const type: PendingRequestBadge['type'] =
+          typeId === 3
+            ? 'LEAVE'
+            : typeId === 7
+              ? 'OT'
+              : typeId === 8
+                ? 'WORK_CONFIRM'
+                : 'MEAL_CUT';
+
+        const label =
+          type === 'LEAVE'
+            ? 'Xin nghỉ'
+            : type === 'OT'
+              ? 'Làm thêm giờ'
+              : type === 'WORK_CONFIRM'
+                ? 'Xác nhận CV'
+                : 'Dừng ăn trưa';
+
+        const sDate = this.formatVnDate(row.startTime);
+        const eDate = this.formatVnDate(row.endTime || row.startTime);
+        const dates = this.expandDateRange(sDate, eDate);
+        const pendingApprovers = row.pendingApproverNames
+          ? String(row.pendingApproverNames)
+              .split(',')
+              .map((v) => v.trim())
+              .filter(Boolean)
+          : [];
+
+        const badge: PendingRequestBadge = {
+          requestId: Number(row.requestId),
+          type,
+          label,
+          reason: String(row.reason || '').trim(),
+          leaveType:
+            type === 'LEAVE'
+              ? this.detectLeaveType(row.reason || row.description)
+              : undefined,
+          pendingApprovers,
+        };
+
+        for (const d of dates) {
+          if (d < startDate || d > endDate) continue;
+          const key = `${machineUserId}_${d}`;
+          const existing = map.get(key) || [];
+          if (!existing.some((x) => x.requestId === badge.requestId)) {
+            existing.push(badge);
+            map.set(key, existing);
+          }
+        }
+      }
+    } catch (err: any) {
+      this.logger.warn(
+        `getPendingRequestsMapForRange(${startDate}..${endDate}) failed: ${err?.message || err}`,
+      );
+    }
+    return map;
   }
 }

@@ -244,12 +244,12 @@ export class MealService implements OnModuleInit {
   async listCutRegimes(): Promise<MealCutRegime[]> {
     await this.ensureInitialized();
     const [rows] = await this.pool.execute<RowDataPacket[]>(
-      `SELECT r.id, r.employeeCode, nv.TenNhanVien AS employeeName, pb.TenPhongBan AS departmentName,
+      `SELECT r.id, r.employeeCode, nv.full_name AS employeeName, pb.name AS departmentName,
               r.reason, DATE_FORMAT(r.startDate, '%Y-%m-%d') AS startDate,
               DATE_FORMAT(r.endDate, '%Y-%m-%d') AS endDate, r.note
        FROM att_meal_cut_regimes r
-       LEFT JOIN NHANVIEN nv ON TRIM(nv.MaNhanVien) COLLATE utf8mb4_unicode_ci = TRIM(r.employeeCode) COLLATE utf8mb4_unicode_ci
-       LEFT JOIN PHONGBAN pb ON pb.MaPhongBan = nv.MaPhongBan
+       LEFT JOIN employees nv ON TRIM(nv.employee_code) COLLATE utf8mb4_unicode_ci = TRIM(r.employeeCode) COLLATE utf8mb4_unicode_ci
+       LEFT JOIN departments pb ON pb.department_code = nv.department_code
        ORDER BY r.endDate DESC, r.id DESC`,
     );
     return rows.map((r) => ({
@@ -398,15 +398,15 @@ export class MealService implements OnModuleInit {
 
     // Load employees
     const [empRows] = await this.pool.execute<RowDataPacket[]>(
-      `SELECT TRIM(nv.MaNhanVien) AS employeeCode,
-              nv.TenNhanVien AS employeeName,
-              nv.MaPhongBan AS departmentCode,
-              COALESCE(pb.TenPhongBan, 'Chưa phân bổ') AS departmentName
-       FROM NHANVIEN nv
-       LEFT JOIN PHONGBAN pb ON pb.MaPhongBan = nv.MaPhongBan
-       WHERE COALESCE(nv.NghiViecTamThoi, 0) = 0
-         AND COALESCE(nv.UserEnable, 'True') != 'False'
-       ORDER BY pb.TenPhongBan ASC, nv.MaNhanVien ASC`,
+      `SELECT TRIM(nv.employee_code) AS employeeCode,
+              nv.full_name AS employeeName,
+              nv.department_code AS departmentCode,
+              COALESCE(pb.name, 'Chưa phân bổ') AS departmentName
+       FROM employees nv
+       LEFT JOIN departments pb ON pb.department_code = nv.department_code
+       WHERE COALESCE(nv.is_inactive, 0) = 0
+         AND COALESCE(nv.is_enabled, 'True') != 'False'
+       ORDER BY pb.name ASC, nv.employee_code ASC`,
     );
 
     // Load daily meal records

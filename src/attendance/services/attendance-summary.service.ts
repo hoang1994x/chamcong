@@ -4,6 +4,7 @@ import { Pool, RowDataPacket } from 'mysql2/promise';
 import { MYSQL_POOL } from '../../database/mysql/mysql-pool.module';
 import {
   ApprovedRequestRow,
+  PendingRequestBadge,
   RequestIntegrationService,
 } from '../../request/services/request-integration.service';
 import { AttendanceSettingsService } from '../../settings/services/attendance-settings.service';
@@ -57,6 +58,7 @@ export type DailyRecordItem = {
   pieceworkHours?: number;
   approvedOtHours?: number;
   requestNote?: string;
+  pendingRequests?: PendingRequestBadge[];
 };
 
 export type DayMeta = {
@@ -102,6 +104,7 @@ export type EmployeeDaySummary = {
   otNote?: string;
   requestNote?: string;
   attendanceError?: string;
+  pendingRequests?: PendingRequestBadge[];
 };
 
 export type MonthlyRecordItem = {
@@ -473,34 +476,37 @@ export class AttendanceSummaryService {
     const [employees] = await this.pool.execute<EmployeeRow[]>(
       `
         SELECT
-          nv.MaNhanVien,
-          nv.MaChamCong,
-          nv.TenNhanVien,
-          nv.TenChamCong,
-          nv.MaPhongBan,
-          pb.TenPhongBan
-        FROM NHANVIEN nv
-        LEFT JOIN PHONGBAN pb ON pb.MaPhongBan = nv.MaPhongBan
-        WHERE COALESCE(nv.NghiViecTamThoi, 0) = 0 AND COALESCE(nv.UserEnable, 'True') <> 'False'
-        ORDER BY pb.TenPhongBan, nv.MaNhanVien, nv.MaChamCong
+          nv.employee_code AS MaNhanVien,
+          nv.machine_user_id AS MaChamCong,
+          nv.full_name AS TenNhanVien,
+          nv.machine_name AS TenChamCong,
+          nv.department_code AS MaPhongBan,
+          pb.name AS TenPhongBan
+        FROM employees nv
+        LEFT JOIN departments pb ON pb.department_code = nv.department_code
+        WHERE COALESCE(nv.is_inactive, 0) = 0 AND COALESCE(nv.is_enabled, 'True') <> 'False'
+        ORDER BY pb.name, nv.employee_code, nv.machine_user_id
       `,
     );
 
     const [logs] = await this.pool.execute<CheckInOutRow[]>(
       `
-        SELECT MaChamCong, GioCham
-        FROM CheckInOut
-        WHERE GioCham >= ? AND GioCham < ?
-        ORDER BY MaChamCong, GioCham
+        SELECT machine_user_id AS MaChamCong, punch_time AS GioCham
+        FROM attendance_logs
+        WHERE punch_time >= ? AND punch_time < ?
+        ORDER BY machine_user_id, punch_time
       `,
       [`${date} 00:00:00.000`, `${this.addDays(date, 1)} 00:00:00.000`],
     );
 
-    // Fetch approved requests for this date
-    const requestsMap = await this.requestIntegrationService.getRequestsMapForRange(
-      date,
-      this.addDays(date, 1),
-    );
+    // Fetch approved & pending requests for this date
+    const [requestsMap, pendingRequestsMap] = await Promise.all([
+      this.requestIntegrationService.getRequestsMapForRange(
+        date,
+        this.addDays(date, 1),
+      ),
+      this.requestIntegrationService.getPendingRequestsMapForRange(date, date),
+    ]);
 
     let shifts: any[] = [];
     let assignments: any[] = [];
@@ -720,6 +726,8 @@ export class AttendanceSummaryService {
         pieceworkHours: isWorker ? pieceworkHours : undefined,
         approvedOtHours: finalOt > 0 ? finalOt : undefined,
         requestNote,
+        pendingRequests:
+          pendingRequestsMap.get(`${employee.MaChamCong}_${date}`) || undefined,
       };
     });
 
@@ -826,16 +834,16 @@ export class AttendanceSummaryService {
     const [employees] = await this.pool.execute<EmployeeRow[]>(
       `
         SELECT
-          nv.MaNhanVien,
-          nv.MaChamCong,
-          nv.TenNhanVien,
-          nv.TenChamCong,
-          nv.MaPhongBan,
-          pb.TenPhongBan
-        FROM NHANVIEN nv
-        LEFT JOIN PHONGBAN pb ON pb.MaPhongBan = nv.MaPhongBan
-        WHERE COALESCE(nv.NghiViecTamThoi, 0) = 0 AND COALESCE(nv.UserEnable, 'True') <> 'False'
-        ORDER BY pb.TenPhongBan, nv.MaNhanVien, nv.MaChamCong
+          nv.employee_code AS MaNhanVien,
+          nv.machine_user_id AS MaChamCong,
+          nv.full_name AS TenNhanVien,
+          nv.machine_name AS TenChamCong,
+          nv.department_code AS MaPhongBan,
+          pb.name AS TenPhongBan
+        FROM employees nv
+        LEFT JOIN departments pb ON pb.department_code = nv.department_code
+        WHERE COALESCE(nv.is_inactive, 0) = 0 AND COALESCE(nv.is_enabled, 'True') <> 'False'
+        ORDER BY pb.name, nv.employee_code, nv.machine_user_id
       `,
     );
 
@@ -846,23 +854,28 @@ export class AttendanceSummaryService {
 
     const [logs] = await this.pool.execute<CheckInOutRow[]>(
       `
-        SELECT MaChamCong, GioCham
-        FROM CheckInOut
-        WHERE GioCham >= ? AND GioCham < ?
-        ORDER BY MaChamCong, GioCham
+        SELECT machine_user_id AS MaChamCong, punch_time AS GioCham
+        FROM attendance_logs
+        WHERE punch_time >= ? AND punch_time < ?
+        ORDER BY machine_user_id, punch_time
       `,
       [startDate, endDate],
     );
 
-    // Fetch approved requests for whole month
-    const requestsMap = await this.requestIntegrationService.getRequestsMapForRange(
-      `${month}-01`,
-      `${nextMonthYear}-${String(nextMonthNum).padStart(2, '0')}-01`,
-    );
+    const lastDayStr = `${month}-${String(daysInMonth).padStart(2, '0')}`;
+    // Fetch approved & pending requests for whole month
+    const [requestsMap, pendingRequestsMap] = await Promise.all([
+      this.requestIntegrationService.getRequestsMapForRange(
+        `${month}-01`,
+        `${nextMonthYear}-${String(nextMonthNum).padStart(2, '0')}-01`,
+      ),
+      this.requestIntegrationService.getPendingRequestsMapForRange(
+        `${month}-01`,
+        lastDayStr,
+      ),
+    ]);
 
     await this.ensureOtTables();
-
-    const lastDayStr = `${month}-${String(daysInMonth).padStart(2, '0')}`;
     const dailyPlanMap = new Map<string, any>();
     try {
       const monthlyPlans = await this.settingsService.listDailyPlans(`${month}-01`, lastDayStr);
@@ -1127,8 +1140,21 @@ export class AttendanceSummaryService {
           const isHalf = tr !== 'FULL_DAY';
           const leaveCode = resolveLeaveSymbol(lt, isHalf);
           const paidLeave = isPaidLeaveType(lt);
+          const isSundayNonMaternity = dayType === 'SUNDAY' && lt !== 'MATERNITY';
+          const workedFullShiftDespiteLeave =
+            !isHalf &&
+            count >= 2 &&
+            checkIn &&
+            checkOut &&
+            checkIn !== checkOut &&
+            regularHours + sundayHours + holidayHours >= fullDayMinHours;
 
-          if (!isHalf) {
+          if (isSundayNonMaternity) {
+            // Không ghi đè Chủ nhật (CN) bằng phép thường
+          } else if (workedFullShiftDespiteLeave) {
+            // Thực tế nhân viên đã đi làm đủ ca dù có đơn nghỉ cả ngày -> ưu tiên công thực tế, ghi chú cảnh báo
+            requestNote = `${requestNote ? `${requestNote} | ` : ''}⚠️ Có đơn nghỉ (${leaveCode}: ${leaveReq.note || lt}) nhưng thực tế đã chấm công đủ ca (${checkIn}–${checkOut})`;
+          } else if (!isHalf) {
             status = 'leave';
             code = leaveCode;
             workHours = 0;
@@ -1257,7 +1283,15 @@ export class AttendanceSummaryService {
           const [h, m] = hm.split(':').map((v) => Number.parseInt(v, 10));
           return Number.isNaN(h) || Number.isNaN(m) ? null : h * 60 + m;
         };
-        if (status === 'absent') {
+        const dayPendingRequests =
+          pendingRequestsMap.get(`${employee.MaChamCong}_${dayMeta.date}`) ||
+          undefined;
+        const hasPendingAbsenceCover = Boolean(
+          dayPendingRequests?.some(
+            (pr) => pr.type === 'LEAVE' || pr.type === 'WORK_CONFIRM',
+          ),
+        );
+        if (status === 'absent' && !hasPendingAbsenceCover) {
           attendanceError =
             'Lỗi chấm công: Nghỉ nhưng không làm đề nghị trên DK Request';
         } else if (
@@ -1334,6 +1368,7 @@ export class AttendanceSummaryService {
           otNote: otNote || undefined,
           requestNote: requestNote || undefined,
           attendanceError,
+          pendingRequests: dayPendingRequests,
         };
       }
 
@@ -2234,11 +2269,11 @@ export class AttendanceSummaryService {
     }
 
     const [empRows] = await this.pool.execute<RowDataPacket[]>(
-      `SELECT nv.MaNhanVien, nv.ChucVu, pb.TenPhongBan AS departmentName, s.isWorker
-       FROM NHANVIEN nv
-       LEFT JOIN PHONGBAN pb ON pb.MaPhongBan = nv.MaPhongBan
-       LEFT JOIN att_payroll_salaries s ON s.employeeCode = nv.MaNhanVien
-       WHERE nv.MaNhanVien = ?
+      `SELECT nv.employee_code AS MaNhanVien, nv.job_title AS ChucVu, pb.name AS departmentName, s.isWorker
+       FROM employees nv
+       LEFT JOIN departments pb ON pb.department_code = nv.department_code
+       LEFT JOIN att_payroll_salaries s ON s.employeeCode = nv.employee_code
+       WHERE nv.employee_code = ?
        LIMIT 1`,
       [code],
     );

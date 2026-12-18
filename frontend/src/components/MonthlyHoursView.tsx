@@ -30,6 +30,15 @@ export type MonthlyHoursDayStatus =
   | 'confirmed'
   | 'work_confirm';
 
+export interface PendingRequestBadge {
+  requestId: number;
+  type: 'LEAVE' | 'OT' | 'WORK_CONFIRM' | 'MEAL_CUT';
+  label: string;
+  reason: string;
+  leaveType?: string;
+  pendingApprovers: string[];
+}
+
 export interface MonthlyHoursDaySummary {
   status: MonthlyHoursDayStatus | (string & {});
   date?: string;
@@ -44,6 +53,7 @@ export interface MonthlyHoursDaySummary {
   approvedOtHours?: number;
   workHoursFormatted?: string;
   requestNote?: string;
+  pendingRequests?: PendingRequestBadge[];
 }
 
 export interface MonthlyHoursRecord {
@@ -241,6 +251,15 @@ function buildHoursTooltip(
 
   if (ds.requestNote) {
     tooltip += ` | ${ds.requestNote}`;
+  }
+  if (ds.pendingRequests && ds.pendingRequests.length > 0) {
+    const pText = ds.pendingRequests
+      .map(
+        (pr) =>
+          `⏳ Chờ duyệt ${pr.label} (#${pr.requestId}${pr.pendingApprovers?.length ? ` - chờ ${pr.pendingApprovers.join(', ')}` : ''}${pr.reason ? `: ${pr.reason}` : ''})`,
+      )
+      .join(' ; ');
+    tooltip += ` | ${pText}`;
   }
   return tooltip;
 }
@@ -444,11 +463,13 @@ export default function MonthlyHoursView({
                       const { cellText, cellClass, subOtText, otValue } = resolveDayCellDisplay(ds);
                       const tooltip = buildHoursTooltip(d, ds, otValue);
 
+                      const hasPending = Boolean(ds.pendingRequests && ds.pendingRequests.length > 0);
+
                       return (
                         <td
                           key={d.day}
                           className={cn(
-                            'matrix-day-cell',
+                            'matrix-day-cell relative',
                             cellClass,
                             'min-w-[44px]',
                             workHours > 0 ? 'font-bold' : 'font-medium',
@@ -467,6 +488,12 @@ export default function MonthlyHoursView({
                             <div className="text-[0.68rem] font-extrabold text-violet-700">
                               {subOtText}
                             </div>
+                          )}
+                          {hasPending && (
+                            <span
+                              className="pointer-events-none absolute top-0.5 right-0.5 size-2 rounded-full bg-amber-500 ring-1 ring-white"
+                              aria-label="Có đơn đang chờ duyệt"
+                            />
                           )}
                         </td>
                       );

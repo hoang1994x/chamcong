@@ -85,7 +85,7 @@ export class HrLifecycleService {
                 ELSE 'pending'
               END AS request_status,
               r.requestor_id AS requester_user_id,
-              COALESCE(nv.TenNhanVien, CONCAT('User #', r.requestor_id)) AS requester_name,
+              COALESCE(nv.full_name, CONCAT('User #', r.requestor_id)) AS requester_name,
               nv.department AS requester_department,
               (SELECT COUNT(*) FROM hr_candidates c WHERE c.recruitment_request_id = rr.id) AS total_candidates,
               (SELECT COUNT(*) FROM hr_candidates c WHERE c.recruitment_request_id = rr.id AND c.stage IN ('INTERVIEW','OFFER')) AS interview_count,
@@ -93,7 +93,7 @@ export class HrLifecycleService {
        FROM recruitment_requests rr
        LEFT JOIN requests r ON r.id = rr.request_id
        LEFT JOIN request_statuses rs ON rs.request_id = r.id
-       LEFT JOIN nhanvien nv ON nv.id = r.requestor_id
+       LEFT JOIN employees nv ON nv.id = r.requestor_id
        ORDER BY rr.created_at DESC, rr.id DESC`,
     );
 
@@ -167,13 +167,13 @@ export class HrLifecycleService {
               p.description AS position_description,
               jp.responsibilities AS profile_responsibilities,
               jp.requirements AS profile_requirements,
-              COALESCE(iv.TenNhanVien, '') AS interviewer_name
+              COALESCE(iv.full_name, '') AS interviewer_name
        FROM hr_candidates c
        LEFT JOIN recruitment_requests rr ON rr.id = c.recruitment_request_id
        LEFT JOIN org_units u ON u.id = c.org_unit_id
        LEFT JOIN org_positions p ON p.id = c.position_id
        LEFT JOIN hr_job_profiles jp ON jp.id = p.job_profile_id
-       LEFT JOIN nhanvien iv ON iv.id = c.interviewer_user_id
+       LEFT JOIN employees iv ON iv.id = c.interviewer_user_id
        ${whereSql}
        ORDER BY c.created_at DESC, c.id DESC`,
       params,
@@ -599,13 +599,13 @@ export class HrLifecycleService {
       let empCode = String(dto.employeeCode || '').trim().toUpperCase();
       if (!empCode) {
         const [[maxRow]] = await conn.query<RowDataPacket[]>(
-          'SELECT COUNT(*) AS c FROM nhanvien',
+          'SELECT COUNT(*) AS c FROM employees',
         );
         empCode = `NV${String(Number(maxRow?.c || 0) + 1001).padStart(4, '0')}`;
       }
 
       const [dupRows] = await conn.query<RowDataPacket[]>(
-        'SELECT id FROM nhanvien WHERE MaNhanVien = ? LIMIT 1',
+        'SELECT id FROM employees WHERE employee_code = ? LIMIT 1',
         [empCode],
       );
       if (dupRows.length > 0) {
@@ -665,10 +665,10 @@ export class HrLifecycleService {
       // 1. Create nhanvien record (NhanVienMoi = 1 -> Probation)
       const isMale = /nam|male/i.test(String(cand.gender || '')) ? 1 : 0;
       const [nvIns] = await conn.query<ResultSetHeader>(
-        `INSERT INTO nhanvien
-           (MaNhanVien, TenNhanVien, GioiTinh, NgayVaoLamViec, ChucVu, NgaySinh,
-            DienThoaiLienHe, Email, TrinhDo, TienLuong, LuongHopDong,
-            MaCongTy, MaPhongBan, department, NhanVienMoi, NghiViecTamThoi, GhiChu)
+        `INSERT INTO employees
+           (employee_code, full_name, gender_code, hire_date, job_title, birth_date,
+            phone, Email, education_level, base_salary, contract_salary,
+            company_code, department_code, department, is_new_employee, is_inactive, notes)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'CT00001', ?, ?, 1, 0, ?)`,
         [
           empCode,
@@ -812,14 +812,14 @@ export class HrLifecycleService {
     const whereSql = conds.length > 0 ? `WHERE ${conds.join(' AND ')}` : '';
     const [rows] = await this.pool.query<RowDataPacket[]>(
       `SELECT pe.*,
-              COALESCE(nv.TenNhanVien, pe.employee_code) AS employee_name,
+              COALESCE(nv.full_name, pe.employee_code) AS employee_name,
               nv.Email AS employee_email,
-              COALESCE(ev.TenNhanVien, '') AS evaluator_name,
+              COALESCE(ev.full_name, '') AS evaluator_name,
               u.name AS org_unit_name,
               p.title AS position_title
        FROM hr_probation_evaluations pe
-       LEFT JOIN nhanvien nv ON nv.id = pe.user_id OR nv.MaNhanVien = pe.employee_code
-       LEFT JOIN nhanvien ev ON ev.id = pe.evaluator_user_id
+       LEFT JOIN employees nv ON nv.id = pe.user_id OR nv.employee_code = pe.employee_code
+       LEFT JOIN employees ev ON ev.id = pe.evaluator_user_id
        LEFT JOIN org_units u ON u.id = pe.org_unit_id
        LEFT JOIN org_positions p ON p.id = pe.position_id
        ${whereSql}
@@ -948,9 +948,9 @@ export class HrLifecycleService {
 
         // Turn off probation flag on nhanvien
         await conn.query(
-          `UPDATE nhanvien
-           SET NhanVienMoi = 0, NgayKyHopDong = ?, LuongHopDong = COALESCE(?, LuongHopDong)
-           WHERE MaNhanVien = ?`,
+          `UPDATE employees
+           SET is_new_employee = 0, contract_signed_date = ?, contract_salary = COALESCE(?, contract_salary)
+           WHERE employee_code = ?`,
           [`${today} 00:00:00`, officialSalary, empCode],
         );
 
@@ -996,7 +996,7 @@ export class HrLifecycleService {
           ],
         );
       } else if (dto.result === 'FAIL') {
-        await conn.query('UPDATE nhanvien SET NghiViecTamThoi = 1 WHERE MaNhanVien = ?', [empCode]);
+        await conn.query('UPDATE employees SET is_inactive = 1 WHERE employee_code = ?', [empCode]);
         await conn.query(
           `UPDATE hr_contracts SET status = 'TERMINATED' WHERE employee_code = ? AND status = 'ACTIVE'`,
           [empCode],
@@ -1026,12 +1026,12 @@ export class HrLifecycleService {
   async getEmployee360(employeeCode: string) {
     const code = String(employeeCode || '').trim();
     const [empRows] = await this.pool.query<RowDataPacket[]>(
-      `SELECT id, MaNhanVien, TenNhanVien, MaChamCong, GioiTinh, NgayVaoLamViec,
-              ChucVu, NgaySinh, CMND, DienThoaiLienHe, Email, TrinhDo,
-              TienLuong, LuongHopDong, NgayKyHopDong, department,
-              NhanVienMoi, NghiViecTamThoi, GhiChu, avatar
-       FROM nhanvien
-       WHERE MaNhanVien = ? LIMIT 1`,
+      `SELECT id, employee_code AS MaNhanVien, full_name AS TenNhanVien, machine_user_id AS MaChamCong, gender_code AS GioiTinh, hire_date AS NgayVaoLamViec,
+              job_title AS ChucVu, birth_date AS NgaySinh, national_id AS CMND, phone AS DienThoaiLienHe, Email, education_level AS TrinhDo,
+              base_salary AS TienLuong, contract_salary AS LuongHopDong, contract_signed_date AS NgayKyHopDong, department,
+              is_new_employee AS NhanVienMoi, is_inactive AS NghiViecTamThoi, notes AS GhiChu, avatar
+       FROM employees
+       WHERE employee_code = ? LIMIT 1`,
       [code],
     );
     if (empRows.length === 0) {
@@ -1053,9 +1053,9 @@ export class HrLifecycleService {
     );
 
     const [probations] = await this.pool.query<RowDataPacket[]>(
-      `SELECT pe.*, COALESCE(ev.TenNhanVien, '') AS evaluator_name
+      `SELECT pe.*, COALESCE(ev.full_name, '') AS evaluator_name
        FROM hr_probation_evaluations pe
-       LEFT JOIN nhanvien ev ON ev.id = pe.evaluator_user_id
+       LEFT JOIN employees ev ON ev.id = pe.evaluator_user_id
        WHERE pe.employee_code = ?
        ORDER BY pe.start_date DESC`,
       [code],
@@ -1191,7 +1191,7 @@ export class HrLifecycleService {
     createdBy?: number | null;
   }) {
     const [empRows] = await this.pool.query<RowDataPacket[]>(
-      'SELECT id FROM nhanvien WHERE MaNhanVien = ? LIMIT 1',
+      'SELECT id FROM employees WHERE employee_code = ? LIMIT 1',
       [dto.employeeCode.trim()],
     );
     const userId = empRows[0]?.id != null ? Number(empRows[0].id) : null;
@@ -1247,7 +1247,7 @@ export class HrLifecycleService {
     createdBy?: number | null;
   }) {
     const [empRows] = await this.pool.query<RowDataPacket[]>(
-      'SELECT id FROM nhanvien WHERE MaNhanVien = ? LIMIT 1',
+      'SELECT id FROM employees WHERE employee_code = ? LIMIT 1',
       [dto.employeeCode.trim()],
     );
     const userId = empRows[0]?.id != null ? Number(empRows[0].id) : null;
@@ -1284,10 +1284,10 @@ export class HrLifecycleService {
   async getDashboardAlerts() {
     const [expiringProbations] = await this.pool.query<RowDataPacket[]>(
       `SELECT pe.id, pe.employee_code, pe.end_date,
-              COALESCE(nv.TenNhanVien, pe.employee_code) AS employee_name,
+              COALESCE(nv.full_name, pe.employee_code) AS employee_name,
               u.name AS org_unit_name, p.title AS position_title
        FROM hr_probation_evaluations pe
-       LEFT JOIN nhanvien nv ON nv.id = pe.user_id OR nv.MaNhanVien = pe.employee_code
+       LEFT JOIN employees nv ON nv.id = pe.user_id OR nv.employee_code = pe.employee_code
        LEFT JOIN org_units u ON u.id = pe.org_unit_id
        LEFT JOIN org_positions p ON p.id = pe.position_id
        WHERE pe.result = 'IN_PROGRESS' AND pe.end_date <= DATE_ADD(CURDATE(), INTERVAL 15 DAY)
@@ -1297,9 +1297,9 @@ export class HrLifecycleService {
 
     const [expiringContracts] = await this.pool.query<RowDataPacket[]>(
       `SELECT c.id, c.employee_code, c.contract_number, c.contract_type, c.end_date,
-              COALESCE(nv.TenNhanVien, c.employee_code) AS employee_name
+              COALESCE(nv.full_name, c.employee_code) AS employee_name
        FROM hr_contracts c
-       LEFT JOIN nhanvien nv ON nv.id = c.user_id OR nv.MaNhanVien = c.employee_code
+       LEFT JOIN employees nv ON nv.id = c.user_id OR nv.employee_code = c.employee_code
        WHERE c.status = 'ACTIVE' AND c.end_date IS NOT NULL
          AND c.end_date <= DATE_ADD(CURDATE(), INTERVAL 30 DAY)
        ORDER BY c.end_date ASC

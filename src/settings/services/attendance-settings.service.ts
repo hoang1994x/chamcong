@@ -1213,8 +1213,8 @@ export class AttendanceSettingsService {
         p.id,
         DATE_FORMAT(p.workDate, '%Y-%m-%d') AS workDate,
         p.employeeCode,
-        nv.TenNhanVien AS employeeName,
-        pb.TenPhongBan AS departmentName,
+        nv.full_name AS employeeName,
+        pb.name AS departmentName,
         p.shiftType,
         p.shiftId,
         s.name AS shiftName,
@@ -1226,14 +1226,14 @@ export class AttendanceSettingsService {
         p.note,
         p.updatedBy
       FROM att_daily_shift_plans p
-      LEFT JOIN NHANVIEN nv ON p.employeeCode COLLATE utf8mb4_unicode_ci = nv.MaNhanVien COLLATE utf8mb4_unicode_ci
-      LEFT JOIN PHONGBAN pb ON nv.MaPhongBan = pb.MaPhongBan
+      LEFT JOIN employees nv ON p.employeeCode COLLATE utf8mb4_unicode_ci = nv.employee_code COLLATE utf8mb4_unicode_ci
+      LEFT JOIN departments pb ON nv.department_code = pb.department_code
       LEFT JOIN att_work_shifts s ON p.shiftId = s.id
       WHERE p.workDate BETWEEN ? AND ?
     `;
     const params: any[] = [startDate, endDate];
     if (departmentName) {
-      sql += ` AND (pb.TenPhongBan = ? OR p.supportDepartment = ?) `;
+      sql += ` AND (pb.name = ? OR p.supportDepartment = ?) `;
       params.push(departmentName, departmentName);
     }
     sql += ` ORDER BY p.workDate ASC, p.employeeCode ASC`;
@@ -1281,13 +1281,13 @@ export class AttendanceSettingsService {
     }
 
     const [empRows] = await this.pool.query<RowDataPacket[]>(
-      `SELECT nv.MaNhanVien AS employeeCode,
-              nv.TenNhanVien AS employeeName,
-              nv.MaPhongBan AS departmentCode,
-              pb.TenPhongBan AS departmentName
-       FROM NHANVIEN nv
-       LEFT JOIN PHONGBAN pb ON nv.MaPhongBan = pb.MaPhongBan
-       WHERE nv.MaNhanVien COLLATE utf8mb4_unicode_ci = ? COLLATE utf8mb4_unicode_ci
+      `SELECT nv.employee_code AS employeeCode,
+              nv.full_name AS employeeName,
+              nv.department_code AS departmentCode,
+              pb.name AS departmentName
+       FROM employees nv
+       LEFT JOIN departments pb ON nv.department_code = pb.department_code
+       WHERE nv.employee_code COLLATE utf8mb4_unicode_ci = ? COLLATE utf8mb4_unicode_ci
        LIMIT 1`,
       [cleanCode],
     );
@@ -1534,10 +1534,10 @@ export class AttendanceSettingsService {
 
   private async assertEmployeeInDepartment(employeeCode: string, scopedDepartment: string) {
     const [rows] = await this.pool.query<RowDataPacket[]>(
-      `SELECT pb.TenPhongBan AS departmentName
-       FROM NHANVIEN nv
-       LEFT JOIN PHONGBAN pb ON nv.MaPhongBan = pb.MaPhongBan
-       WHERE nv.MaNhanVien = ?`,
+      `SELECT pb.name AS departmentName
+       FROM employees nv
+       LEFT JOIN departments pb ON nv.department_code = pb.department_code
+       WHERE nv.employee_code = ?`,
       [employeeCode],
     );
     const actualDept = rows[0]?.departmentName || '';
@@ -2008,12 +2008,12 @@ export class AttendanceSettingsService {
   async syncAccountsFromEmployees() {
     await this.ensureInitialized();
     const [emps] = await this.pool.query<RowDataPacket[]>(
-      `SELECT TRIM(nv.MaNhanVien) AS employeeCode, nv.TenNhanVien AS fullName, pb.TenPhongBan AS department
-       FROM NHANVIEN nv
-       LEFT JOIN PHONGBAN pb ON pb.MaPhongBan = nv.MaPhongBan
-       WHERE COALESCE(nv.NghiViecTamThoi, 0) = 0
-         AND (nv.UserEnable IS NULL OR nv.UserEnable = 'True')
-         AND nv.MaNhanVien IS NOT NULL AND TRIM(nv.MaNhanVien) <> ''`,
+      `SELECT TRIM(nv.employee_code) AS employeeCode, nv.full_name AS fullName, pb.name AS department
+       FROM employees nv
+       LEFT JOIN departments pb ON pb.department_code = nv.department_code
+       WHERE COALESCE(nv.is_inactive, 0) = 0
+         AND (nv.is_enabled IS NULL OR nv.is_enabled = 'True')
+         AND nv.employee_code IS NOT NULL AND TRIM(nv.employee_code) <> ''`,
     );
     const [existing] = await this.pool.query<RowDataPacket[]>(
       `SELECT username, employeeCode FROM att_user_accounts`,

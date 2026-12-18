@@ -208,10 +208,10 @@ export class MobilePunchService {
       ],
     );
 
-    // 6. Ghi đồng thời vào bảng CheckInOut để tất cả bảng công ngày/tháng, giờ làm việc và Excel đều tự động tính
+    // 6. Ghi đồng thời vào bảng attendance_logs để tất cả bảng công ngày/tháng, giờ làm việc và Excel đều tự động tính
     try {
       await this.pool.execute(
-        `INSERT INTO CheckInOut (MaChamCong, NgayCham, GioCham, KieuCham, NguonCham, MaSoMay, TenMay)
+        `INSERT INTO attendance_logs (machine_user_id, punch_date, punch_time, punch_type, punch_source, device_number, device_name)
          VALUES (?, ?, ?, ?, 'APP', 999, 'App Mobile GPS')`,
         [
           dto.machineUserId,
@@ -251,11 +251,11 @@ export class MobilePunchService {
         p.id, p.machineUserId, p.employeeCode, p.punchTime, p.punchType,
         p.latitude, p.longitude, p.distanceMeters, p.locationCode, p.locationName,
         p.photoUrl, p.clientIp, p.deviceInfo, p.createdAt,
-        nv.TenNhanVien AS employeeName,
-        pb.TenPhongBan AS departmentName
+        nv.full_name AS employeeName,
+        pb.name AS departmentName
       FROM att_mobile_punches p
-      LEFT JOIN NHANVIEN nv ON nv.MaChamCong = p.machineUserId
-      LEFT JOIN PHONGBAN pb ON pb.MaPhongBan = nv.MaPhongBan
+      LEFT JOIN employees nv ON nv.machine_user_id = p.machineUserId
+      LEFT JOIN departments pb ON pb.department_code = nv.department_code
       WHERE 1=1
     `;
     const params: Array<string | number> = [];

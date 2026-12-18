@@ -172,25 +172,25 @@ export class AttendanceDailyExportService {
     const [employees] = await this.pool.execute<EmployeeRow[]>(
       `
         SELECT
-          nv.MaNhanVien,
-          nv.MaChamCong,
-          nv.TenNhanVien,
-          nv.TenChamCong,
-          nv.MaPhongBan,
-          pb.TenPhongBan
-        FROM NHANVIEN nv
-        LEFT JOIN PHONGBAN pb ON pb.MaPhongBan = nv.MaPhongBan
-        WHERE COALESCE(nv.NghiViecTamThoi, 0) = 0 AND COALESCE(nv.UserEnable, 'True') <> 'False'
-        ORDER BY pb.TenPhongBan, nv.MaNhanVien, nv.MaChamCong
+          nv.employee_code AS MaNhanVien,
+          nv.machine_user_id AS MaChamCong,
+          nv.full_name AS TenNhanVien,
+          nv.machine_name AS TenChamCong,
+          nv.department_code AS MaPhongBan,
+          pb.name AS TenPhongBan
+        FROM employees nv
+        LEFT JOIN departments pb ON pb.department_code = nv.department_code
+        WHERE COALESCE(nv.is_inactive, 0) = 0 AND COALESCE(nv.is_enabled, 'True') <> 'False'
+        ORDER BY pb.name, nv.employee_code, nv.machine_user_id
       `,
     );
 
     const [logs] = await this.pool.execute<CheckInOutRow[]>(
       `
-        SELECT MaChamCong, GioCham
-        FROM CheckInOut
-        WHERE GioCham >= ? AND GioCham < ?
-        ORDER BY MaChamCong, GioCham
+        SELECT machine_user_id AS MaChamCong, punch_time AS GioCham
+        FROM attendance_logs
+        WHERE punch_time >= ? AND punch_time < ?
+        ORDER BY machine_user_id, punch_time
       `,
       [`${date} 00:00:00.000`, `${this.addDays(date, 1)} 00:00:00.000`],
     );

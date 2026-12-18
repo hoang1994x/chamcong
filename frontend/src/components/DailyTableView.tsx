@@ -20,6 +20,15 @@ export type DailyAttendanceStatus =
   | 'confirmed'
   | 'work_confirm';
 
+export interface PendingRequestBadge {
+  requestId: number;
+  type: 'LEAVE' | 'OT' | 'WORK_CONFIRM' | 'MEAL_CUT';
+  label: string;
+  reason: string;
+  leaveType?: string;
+  pendingApprovers: string[];
+}
+
 export interface DailyAttendanceRecord {
   stt?: number;
   employeeCode: string;
@@ -40,6 +49,7 @@ export interface DailyAttendanceRecord {
   statusCode?: string;
   approvedOtHours?: number;
   requestNote?: string;
+  pendingRequests?: PendingRequestBadge[];
 }
 
 export interface DailyTableViewProps {
@@ -281,13 +291,29 @@ export default function DailyTableView({
                     </div>
                   </TableCell>
                   <TableCell className="px-4 py-3.5 whitespace-normal">
-                    {r.requestNote ? (
-                      <span className="text-[13px] font-medium text-foreground">
-                        {r.requestNote}
-                      </span>
-                    ) : (
-                      <span className="text-xs text-muted-foreground/70">--</span>
-                    )}
+                    <div className="flex flex-col gap-1">
+                      {r.requestNote ? (
+                        <span className="text-[13px] font-medium text-foreground">
+                          {r.requestNote}
+                        </span>
+                      ) : !r.pendingRequests?.length ? (
+                        <span className="text-xs text-muted-foreground/70">--</span>
+                      ) : null}
+                      {r.pendingRequests && r.pendingRequests.length > 0 && (
+                        <div className="flex flex-wrap gap-1">
+                          {r.pendingRequests.map((pr) => (
+                            <Badge
+                              key={pr.requestId}
+                              variant="outline"
+                              className="border-amber-300 bg-amber-50 px-1.5 py-0 text-[11px] font-semibold text-amber-800"
+                              title={`Đơn #${pr.requestId} đang chờ duyệt${pr.pendingApprovers?.length ? ` (${pr.pendingApprovers.join(', ')})` : ''}${pr.reason ? `: ${pr.reason}` : ''}`}
+                            >
+                              ⏳ Chờ duyệt: {pr.label} (#{pr.requestId})
+                            </Badge>
+                          ))}
+                        </div>
+                      )}
+                    </div>
                   </TableCell>
                   <TableCell className="px-4 py-3.5 text-center">
                     {r.punchCount > 0 ? (

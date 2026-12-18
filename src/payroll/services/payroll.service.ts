@@ -358,17 +358,17 @@ export class PayrollService implements OnModuleInit {
   async listEmployeeSalaries() {
     const [rows] = await this.pool.query<RowDataPacket[]>(`
       SELECT
-        nv.MaNhanVien as employeeCode,
-        nv.TenNhanVien as employeeName,
-        pb.TenPhongBan as departmentName,
-        nv.ChucVu as positionName,
-        COALESCE(s.luongCB, nv.LuongHopDong, nv.TienLuong, 0) as luongCB,
-        COALESCE(s.luongBH, s.luongP2, s.luongCB, nv.LuongHopDong, 0) as luongBH,
+        nv.employee_code as employeeCode,
+        nv.full_name as employeeName,
+        pb.name as departmentName,
+        nv.job_title as positionName,
+        COALESCE(s.luongCB, nv.contract_salary, nv.base_salary, 0) as luongCB,
+        COALESCE(s.luongBH, s.luongP2, s.luongCB, nv.contract_salary, 0) as luongBH,
         COALESCE(s.pcChiuThue, 0) as pcChiuThue,
         COALESCE(s.pcKhongThue, 0) as pcKhongThue,
         COALESCE(s.soNPT, 0) as soNPT,
         s.mst,
-        COALESCE(s.cccd, nv.CMND) as cccd,
+        COALESCE(s.cccd, nv.national_id) as cccd,
         s.stk,
         s.nganHang,
         s.gradeCode,
@@ -377,12 +377,12 @@ export class PayrollService implements OnModuleInit {
         COALESCE(s.competencyRate, 0) as competencyRate,
         s.competencyNote,
         COALESCE(s.luongP2, s.luongBH, 0) as luongP2
-      FROM NHANVIEN nv
-      LEFT JOIN PHONGBAN pb ON nv.MaPhongBan = pb.MaPhongBan
-      LEFT JOIN att_payroll_salaries s ON nv.MaNhanVien = s.employeeCode
+      FROM employees nv
+      LEFT JOIN departments pb ON nv.department_code = pb.department_code
+      LEFT JOIN att_payroll_salaries s ON nv.employee_code = s.employeeCode
       LEFT JOIN att_salary_grades g ON s.gradeCode = g.code
-      WHERE COALESCE(nv.NghiViecTamThoi, 0) = 0 AND COALESCE(nv.UserEnable, 'True') <> 'False'
-      ORDER BY pb.TenPhongBan, nv.TenNhanVien
+      WHERE COALESCE(nv.is_inactive, 0) = 0 AND COALESCE(nv.is_enabled, 'True') <> 'False'
+      ORDER BY pb.name, nv.full_name
     `);
     return rows;
   }
@@ -1030,14 +1030,14 @@ export class PayrollService implements OnModuleInit {
           const [empRows] =
             depts.length > 0
               ? await this.pool.query<RowDataPacket[]>(
-                  `SELECT nv.MaNhanVien FROM NHANVIEN nv
-                   LEFT JOIN PHONGBAN pb ON pb.MaPhongBan = nv.MaPhongBan
-                   WHERE (nv.DaNghiViec IS NULL OR nv.DaNghiViec = 0)
-                     AND pb.TenPhongBan IN (?)`,
+                  `SELECT nv.employee_code AS MaNhanVien FROM employees nv
+                   LEFT JOIN departments pb ON pb.department_code = nv.department_code
+                   WHERE COALESCE(nv.is_inactive, 0) = 0
+                     AND pb.name IN (?)`,
                   [depts],
                 )
               : await this.pool.query<RowDataPacket[]>(
-                  `SELECT MaNhanVien FROM NHANVIEN WHERE (DaNghiViec IS NULL OR DaNghiViec = 0)`,
+                  `SELECT employee_code AS MaNhanVien FROM employees WHERE COALESCE(is_inactive, 0) = 0`,
                 );
           const codes = empRows.map((r) => String(r.MaNhanVien || '').trim()).filter(Boolean);
           if (codes.length > 0) {
@@ -1298,17 +1298,17 @@ export class PayrollService implements OnModuleInit {
     const [birthdays] = await this.pool.query<RowDataPacket[]>(
       `
       SELECT 
-        nv.MaNhanVien as employeeCode, 
-        nv.TenNhanVien as employeeName, 
-        nv.ChucVu as positionName, 
-        pb.TenPhongBan as departmentName, 
-        DATE_FORMAT(nv.NgaySinh, '%d/%m/%Y') as birthDate,
-        DAY(nv.NgaySinh) as birthDay
-      FROM NHANVIEN nv
-      LEFT JOIN PHONGBAN pb ON nv.MaPhongBan = pb.MaPhongBan
-      WHERE nv.NgaySinh IS NOT NULL AND MONTH(nv.NgaySinh) = ?
-        AND COALESCE(nv.NghiViecTamThoi, 0) = 0 AND COALESCE(nv.UserEnable, 'True') <> 'False'
-      ORDER BY DAY(nv.NgaySinh) ASC
+        nv.employee_code as employeeCode, 
+        nv.full_name as employeeName, 
+        nv.job_title as positionName, 
+        pb.name as departmentName, 
+        DATE_FORMAT(nv.birth_date, '%d/%m/%Y') as birthDate,
+        DAY(nv.birth_date) as birthDay
+      FROM employees nv
+      LEFT JOIN departments pb ON nv.department_code = pb.department_code
+      WHERE nv.birth_date IS NOT NULL AND MONTH(nv.birth_date) = ?
+        AND COALESCE(nv.is_inactive, 0) = 0 AND COALESCE(nv.is_enabled, 'True') <> 'False'
+      ORDER BY DAY(nv.birth_date) ASC
     `,
       [monthNum],
     );
@@ -1391,7 +1391,7 @@ export class PayrollService implements OnModuleInit {
          pc.positionName,
          COUNT(pc.id) as competencyCount,
          SUM(pc.weight * pc.targetLevel) as totalTargetScore,
-         (SELECT COUNT(*) FROM NHANVIEN nv WHERE nv.ChucVu = pc.positionName) as employeeCount
+         (SELECT COUNT(*) FROM employees nv WHERE nv.job_title = pc.positionName) as employeeCount
        FROM att_position_competencies pc
        GROUP BY pc.positionCode, pc.positionName
        ORDER BY pc.positionName ASC`,
@@ -2002,19 +2002,19 @@ export class PayrollService implements OnModuleInit {
     // 1. Lấy danh sách nhân viên cần lập hồ sơ từ bảng NHANVIEN & att_payroll_salaries
     let salQuery = `
       SELECT 
-        nv.MaNhanVien as employeeCode,
-        nv.TenNhanVien as employeeName,
-        pb.TenPhongBan as departmentName,
-        nv.ChucVu as positionName,
+        nv.employee_code as employeeCode,
+        nv.full_name as employeeName,
+        pb.name as departmentName,
+        nv.job_title as positionName,
         s.gradeCode
-      FROM NHANVIEN nv
-      LEFT JOIN PHONGBAN pb ON nv.MaPhongBan = pb.MaPhongBan
-      LEFT JOIN att_payroll_salaries s ON nv.MaNhanVien = s.employeeCode
-      WHERE COALESCE(nv.NghiViecTamThoi, 0) = 0 AND COALESCE(nv.UserEnable, 'True') <> 'False'
+      FROM employees nv
+      LEFT JOIN departments pb ON nv.department_code = pb.department_code
+      LEFT JOIN att_payroll_salaries s ON nv.employee_code = s.employeeCode
+      WHERE COALESCE(nv.is_inactive, 0) = 0 AND COALESCE(nv.is_enabled, 'True') <> 'False'
     `;
     const salParams: any[] = [];
     if (departmentName) {
-      salQuery += ` AND pb.TenPhongBan = ?`;
+      salQuery += ` AND pb.name = ?`;
       salParams.push(departmentName);
     }
     const [allSalaries] = await this.pool.query<RowDataPacket[]>(salQuery, salParams);
@@ -2281,10 +2281,10 @@ export class PayrollService implements OnModuleInit {
   async listWorkers(department?: string) {
     let sql = `
       SELECT
-        nv.MaNhanVien as employeeCode,
-        nv.TenNhanVien as employeeName,
-        pb.TenPhongBan as departmentName,
-        nv.ChucVu as positionName,
+        nv.employee_code as employeeCode,
+        nv.full_name as employeeName,
+        pb.name as departmentName,
+        nv.job_title as positionName,
         COALESCE(s.isWorker, 0) as isWorker,
         COALESCE(s.skillGradeCode, 'BAC_1') as skillGradeCode,
         COALESCE(sg.name, 'Bậc 1/7') as skillGradeName,
@@ -2292,19 +2292,19 @@ export class PayrollService implements OnModuleInit {
         s.customPieceworkHourlyRate,
         COALESCE(dpr.baseHourlyRate, 35000) as departmentBaseHourlyRate,
         COALESCE(s.customPieceworkHourlyRate, dpr.baseHourlyRate, 35000) as effectiveHourlyRate
-      FROM NHANVIEN nv
-      LEFT JOIN PHONGBAN pb ON nv.MaPhongBan = pb.MaPhongBan
-      LEFT JOIN att_payroll_salaries s ON nv.MaNhanVien = s.employeeCode
+      FROM employees nv
+      LEFT JOIN departments pb ON nv.department_code = pb.department_code
+      LEFT JOIN att_payroll_salaries s ON nv.employee_code = s.employeeCode
       LEFT JOIN att_skill_grades sg ON s.skillGradeCode = sg.code
-      LEFT JOIN att_department_piecework_rates dpr ON pb.TenPhongBan = dpr.departmentName
-      WHERE COALESCE(nv.NghiViecTamThoi, 0) = 0 AND COALESCE(nv.UserEnable, 'True') <> 'False'
+      LEFT JOIN att_department_piecework_rates dpr ON pb.name = dpr.departmentName
+      WHERE COALESCE(nv.is_inactive, 0) = 0 AND COALESCE(nv.is_enabled, 'True') <> 'False'
     `;
     const params: any[] = [];
     if (department) {
-      sql += ` AND pb.TenPhongBan = ? `;
+      sql += ` AND pb.name = ? `;
       params.push(department);
     }
-    sql += ` ORDER BY pb.TenPhongBan ASC, nv.MaNhanVien ASC `;
+    sql += ` ORDER BY pb.name ASC, nv.employee_code ASC `;
     const [rows] = await this.pool.query<RowDataPacket[]>(sql, params);
     return rows.map((r) => ({
       ...r,
@@ -2319,10 +2319,10 @@ export class PayrollService implements OnModuleInit {
   async updateWorkerAssignment(dto: WorkerAssignmentDto, scopedDept?: string) {
     if (scopedDept) {
       const [empRows] = await this.pool.query<RowDataPacket[]>(
-        `SELECT pb.TenPhongBan AS deptName
-         FROM NHANVIEN nv
-         LEFT JOIN PHONGBAN pb ON nv.MaPhongBan = pb.MaPhongBan
-         WHERE nv.MaNhanVien = ?`,
+        `SELECT pb.name AS deptName
+         FROM employees nv
+         LEFT JOIN departments pb ON nv.department_code = pb.department_code
+         WHERE nv.employee_code = ?`,
         [dto.employeeCode],
       );
       const empDept = empRows[0]?.deptName || '';

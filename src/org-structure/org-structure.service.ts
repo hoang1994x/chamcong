@@ -257,11 +257,11 @@ export class OrgStructureService {
     const [assignRows] = await this.pool.query<RowDataPacket[]>(
       `SELECT ea.id, ea.employee_code, ea.user_id, ea.position_id, ea.org_unit_id,
               ea.assignment_type, ea.decision_number, ea.effective_from, ea.effective_to,
-              COALESCE(nv.TenNhanVien, ea.employee_code) AS employee_name,
+              COALESCE(nv.full_name, ea.employee_code) AS employee_name,
               nv.Email AS email,
               nv.avatar AS avatar
        FROM employee_assignments ea
-       LEFT JOIN nhanvien nv ON nv.id = ea.user_id OR nv.MaNhanVien = ea.employee_code
+       LEFT JOIN employees nv ON nv.id = ea.user_id OR nv.employee_code = ea.employee_code
        WHERE ea.is_active = 1
          AND (ea.effective_to IS NULL OR ea.effective_to >= CURDATE())`,
     );
@@ -644,7 +644,7 @@ export class OrgStructureService {
       if (!legacyCode) {
         const clean = String(unit.code || '').replace(/[^A-Za-z0-9]/g, '').toUpperCase().slice(0, 7);
         const [dup] = await this.pool.query<RowDataPacket[]>(
-          'SELECT MaCongTy FROM congty WHERE MaCongTy = ? LIMIT 1',
+          'SELECT company_code AS MaCongTy FROM companies WHERE company_code = ? LIMIT 1',
           [clean || `CT${String(unitId).padStart(5, '0')}`],
         );
         legacyCode =
@@ -658,8 +658,8 @@ export class OrgStructureService {
       }
       const shortTen = String(unit.name || '').trim().slice(0, 50);
       await this.pool.query(
-        `INSERT INTO congty (MaCongTy, TenCongTy) VALUES (?, ?)
-         ON DUPLICATE KEY UPDATE TenCongTy = VALUES(TenCongTy)`,
+        `INSERT INTO companies (company_code, name) VALUES (?, ?)
+         ON DUPLICATE KEY UPDATE name = VALUES(name)`,
         [legacyCode, shortTen],
       );
       return;
@@ -701,15 +701,15 @@ export class OrgStructureService {
       if (!legacyDeptCode && unit.unit_type === 'DEPARTMENT') {
         legacyDeptCode = `PB${String(unitId).padStart(5, '0')}`.slice(0, 7);
         const [exPb] = await this.pool.query<RowDataPacket[]>(
-          'SELECT MaPhongBan FROM phongban WHERE TenPhongBan = ? LIMIT 1',
+          'SELECT department_code AS MaPhongBan FROM departments WHERE name = ? LIMIT 1',
           [String(unit.name).trim()],
         );
         if (exPb[0]?.MaPhongBan) {
           legacyDeptCode = String(exPb[0].MaPhongBan).trim();
         } else {
           await this.pool.query(
-            `INSERT INTO phongban (MaPhongBan, MaCongTy, TenPhongBan) VALUES (?, ?, ?)
-             ON DUPLICATE KEY UPDATE MaCongTy = VALUES(MaCongTy), TenPhongBan = VALUES(TenPhongBan)`,
+            `INSERT INTO departments (department_code, company_code, name) VALUES (?, ?, ?)
+             ON DUPLICATE KEY UPDATE company_code = VALUES(company_code), name = VALUES(name)`,
             [legacyDeptCode, companyCode, String(unit.name).trim()],
           );
         }
@@ -721,12 +721,12 @@ export class OrgStructureService {
 
       if (legacyDeptCode) {
         await this.pool.query(
-          'UPDATE phongban SET MaCongTy = COALESCE(?, MaCongTy), TenPhongBan = ? WHERE MaPhongBan = ?',
+          'UPDATE departments SET company_code = COALESCE(?, company_code), name = ? WHERE department_code = ?',
           [companyCode, String(unit.name).trim(), legacyDeptCode],
         );
         if (companyCode) {
           await this.pool.query(
-            'UPDATE nhanvien SET MaCongTy = ? WHERE MaPhongBan = ?',
+            'UPDATE employees SET company_code = ? WHERE department_code = ?',
             [companyCode, legacyDeptCode],
           );
         }
@@ -1151,11 +1151,11 @@ export class OrgStructureService {
       const [assignRows] = await this.pool.query<RowDataPacket[]>(
         `SELECT ea.id, ea.employee_code, ea.user_id, ea.position_id,
                 ea.assignment_type, ea.decision_number, ea.effective_from, ea.effective_to,
-                COALESCE(nv.TenNhanVien, ea.employee_code) AS employee_name,
+                COALESCE(nv.full_name, ea.employee_code) AS employee_name,
                 nv.Email AS email,
                 nv.avatar AS avatar
          FROM employee_assignments ea
-         LEFT JOIN nhanvien nv ON nv.id = ea.user_id OR nv.MaNhanVien = ea.employee_code
+         LEFT JOIN employees nv ON nv.id = ea.user_id OR nv.employee_code = ea.employee_code
          WHERE ea.position_id IN (?)
            AND ea.is_active = 1
            AND (ea.effective_to IS NULL OR ea.effective_to >= CURDATE())`,
@@ -1973,7 +1973,7 @@ export class OrgStructureService {
     const whereSql = conds.length > 0 ? `WHERE ${conds.join(' AND ')}` : '';
     const [rows] = await this.pool.query<RowDataPacket[]>(
       `SELECT ea.*,
-              COALESCE(nv.TenNhanVien, ea.employee_code) AS employee_name,
+              COALESCE(nv.full_name, ea.employee_code) AS employee_name,
               nv.Email AS email,
               p.code AS position_code,
               p.title AS position_title,
@@ -1990,7 +1990,7 @@ export class OrgStructureService {
        INNER JOIN org_positions p ON p.id = ea.position_id
        INNER JOIN org_job_levels jl ON jl.id = p.job_level_id
        INNER JOIN org_units u ON u.id = ea.org_unit_id
-       LEFT JOIN nhanvien nv ON nv.id = ea.user_id
+       LEFT JOIN employees nv ON nv.id = ea.user_id
        ${whereSql}
        ORDER BY jl.rank_order DESC, FIELD(ea.assignment_type, 'PRIMARY', 'ACTING', 'CONCURRENT', 'SECONDMENT'), ea.effective_from DESC`,
       params,
@@ -2045,13 +2045,13 @@ export class OrgStructureService {
     let empRow: RowDataPacket | null = null;
     if (dto.userId != null) {
       const [rows] = await this.pool.query<RowDataPacket[]>(
-        'SELECT id, MaNhanVien, TenNhanVien FROM nhanvien WHERE id = ? LIMIT 1',
+        'SELECT id, employee_code AS MaNhanVien, full_name AS TenNhanVien FROM employees WHERE id = ? LIMIT 1',
         [Number(dto.userId)],
       );
       empRow = rows[0] || null;
     } else if (dto.employeeCode) {
       const [rows] = await this.pool.query<RowDataPacket[]>(
-        'SELECT id, MaNhanVien, TenNhanVien FROM nhanvien WHERE MaNhanVien = ? LIMIT 1',
+        'SELECT id, employee_code AS MaNhanVien, full_name AS TenNhanVien FROM employees WHERE employee_code = ? LIMIT 1',
         [String(dto.employeeCode).trim()],
       );
       empRow = rows[0] || null;
@@ -2133,15 +2133,15 @@ export class OrgStructureService {
       : '';
     const [rows] = await this.pool.query<RowDataPacket[]>(
       `SELECT d.*,
-              nv1.MaNhanVien AS delegator_code,
-              COALESCE(nv1.TenNhanVien, CONCAT('User #', d.delegator_user_id)) AS delegator_name,
-              nv2.MaNhanVien AS delegate_code,
-              COALESCE(nv2.TenNhanVien, CONCAT('User #', d.delegate_user_id)) AS delegate_name,
+              nv1.employee_code AS delegator_code,
+              COALESCE(nv1.full_name, CONCAT('User #', d.delegator_user_id)) AS delegator_name,
+              nv2.employee_code AS delegate_code,
+              COALESCE(nv2.full_name, CONCAT('User #', d.delegate_user_id)) AS delegate_name,
               p.code AS position_code,
               p.title AS position_title
        FROM org_delegations d
-       LEFT JOIN nhanvien nv1 ON nv1.id = d.delegator_user_id
-       LEFT JOIN nhanvien nv2 ON nv2.id = d.delegate_user_id
+       LEFT JOIN employees nv1 ON nv1.id = d.delegator_user_id
+       LEFT JOIN employees nv2 ON nv2.id = d.delegate_user_id
        LEFT JOIN org_positions p ON p.id = d.position_id
        ${whereSql}
        ORDER BY d.start_at DESC`,
@@ -2209,10 +2209,10 @@ export class OrgStructureService {
   ): Promise<{ userId: number; employeeCode: string | null; employeeName: string; reason: string | null } | null> {
     const [rows] = await this.pool.query<RowDataPacket[]>(
       `SELECT d.delegate_user_id, d.position_id, d.request_type_ids, d.reason,
-              nv.MaNhanVien AS delegate_code,
-              COALESCE(nv.TenNhanVien, CONCAT('User #', d.delegate_user_id)) AS delegate_name
+              nv.employee_code AS delegate_code,
+              COALESCE(nv.full_name, CONCAT('User #', d.delegate_user_id)) AS delegate_name
        FROM org_delegations d
-       LEFT JOIN nhanvien nv ON nv.id = d.delegate_user_id
+       LEFT JOIN employees nv ON nv.id = d.delegate_user_id
        WHERE d.delegator_user_id = ?
          AND d.is_active = 1
          AND d.start_at <= NOW()
@@ -2262,8 +2262,8 @@ export class OrgStructureService {
     const isNumeric = typeof userIdOrCode === 'number' || /^\d+$/.test(String(userIdOrCode).trim());
     const [empRows] = await this.pool.query<RowDataPacket[]>(
       isNumeric
-        ? 'SELECT id, MaNhanVien, TenNhanVien FROM nhanvien WHERE id = ? OR MaNhanVien = ? LIMIT 1'
-        : 'SELECT id, MaNhanVien, TenNhanVien FROM nhanvien WHERE MaNhanVien = ? LIMIT 1',
+        ? 'SELECT id, employee_code AS MaNhanVien, full_name AS TenNhanVien FROM employees WHERE id = ? OR employee_code = ? LIMIT 1'
+        : 'SELECT id, employee_code AS MaNhanVien, full_name AS TenNhanVien FROM employees WHERE employee_code = ? LIMIT 1',
       isNumeric ? [Number(userIdOrCode), String(userIdOrCode).trim()] : [String(userIdOrCode).trim()],
     );
     if (empRows.length === 0) {
@@ -2307,14 +2307,14 @@ export class OrgStructureService {
       `SELECT p.id AS position_id, p.title AS position_title, p.reports_to_position_id,
               p.financial_approval_limit, jl.rank_order,
               ea.user_id, ea.employee_code,
-              COALESCE(nv.TenNhanVien, ea.employee_code) AS employee_name
+              COALESCE(nv.full_name, ea.employee_code) AS employee_name
        FROM org_positions p
        INNER JOIN org_job_levels jl ON jl.id = p.job_level_id
        LEFT JOIN employee_assignments ea
          ON ea.position_id = p.id
          AND ea.is_active = 1
          AND (ea.effective_to IS NULL OR ea.effective_to >= CURDATE())
-       LEFT JOIN nhanvien nv ON nv.id = ea.user_id
+       LEFT JOIN employees nv ON nv.id = ea.user_id
        WHERE p.id = ? AND p.is_active = 1
        ORDER BY FIELD(ea.assignment_type, 'PRIMARY', 'ACTING', 'CONCURRENT', 'SECONDMENT'), ea.id ASC
        LIMIT 1`,
@@ -2735,7 +2735,7 @@ export class OrgStructureService {
         case 'SPECIFIC_USER': {
           if (step.user_id) {
             const [uRows] = await this.pool.query<RowDataPacket[]>(
-              'SELECT id, MaNhanVien, TenNhanVien, ChucVu FROM nhanvien WHERE id = ? LIMIT 1',
+              'SELECT id, employee_code AS MaNhanVien, full_name AS TenNhanVien, job_title AS ChucVu FROM employees WHERE id = ? LIMIT 1',
               [Number(step.user_id)],
             );
             const u = uRows[0];

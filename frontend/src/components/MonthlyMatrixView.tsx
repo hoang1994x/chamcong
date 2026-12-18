@@ -44,6 +44,15 @@ export type MonthlyDayStatus =
   | 'confirmed'
   | 'work_confirm';
 
+export interface PendingRequestBadge {
+  requestId: number;
+  type: 'LEAVE' | 'OT' | 'WORK_CONFIRM' | 'MEAL_CUT';
+  label: string;
+  reason: string;
+  leaveType?: string;
+  pendingApprovers: string[];
+}
+
 export interface MonthlyEmployeeDaySummary {
   status: MonthlyDayStatus | (string & {});
   date?: string;
@@ -53,6 +62,7 @@ export interface MonthlyEmployeeDaySummary {
   punchCount: number;
   punchTimes: string[];
   workHours?: number;
+  pendingRequests?: PendingRequestBadge[];
   workHoursFormatted?: string;
   approvedOtHours?: number;
   requestNote?: string;
@@ -121,6 +131,15 @@ function buildDayTooltip(
   }
   if (ds.attendanceError) {
     tooltip += ` | ⚠ ${ds.attendanceError}`;
+  }
+  if (ds.pendingRequests && ds.pendingRequests.length > 0) {
+    const pText = ds.pendingRequests
+      .map(
+        (pr) =>
+          `⏳ Chờ duyệt ${pr.label} (#${pr.requestId}${pr.pendingApprovers?.length ? ` - chờ ${pr.pendingApprovers.join(', ')}` : ''}${pr.reason ? `: ${pr.reason}` : ''})`,
+      )
+      .join(' ; ');
+    tooltip += ` | ${pText}`;
   }
   return tooltip;
 }
@@ -234,6 +253,10 @@ export default function MonthlyMatrixView({
               CN
             </Badge>
             Chủ nhật
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="inline-block size-2.5 rounded-full bg-amber-500 ring-2 ring-amber-200" />
+            Có đơn chờ duyệt
           </span>
           <Button
             type="button"
@@ -369,10 +392,12 @@ export default function MonthlyMatrixView({
 
                     const tooltip = buildDayTooltip(d, ds);
 
+                    const hasPending = Boolean(ds.pendingRequests && ds.pendingRequests.length > 0);
+
                     return (
                       <td
                         key={d.day}
-                        className={`matrix-day-cell ${cellClass}`}
+                        className={`matrix-day-cell relative ${cellClass}`}
                         title={tooltip}
                         onClick={() => {
                           if (ds.punchCount > 0) {
@@ -381,6 +406,12 @@ export default function MonthlyMatrixView({
                         }}
                       >
                         {ds.code}
+                        {hasPending && (
+                          <span
+                            className="pointer-events-none absolute top-0.5 right-0.5 size-2 rounded-full bg-amber-500 ring-1 ring-white"
+                            aria-label="Có đơn đang chờ duyệt"
+                          />
+                        )}
                       </td>
                     );
                   })}

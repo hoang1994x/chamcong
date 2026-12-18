@@ -110,8 +110,8 @@ export class NotificationsService {
     if (!userId && employeeCode) {
       try {
         const [rows] = await this.pool.query<RowDataPacket[]>(
-          `SELECT id, MaNhanVien AS employee_code FROM nhanvien
-           WHERE MaNhanVien COLLATE utf8mb4_unicode_ci = ? COLLATE utf8mb4_unicode_ci
+          `SELECT id, employee_code FROM employees
+           WHERE employee_code COLLATE utf8mb4_unicode_ci = ? COLLATE utf8mb4_unicode_ci
            LIMIT 1`,
           [employeeCode],
         );
@@ -127,7 +127,7 @@ export class NotificationsService {
     } else if (userId && !employeeCode) {
       try {
         const [rows] = await this.pool.query<RowDataPacket[]>(
-          'SELECT MaNhanVien AS employee_code FROM nhanvien WHERE id = ? LIMIT 1',
+          'SELECT employee_code FROM employees WHERE id = ? LIMIT 1',
           [userId],
         );
         if (rows[0]?.employee_code) {
@@ -171,10 +171,10 @@ export class NotificationsService {
            n.endpoint,
            n.is_read,
            n.created_at,
-           nv.TenNhanVien AS sender_name,
+           nv.full_name AS sender_name,
            nv.avatar AS sender_avatar
          FROM notifications n
-         LEFT JOIN nhanvien nv ON nv.id = n.from_user_id
+         LEFT JOIN employees nv ON nv.id = n.from_user_id
          WHERE ${conds.join(' OR ')}
          ORDER BY n.created_at DESC, n.id DESC
          LIMIT 100`,
@@ -268,7 +268,7 @@ export class NotificationsService {
     const userIdByCode = new Map<string, number>();
     try {
       const [uRows] = await this.pool.query<RowDataPacket[]>(
-        `SELECT id, MaNhanVien AS employee_code FROM nhanvien WHERE MaNhanVien IN (?)`,
+        `SELECT id, employee_code FROM employees WHERE employee_code IN (?)`,
         [cleanCodes],
       );
       for (const r of uRows) {

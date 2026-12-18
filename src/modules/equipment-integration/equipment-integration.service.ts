@@ -151,9 +151,9 @@ export class EquipmentIntegrationService {
       const clean = String(requesterCode).trim();
       const noZero = clean.replace(/^0+/, '') || '0';
       const [uRows] = await this.pool.query<RowDataPacket[]>(
-        `SELECT id FROM nhanvien
-         WHERE MaNhanVien COLLATE utf8mb4_unicode_ci = ? COLLATE utf8mb4_unicode_ci
-            OR TRIM(LEADING '0' FROM MaNhanVien) = ?
+        `SELECT id FROM employees
+         WHERE employee_code COLLATE utf8mb4_unicode_ci = ? COLLATE utf8mb4_unicode_ci
+            OR TRIM(LEADING '0' FROM employee_code) = ?
          LIMIT 1`,
         [clean, noZero],
       );
@@ -161,9 +161,9 @@ export class EquipmentIntegrationService {
     }
     if (fallbackUserId) return fallbackUserId;
 
-    // Fallback về user đầu tiên trong bảng nhanvien (tránh fail khi test)
+    // Fallback về user đầu tiên trong bảng employees (tránh fail khi test)
     const [anyUser] = await this.pool.query<RowDataPacket[]>(
-      'SELECT id FROM nhanvien ORDER BY id ASC LIMIT 1',
+      'SELECT id FROM employees ORDER BY id ASC LIMIT 1',
     );
     if (anyUser[0]?.id) return Number(anyUser[0].id);
     throw new BadRequestException(
@@ -267,9 +267,9 @@ export class EquipmentIntegrationService {
          r.form_data,
          rt.path AS type_path,
          rt.name AS type_name,
-         nv.MaNhanVien AS requester_code,
-         nv.TenNhanVien AS requester_name,
-         pb.TenPhongBan AS requester_department,
+         nv.employee_code AS requester_code,
+         nv.full_name AS requester_name,
+         pb.name AS requester_department,
          rs.isCanceled,
          rs.isBlocked,
          epl.pr_code,
@@ -279,8 +279,8 @@ export class EquipmentIntegrationService {
          epl.handover_json
        FROM requests r
        INNER JOIN requesttypes rt ON rt.id = r.requestType_id
-       LEFT JOIN nhanvien nv ON nv.id = r.requestor_id
-       LEFT JOIN phongban pb ON pb.MaPhongBan = nv.MaPhongBan
+       LEFT JOIN employees nv ON nv.id = r.requestor_id
+       LEFT JOIN departments pb ON pb.department_code = nv.department_code
        LEFT JOIN request_statuses rs ON rs.request_id = r.id
        LEFT JOIN equipment_purchase_links epl ON epl.request_id = r.id
        WHERE r.id = ?
@@ -293,9 +293,9 @@ export class EquipmentIntegrationService {
 
     const [apprRows] = await this.pool.query<RowDataPacket[]>(
       `SELECT ra.step, ra.status, ra.approved_at, ra.note,
-              nv.id AS user_id, nv.TenNhanVien AS approver_name, nv.MaNhanVien AS approver_code
+              nv.id AS user_id, nv.full_name AS approver_name, nv.employee_code AS approver_code
        FROM request_approvers ra
-       LEFT JOIN nhanvien nv ON nv.id = ra.user_id
+       LEFT JOIN employees nv ON nv.id = ra.user_id
        WHERE ra.request_id = ?
        ORDER BY ra.step ASC, ra.id ASC`,
       [requestId],
@@ -507,9 +507,9 @@ export class EquipmentIntegrationService {
     const r = reqRows[0];
     const [apprRows] = await this.pool.query<RowDataPacket[]>(
       `SELECT ra.step, ra.status, ra.approved_at, ra.note,
-              nv.id AS user_id, nv.TenNhanVien AS approver_name, nv.MaNhanVien AS approver_code
+              nv.id AS user_id, nv.full_name AS approver_name, nv.employee_code AS approver_code
        FROM request_approvers ra
-       LEFT JOIN nhanvien nv ON nv.id = ra.user_id
+       LEFT JOIN employees nv ON nv.id = ra.user_id
        WHERE ra.request_id = ?
        ORDER BY ra.step ASC, ra.id ASC`,
       [requestId],

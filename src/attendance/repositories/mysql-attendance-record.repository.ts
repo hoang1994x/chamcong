@@ -137,8 +137,8 @@ export class MySqlAttendanceRecordRepository
 
       const [result] = await this.pool.execute<ResultSetHeader>(
         `
-          INSERT IGNORE INTO CheckInOut
-            (MaChamCong, NgayCham, GioCham, KieuCham, NguonCham, MaSoMay, TenMay)
+          INSERT IGNORE INTO attendance_logs
+            (machine_user_id, punch_date, punch_time, punch_type, punch_source, device_number, device_name)
           VALUES ${placeholders}
         `,
         params,
@@ -164,29 +164,29 @@ export class MySqlAttendanceRecordRepository
     const [rows] = await this.pool.execute<AttendanceQueryRow[]>(
       `
         SELECT
-          COALESCE(NULLIF(TRIM(nv.MaNhanVien), ''), CAST(cio.MaChamCong AS CHAR)) AS employeeCode,
-          nv.TenNhanVien AS employeeName,
-          pb.TenPhongBan AS departmentName,
-          m.DiaChiIP AS deviceIp,
-          COALESCE(NULLIF(TRIM(cio.TenMay), ''), NULLIF(TRIM(m.TenMCC), ''), 'Ronald Jack 9300 Pro') AS deviceName,
-          CAST(cio.MaChamCong AS CHAR) AS machineUserId,
-          COALESCE(cio.KieuCham, 'unknown') AS state,
-          cio.GioCham AS recordedAt,
+          COALESCE(NULLIF(TRIM(nv.employee_code), ''), CAST(cio.machine_user_id AS CHAR)) AS employeeCode,
+          nv.full_name AS employeeName,
+          pb.name AS departmentName,
+          m.ip_address AS deviceIp,
+          COALESCE(NULLIF(TRIM(cio.device_name), ''), NULLIF(TRIM(m.name), ''), 'Ronald Jack 9300 Pro') AS deviceName,
+          CAST(cio.machine_user_id AS CHAR) AS machineUserId,
+          COALESCE(cio.punch_type, 'unknown') AS state,
+          cio.punch_time AS recordedAt,
           CONCAT(
-            COALESCE(m.DiaChiIP, ''),
+            COALESCE(m.ip_address, ''),
             '|',
-            cio.MaChamCong,
+            cio.machine_user_id,
             '|',
-            cio.GioCham,
+            cio.punch_time,
             '|',
-            COALESCE(cio.KieuCham, 'unknown')
+            COALESCE(cio.punch_type, 'unknown')
           ) AS uniqueKey
-        FROM CheckInOut cio
-        LEFT JOIN NHANVIEN nv ON nv.MaChamCong = cio.MaChamCong
-        LEFT JOIN PHONGBAN pb ON pb.MaPhongBan = nv.MaPhongBan
-        LEFT JOIN MAYCHAMCONG m ON m.IDMCC = cio.MaSoMay
+        FROM attendance_logs cio
+        LEFT JOIN employees nv ON nv.machine_user_id = cio.machine_user_id
+        LEFT JOIN departments pb ON pb.department_code = nv.department_code
+        LEFT JOIN attendance_devices m ON m.device_id = cio.device_number
         ${whereSql}
-        ORDER BY cio.GioCham DESC, cio.ID DESC
+        ORDER BY cio.punch_time DESC, cio.id DESC
         LIMIT ${limit} OFFSET ${offset}
       `,
       params,
@@ -214,9 +214,9 @@ export class MySqlAttendanceRecordRepository
     const [rows] = await this.pool.execute<AttendanceCountRow[]>(
       `
         SELECT COUNT(*) AS total
-        FROM CheckInOut cio
-        LEFT JOIN NHANVIEN nv ON nv.MaChamCong = cio.MaChamCong
-        LEFT JOIN MAYCHAMCONG m ON m.IDMCC = cio.MaSoMay
+        FROM attendance_logs cio
+        LEFT JOIN employees nv ON nv.machine_user_id = cio.machine_user_id
+        LEFT JOIN attendance_devices m ON m.device_id = cio.device_number
         ${whereSql}
       `,
       params,
@@ -235,7 +235,7 @@ export class MySqlAttendanceRecordRepository
 
   private async initialize() {
     const [rows] = await this.pool.execute<RowDataPacket[]>(
-      "SHOW INDEX FROM CheckInOut WHERE Key_name = 'uq_CheckInOut_sync'",
+      "SHOW INDEX FROM attendance_logs WHERE Key_name = 'uq_CheckInOut_sync'",
     );
 
     if (rows.length > 0) {
@@ -244,8 +244,8 @@ export class MySqlAttendanceRecordRepository
 
     try {
       await this.pool.execute(`
-        ALTER TABLE CheckInOut
-        ADD UNIQUE KEY uq_CheckInOut_sync (MaChamCong, GioCham, KieuCham, MaSoMay)
+        ALTER TABLE attendance_logs
+        ADD UNIQUE KEY uq_CheckInOut_sync (machine_user_id, punch_time, punch_type, device_number)
       `);
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
@@ -260,9 +260,9 @@ export class MySqlAttendanceRecordRepository
     if (device?.ip) {
       const [rows] = await this.pool.execute<MachineMetadataRow[]>(
         `
-          SELECT IDMCC, TenMCC, DiaChiIP
-          FROM MAYCHAMCONG
-          WHERE DiaChiIP = ?
+          SELECT device_id AS IDMCC, name AS TenMCC, ip_address AS DiaChiIP
+          FROM attendance_devices
+          WHERE ip_address = ?
           LIMIT 1
         `,
         [device.ip],
@@ -294,9 +294,9 @@ export class MySqlAttendanceRecordRepository
     const placeholders = uniqueEmployeeIds.map(() => '?').join(', ');
     const [rows] = await this.pool.execute<EmployeeIdRow[]>(
       `
-        SELECT MaChamCong
-        FROM NHANVIEN
-        WHERE MaChamCong IN (${placeholders})
+        SELECT machine_user_id AS MaChamCong
+        FROM employees
+        WHERE machine_user_id IN (${placeholders})
       `,
       uniqueEmployeeIds,
     );
@@ -333,13 +333,13 @@ export class MySqlAttendanceRecordRepository
 
     if (query.employeeCode) {
       conditions.push(
-        '(nv.MaNhanVien = ? OR CAST(cio.MaChamCong AS CHAR) = ?)',
+        '(nv.employee_code = ? OR CAST(cio.machine_user_id AS CHAR) = ?)',
       );
       params.push(query.employeeCode, query.employeeCode);
     }
 
     if (query.deviceIp) {
-      conditions.push('m.DiaChiIP = ?');
+      conditions.push('m.ip_address = ?');
       params.push(query.deviceIp);
     }
 
@@ -347,7 +347,7 @@ export class MySqlAttendanceRecordRepository
       const fromDateTime = formatMySqlDateTime(query.from);
 
       if (fromDateTime) {
-        conditions.push('cio.GioCham >= ?');
+        conditions.push('cio.punch_time >= ?');
         params.push(fromDateTime);
       }
     }
@@ -356,7 +356,7 @@ export class MySqlAttendanceRecordRepository
       const toDateTime = formatMySqlDateTime(query.to);
 
       if (toDateTime) {
-        conditions.push('cio.GioCham <= ?');
+        conditions.push('cio.punch_time <= ?');
         params.push(toDateTime);
       }
     }
