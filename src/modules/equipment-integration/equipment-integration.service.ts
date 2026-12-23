@@ -943,4 +943,243 @@ export class EquipmentIntegrationService {
       this.logger.warn(`[CMMS Webhook Reject/Cancel Error] #${requestId}: ${err?.message}`);
     }
   }
+
+  /**
+   * Lấy danh sách nhân sự đang trực ca tại ngày & giờ cụ thể (dùng cho CMMS nhắc bật/tắt hệ thống phụ trợ).
+   * Thứ tự ưu tiên ca: att_daily_shift_plans -> att_shift_assignments (EMPLOYEE -> DEPARTMENT).
+   */
+  async getOnDutyStaff(params: {
+    date?: string;
+    time?: string;
+    department?: string;
+  }) {
+    const nowVn = new Date(Date.now() + 7 * 60 * 60 * 1000);
+    const defaultDate = nowVn.toISOString().slice(0, 10);
+    const defaultTime = `${String(nowVn.getUTCHours()).padStart(2, '0')}:${String(nowVn.getUTCMinutes()).padStart(2, '0')}`;
+
+    const targetDate =
+      params.date && /^\d{4}-\d{2}-\d{2}$/.test(params.date.trim())
+        ? params.date.trim()
+        : defaultDate;
+    const targetTime =
+      params.time && /^\d{1,2}:\d{2}$/.test(params.time.trim())
+        ? params.time
+            .trim()
+            .split(':')
+            .map((p) => p.padStart(2, '0'))
+            .join(':')
+        : defaultTime;
+    const departmentKeyword = (params.department || 'Cơ Điện').trim();
+
+    const toMinutes = (hhmm?: string | null): number | null => {
+      if (!hhmm) return null;
+      const m = String(hhmm).trim().match(/^(\d{1,2}):(\d{2})/);
+      if (!m) return null;
+      return parseInt(m[1], 10) * 60 + parseInt(m[2], 10);
+    };
+
+    const targetMin = toMinutes(targetTime) ?? 0;
+
+    // 1. Lấy danh sách nhân viên thuộc bộ phận (và các nhân viên có lịch hỗ trợ bộ phận đó)
+    const likePattern = `%${departmentKeyword}%`;
+    const [empRows] = await this.pool.query<RowDataPacket[]>(
+      `SELECT nv.employee_code AS employeeCode,
+              nv.full_name AS fullName,
+              nv.email AS email,
+              nv.department_code AS departmentCode,
+              COALESCE(pb.name, nv.department_code) AS departmentName
+       FROM employees nv
+       LEFT JOIN departments pb ON nv.department_code = pb.department_code
+       WHERE (nv.status IS NULL OR UPPER(nv.status) NOT IN ('INACTIVE', 'RESIGNED', 'BANNED', '0'))
+         AND (
+           pb.name LIKE ?
+           OR nv.department_code LIKE ?
+         )
+       ORDER BY nv.full_name ASC`,
+      [likePattern, likePattern],
+    );
+
+    if (empRows.length === 0) {
+      return {
+        date: targetDate,
+        time: targetTime,
+        department: departmentKeyword,
+        total: 0,
+        staff: [],
+      };
+    }
+
+    // 2. Lấy danh mục ca, kế hoạch ca ngày targetDate, ngày hôm trước (cho ca đêm), và phân ca định kỳ
+    const prevDateObj = new Date(`${targetDate}T00:00:00Z`);
+    prevDateObj.setUTCDate(prevDateObj.getUTCDate() - 1);
+    const prevDate = prevDateObj.toISOString().slice(0, 10);
+
+    const [shiftRows] = await this.pool.query<RowDataPacket[]>(
+      `SELECT id, code, name, startTime, endTime, isActive FROM att_work_shifts`,
+    );
+    const shiftById = new Map<number, any>(shiftRows.map((s) => [Number(s.id), s]));
+
+    const [planRows] = await this.pool.query<RowDataPacket[]>(
+      `SELECT DATE_FORMAT(workDate, '%Y-%m-%d') AS workDate,
+              employeeCode, shiftType, shiftId, customStartTime, customEndTime
+       FROM att_daily_shift_plans
+       WHERE workDate IN (?, ?)`,
+      [targetDate, prevDate],
+    );
+
+    const planTodayMap = new Map<string, any>();
+    const planPrevMap = new Map<string, any>();
+    for (const p of planRows) {
+      const code = String(p.employeeCode || '').trim();
+      if (p.workDate === targetDate) planTodayMap.set(code, p);
+      else if (p.workDate === prevDate) planPrevMap.set(code, p);
+    }
+
+    const [assignRows] = await this.pool.query<RowDataPacket[]>(
+      `SELECT targetType, targetCode, shiftId,
+              DATE_FORMAT(effectiveFrom, '%Y-%m-%d') AS effectiveFrom,
+              DATE_FORMAT(effectiveTo, '%Y-%m-%d') AS effectiveTo
+       FROM att_shift_assignments
+       WHERE effectiveFrom <= ?
+         AND (effectiveTo IS NULL OR effectiveTo >= ?)
+       ORDER BY effectiveFrom DESC`,
+      [targetDate, targetDate],
+    );
+
+    const empAssignMap = new Map<string, any>();
+    const deptAssignMap = new Map<string, any>();
+    for (const a of assignRows) {
+      const code = String(a.targetCode || '').trim();
+      if (a.targetType === 'EMPLOYEE' && !empAssignMap.has(code)) {
+        empAssignMap.set(code, a);
+      } else if (a.targetType === 'DEPARTMENT' && !deptAssignMap.has(code)) {
+        deptAssignMap.set(code, a);
+      }
+    }
+
+    const matchesSameDayShift = (startMin: number, endMin: number, checkMin: number): boolean => {
+      // Nới biên 15 phút trước/sau ca để bắt đúng mốc nhắc -10p hoặc +5p sát đầu/cuối ca
+      const margin = 15;
+      if (endMin >= startMin) {
+        return checkMin >= startMin - margin && checkMin <= endMin + margin;
+      }
+      // Ca đêm bắt đầu hôm nay và kéo qua 00:00 (VD: 22:00 -> 06:00)
+      return checkMin >= startMin - margin;
+    };
+
+    const matchesOvernightFromPrevDay = (startMin: number, endMin: number, checkMin: number): boolean => {
+      if (endMin >= startMin) return false;
+      const margin = 15;
+      return checkMin <= endMin + margin;
+    };
+
+    const resolveShiftForPlan = (
+      plan: any,
+      empCode: string,
+      deptCode: string,
+    ): {
+      shiftCode: string;
+      shiftName: string;
+      startTime: string;
+      endTime: string;
+      source: 'DAILY_PLAN' | 'ASSIGNMENT';
+    } | null => {
+      if (plan) {
+        if (plan.shiftType === 'OFF') return null;
+        if (plan.shiftType === 'FLEXIBLE' && plan.customStartTime && plan.customEndTime) {
+          return {
+            shiftCode: 'FLEX',
+            shiftName: `Ca linh hoạt (${plan.customStartTime} - ${plan.customEndTime})`,
+            startTime: String(plan.customStartTime),
+            endTime: String(plan.customEndTime),
+            source: 'DAILY_PLAN',
+          };
+        }
+        const s = plan.shiftId ? shiftById.get(Number(plan.shiftId)) : null;
+        if (s) {
+          return {
+            shiftCode: String(s.code),
+            shiftName: `${s.name} (${s.startTime} - ${s.endTime})`,
+            startTime: String(s.startTime),
+            endTime: String(s.endTime),
+            source: 'DAILY_PLAN',
+          };
+        }
+      }
+
+      const assign = empAssignMap.get(empCode) || deptAssignMap.get(deptCode);
+      if (assign) {
+        const s = shiftById.get(Number(assign.shiftId));
+        if (s) {
+          return {
+            shiftCode: String(s.code),
+            shiftName: `${s.name} (${s.startTime} - ${s.endTime})`,
+            startTime: String(s.startTime),
+            endTime: String(s.endTime),
+            source: 'ASSIGNMENT',
+          };
+        }
+      }
+
+      return null;
+    };
+
+    const onDuty: Array<{
+      employeeCode: string;
+      fullName: string;
+      email: string | null;
+      departmentName: string;
+      shiftCode: string;
+      shiftName: string;
+      startTime: string;
+      endTime: string;
+      source: 'DAILY_PLAN' | 'ASSIGNMENT';
+    }> = [];
+
+    for (const emp of empRows) {
+      const empCode = String(emp.employeeCode || '').trim();
+      const deptCode = String(emp.departmentCode || '').trim();
+
+      // Kiểm tra ca của ngày targetDate
+      const todayShift = resolveShiftForPlan(planTodayMap.get(empCode), empCode, deptCode);
+      if (todayShift) {
+        const sMin = toMinutes(todayShift.startTime);
+        const eMin = toMinutes(todayShift.endTime);
+        if (sMin !== null && eMin !== null && matchesSameDayShift(sMin, eMin, targetMin)) {
+          onDuty.push({
+            employeeCode: empCode,
+            fullName: String(emp.fullName || empCode),
+            email: emp.email ? String(emp.email).trim() : null,
+            departmentName: String(emp.departmentName || departmentKeyword),
+            ...todayShift,
+          });
+          continue;
+        }
+      }
+
+      // Kiểm tra ca đêm từ ngày hôm trước kéo sang sáng targetDate
+      const prevShift = resolveShiftForPlan(planPrevMap.get(empCode), empCode, deptCode);
+      if (prevShift) {
+        const sMin = toMinutes(prevShift.startTime);
+        const eMin = toMinutes(prevShift.endTime);
+        if (sMin !== null && eMin !== null && matchesOvernightFromPrevDay(sMin, eMin, targetMin)) {
+          onDuty.push({
+            employeeCode: empCode,
+            fullName: String(emp.fullName || empCode),
+            email: emp.email ? String(emp.email).trim() : null,
+            departmentName: String(emp.departmentName || departmentKeyword),
+            ...prevShift,
+          });
+        }
+      }
+    }
+
+    return {
+      date: targetDate,
+      time: targetTime,
+      department: departmentKeyword,
+      total: onDuty.length,
+      staff: onDuty,
+    };
+  }
 }

@@ -94,4 +94,22 @@ export class EquipmentIntegrationController {
   getLinkedChain(@Param('requestId', ParseIntPipe) requestId: number) {
     return this.integrationService.getLinkedChain(requestId);
   }
+
+  @Get('on-duty-staff')
+  @ApiOperation({
+    summary:
+      'CMMS lấy danh sách nhân sự đang trực ca tại ngày & giờ cụ thể (phục vụ nhắc lịch bật/tắt hệ thống phụ trợ)',
+  })
+  @ApiQuery({ name: 'date', required: false, example: '2026-12-23' })
+  @ApiQuery({ name: 'time', required: false, example: '06:00' })
+  @ApiQuery({ name: 'department', required: false, example: 'Cơ Điện' })
+  getOnDutyStaff(
+    @Headers('x-integration-key') integrationKey?: string,
+    @Query('date') date?: string,
+    @Query('time') time?: string,
+    @Query('department') department?: string,
+  ) {
+    this.integrationService.verifyIntegrationKey(integrationKey);
+    return this.integrationService.getOnDutyStaff({ date, time, department });
+  }
 }
