@@ -12,14 +12,18 @@ import { JwtAuthGuard } from './jwt-auth.guard';
     AttendanceAuthModule,
     JwtModule.registerAsync({
       imports: [ConfigModule],
-      useFactory: (configService: ConfigService) => ({
-        secret:
-          configService.get<string>('jwt.secret') ||
-          'default_secret_dkrequest_key',
-        signOptions: {
-          expiresIn: (configService.get<string>('jwt.expiresIn') || '100h') as any,
-        },
-      }),
+      useFactory: (configService: ConfigService) => {
+        const secret = configService.get<string>('jwt.secret');
+        if (!secret) {
+          throw new Error('JWT secret is not configured.');
+        }
+        return {
+          secret,
+          signOptions: {
+            expiresIn: (configService.get<string>('jwt.expiresIn') || '100h') as any,
+          },
+        };
+      },
       inject: [ConfigService],
     }),
   ],

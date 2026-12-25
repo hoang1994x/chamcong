@@ -1,3 +1,4 @@
+import { timingSafeEqual } from 'node:crypto';
 import {
   BadRequestException,
   Inject,
@@ -90,10 +91,7 @@ export class EquipmentIntegrationService {
   constructor(@Inject(MYSQL_POOL) private readonly pool: Pool) {}
 
   getSharedSecret(): string {
-    return (
-      process.env.EQUIPMENT_INTEGRATION_SECRET?.trim() ||
-      'dkpharma_req_cmms_sync_2026'
-    );
+    return process.env.EQUIPMENT_INTEGRATION_SECRET?.trim() || '';
   }
 
   getCmmsBaseUrl(): string {
@@ -110,7 +108,21 @@ export class EquipmentIntegrationService {
 
   verifyIntegrationKey(key?: string) {
     const expected = this.getSharedSecret();
-    if (!key || String(key).trim() !== expected) {
+    if (!expected) {
+      this.logger.error(
+        'EQUIPMENT_INTEGRATION_SECRET is not configured; rejecting integration request.',
+      );
+      throw new UnauthorizedException(
+        'Integration secret is not configured on server.',
+      );
+    }
+    const provided = String(key || '').trim();
+    const expectedBuf = Buffer.from(expected, 'utf8');
+    const providedBuf = Buffer.from(provided, 'utf8');
+    if (
+      providedBuf.length !== expectedBuf.length ||
+      !timingSafeEqual(providedBuf, expectedBuf)
+    ) {
       throw new UnauthorizedException('Invalid x-integration-key header.');
     }
   }
@@ -646,17 +658,24 @@ export class EquipmentIntegrationService {
       if (reqType === 'ADVANCE') {
         await conn.query(
           `INSERT INTO advance_money_requests
-             (request_id, amount, reason, created_at, updated_at)
-           VALUES (?, ?, ?, NOW(), NOW())`,
-          [newReqId, amount, requestName],
-        ).catch(() => {});
+             (request_id, user_id, amount, reason, created_at, updated_at)
+           VALUES (?, ?, ?, ?, NOW(), NOW())`,
+          [newReqId, requestorId, amount, requestName],
+        );
       } else {
         await conn.query(
           `INSERT INTO payment_request
-             (request_id, total_amount, content, beneficiary, created_at, updated_at)
-           VALUES (?, ?, ?, ?, NOW(), NOW())`,
-          [newReqId, amount, requestName, dto.vendorName || null],
-        ).catch(() => {});
+             (request_id, user_id, payment_type, amount, payment_content, pay_to, beneficiary_name, created_at, updated_at)
+           VALUES (?, ?, 'invoice', ?, ?, ?, ?, NOW(), NOW())`,
+          [
+            newReqId,
+            requestorId,
+            amount,
+            requestName,
+            dto.vendorName || null,
+            dto.vendorName || null,
+          ],
+        );
       }
 
       const nextCmmsStatus = reqType === 'PAYMENT' ? 'PAYMENT_REQUESTED' : 'ADVANCE_REQUESTED';
@@ -990,7 +1009,9 @@ export class EquipmentIntegrationService {
               COALESCE(pb.name, nv.department_code) AS departmentName
        FROM employees nv
        LEFT JOIN departments pb ON nv.department_code = pb.department_code
-       WHERE (nv.status IS NULL OR UPPER(nv.status) NOT IN ('INACTIVE', 'RESIGNED', 'BANNED', '0'))
+       WHERE COALESCE(nv.is_inactive, 0) = 0
+         AND COALESCE(nv.is_enabled, 'True') <> 'False'
+         AND nv.deleted_at IS NULL
          AND (
            pb.name LIKE ?
            OR nv.department_code LIKE ?

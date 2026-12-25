@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import * as fs from 'fs';
 import * as path from 'path';
 import csvParser from 'csv-parser';
@@ -68,7 +69,7 @@ async function runSeed() {
             email: u.email,
             phoneNumber: u.phoneNumber || null,
             password:
-              u.password || process.env.DEFAULT_USER_PASSWORD || '123456@',
+              u.password || process.env.DEFAULT_USER_PASSWORD || randomBytes(24).toString('hex'),
             sex: u.sex || 'Nam',
             avatar: u.avatar || null,
             createAt: u.createAt ? new Date(u.createAt) : new Date(),

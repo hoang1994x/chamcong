@@ -1,3 +1,4 @@
+import { timingSafeEqual } from 'node:crypto';
 import {
   Controller,
   Post,
@@ -18,7 +19,6 @@ import {
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { RbacGuard } from '../rbac/rbac.guard';
 import { RequirePermissions } from '../rbac/rbac.decorators';
-
 import { Logger } from '@nestjs/common';
 const moduleLogger = new Logger('SyncController');
 
@@ -28,19 +28,19 @@ export class SyncController {
   constructor(private readonly syncService: SyncService) {}
 
   private verifyWebhookSecret(headers: any) {
-    const secret = headers['x-sync-secret'] || headers['x-api-key'];
-    const expectedSecret =
-      process.env.SYNC_SECRET_KEY || 'dkpharma_sync_secret_key_2026';
-    if (
-      process.env.NODE_ENV === 'production' &&
-      (!process.env.SYNC_SECRET_KEY ||
-        process.env.SYNC_SECRET_KEY.includes('default'))
-    ) {
-      moduleLogger.warn(
-        '⚠️ [Security Warning] SYNC_SECRET_KEY is not configured securely for production!',
+    const secret = String(headers['x-sync-secret'] || headers['x-api-key'] || '').trim();
+    const expectedSecret = (process.env.SYNC_SECRET_KEY || '').trim();
+    if (!expectedSecret) {
+      moduleLogger.error(
+        'SYNC_SECRET_KEY is not configured; rejecting webhook request.',
+      );
+      throw new UnauthorizedException(
+        'Khóa bí mật Webhook (SYNC_SECRET_KEY) chưa được cấu hình trên server',
       );
     }
-    if (!secret || secret !== expectedSecret) {
+    const a = Buffer.from(secret, 'utf8');
+    const b = Buffer.from(expectedSecret, 'utf8');
+    if (a.length !== b.length || !timingSafeEqual(a, b)) {
       throw new UnauthorizedException(
         'Khóa bí mật Webhook (x-sync-secret) không hợp lệ',
       );

@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import {
   Injectable,
   UnauthorizedException,
@@ -162,7 +163,9 @@ export class AuthService {
     const safeEmail = rawUsername.includes('@')
       ? rawUsername.toLowerCase()
       : `${(empCode || rawUsername).toLowerCase()}@${domain}`;
-    const defaultPwd = this.configService.get<string>('defaultUserPassword') || '123456@';
+    const defaultPwd =
+      this.configService.get<string>('defaultUserPassword') ||
+      randomBytes(24).toString('hex');
     const hashedPassword = await bcrypt.hash(defaultPwd, 10);
 
     return this.prisma.users.create({

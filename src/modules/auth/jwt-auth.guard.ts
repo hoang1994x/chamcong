@@ -37,9 +37,10 @@ export class JwtAuthGuard implements CanActivate {
     }
 
     try {
-      const secret =
-        this.configService.get<string>('jwt.secret') ||
-        'default_secret_dkrequest_key';
+      const secret = this.configService.get<string>('jwt.secret');
+      if (!secret) {
+        throw new UnauthorizedException({ error: 'Server auth secret is not configured' });
+      }
       const decoded = this.jwtService.verify(token, { secret });
 
       // Gán vào req tương thích với cả phong cách NestJS và Express cũ

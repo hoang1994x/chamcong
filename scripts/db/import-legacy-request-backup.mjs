@@ -302,15 +302,15 @@ async function main() {
       });
     }
 
-    // Build user mapping: backup.users (313) -> dkpharma_db.nhanvien
+    // Build user mapping: backup.users (313) -> dkpharma_db.employees
     const bkUsersEntry = dumpTables.get('users');
     if (!bkUsersEntry) throw new Error('Backup SQL missing `users` table');
     const bkUsers = bkUsersEntry.rows.map(r => rowToObj(bkUsersEntry.cols, r));
 
     const [nvRows] = await conn.query(
-      'SELECT id, MaNhanVien, TenNhanVien, Email, MaChamCong, department, NghiViecTamThoi, UserEnable FROM nhanvien'
+      'SELECT id, employee_code AS MaNhanVien, full_name AS TenNhanVien, email AS Email, machine_user_id AS MaChamCong, department, is_inactive AS NghiViecTamThoi, is_enabled AS UserEnable FROM employees'
     );
-    const [pbRows] = await conn.query('SELECT MaPhongBan, MaCongTy, TenPhongBan FROM phongban');
+    const [pbRows] = await conn.query('SELECT department_code AS MaPhongBan, company_code AS MaCongTy, name AS TenPhongBan FROM departments');
     const pbByName = new Map(pbRows.map(p => [p.TenPhongBan, p]));
 
     const nvByCode = new Map();
@@ -489,10 +489,10 @@ async function main() {
       const deletedAt = u.deleted_at || new Date().toISOString().slice(0, 19).replace('T', ' ');
 
       const [res] = await conn.query(
-        `INSERT INTO nhanvien
-          (MaNhanVien, TenNhanVien, MaChamCong, TenChamCong, Email, DienThoaiLienHe,
-           ChucVu, MaCongTy, MaPhongBan, department, NghiViecTamThoi, UserEnable,
-           GhiChu, createAt, updateAt, deleted_at)
+        `INSERT INTO employees
+          (employee_code, full_name, machine_user_id, machine_name, email, phone,
+           job_title, company_code, department_code, department, is_inactive, is_enabled,
+           notes, created_at, updated_at, deleted_at)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 0, ?, ?, ?, ?)`,
         [
           maNV,

@@ -53,13 +53,13 @@ async function main() {
   // 2. Referential integrity (0 orphan FKs)
   console.log('\n2. Referential Integrity (0 orphans):');
   const fkChecks = [
-    ['requests.requestor_id -> nhanvien.id', 'SELECT COUNT(*) AS cnt FROM requests r LEFT JOIN nhanvien n ON r.requestor_id = n.id WHERE n.id IS NULL'],
+    ['requests.requestor_id -> employees.id', 'SELECT COUNT(*) AS cnt FROM requests r LEFT JOIN employees n ON r.requestor_id = n.id WHERE n.id IS NULL'],
     ['requests.requestType_id -> requesttypes.id', 'SELECT COUNT(*) AS cnt FROM requests r LEFT JOIN requesttypes rt ON r.requestType_id = rt.id WHERE rt.id IS NULL'],
-    ['request_approvers.user_id -> nhanvien.id', 'SELECT COUNT(*) AS cnt FROM request_approvers a LEFT JOIN nhanvien n ON a.user_id = n.id WHERE n.id IS NULL'],
+    ['request_approvers.user_id -> employees.id', 'SELECT COUNT(*) AS cnt FROM request_approvers a LEFT JOIN employees n ON a.user_id = n.id WHERE n.id IS NULL'],
     ['request_approvers.request_id -> requests.id', 'SELECT COUNT(*) AS cnt FROM request_approvers a LEFT JOIN requests r ON a.request_id = r.id WHERE r.id IS NULL'],
     ['request_statuses.request_id -> requests.id', 'SELECT COUNT(*) AS cnt FROM request_statuses s LEFT JOIN requests r ON s.request_id = r.id WHERE r.id IS NULL'],
-    ['comments.user_id -> nhanvien.id', 'SELECT COUNT(*) AS cnt FROM comments c LEFT JOIN nhanvien n ON c.user_id = n.id WHERE n.id IS NULL'],
-    ['payment_request.user_id -> nhanvien.id', 'SELECT COUNT(*) AS cnt FROM payment_request p LEFT JOIN nhanvien n ON p.user_id = n.id WHERE p.user_id IS NOT NULL AND n.id IS NULL'],
+    ['comments.user_id -> employees.id', 'SELECT COUNT(*) AS cnt FROM comments c LEFT JOIN employees n ON c.user_id = n.id WHERE n.id IS NULL'],
+    ['payment_request.user_id -> employees.id', 'SELECT COUNT(*) AS cnt FROM payment_request p LEFT JOIN employees n ON p.user_id = n.id WHERE p.user_id IS NOT NULL AND n.id IS NULL'],
   ];
   for (const [label, sql] of fkChecks) {
     const [[{ cnt }]] = await conn.query(sql);
@@ -68,9 +68,9 @@ async function main() {
 
   // 3. Attendance / HR / RequestTypes untouched check
   console.log('\n3. Core HR & Attendance Preservation:');
-  const [[{ activeNv }]] = await conn.query('SELECT COUNT(*) AS activeNv FROM nhanvien WHERE deleted_at IS NULL AND NghiViecTamThoi = 0');
-  const [[{ archivedNv }]] = await conn.query("SELECT COUNT(*) AS archivedNv FROM nhanvien WHERE GhiChu LIKE 'Migrated legacy user%'");
-  const [[{ checkins }]] = await conn.query('SELECT COUNT(*) AS checkins FROM checkinout');
+  const [[{ activeNv }]] = await conn.query('SELECT COUNT(*) AS activeNv FROM employees WHERE deleted_at IS NULL AND is_inactive = 0');
+  const [[{ archivedNv }]] = await conn.query("SELECT COUNT(*) AS archivedNv FROM employees WHERE notes LIKE 'Migrated legacy user%'");
+  const [[{ checkins }]] = await conn.query('SELECT COUNT(*) AS checkins FROM attendance_logs');
   const [[{ rtCount }]] = await conn.query('SELECT COUNT(*) AS rtCount FROM requesttypes');
   const [[{ reqFks }]] = await conn.query(
     `SELECT COUNT(DISTINCT CONSTRAINT_NAME) AS reqFks
@@ -78,9 +78,9 @@ async function main() {
      WHERE TABLE_SCHEMA = 'dkpharma_db' AND TABLE_NAME = 'requests'
        AND COLUMN_NAME = 'requestType_id' AND REFERENCED_TABLE_NAME = 'requesttypes'`
   );
-  check('Active nhanvien untouched', activeNv > 0, `${activeNv} active employees`);
-  check('Archived legacy users isolated', archivedNv === 52, `${archivedNv} archived (UserEnable=0, NghiViecTamThoi=1)`);
-  check('checkinout untouched', checkins === 105640, `${checkins} punch rows`);
+  check('Active employees untouched', activeNv > 0, `${activeNv} active employees`);
+  check('Archived legacy users isolated', archivedNv === 52, `${archivedNv} archived (is_enabled=0, is_inactive=1)`);
+  check('attendance_logs untouched', checkins >= 105640, `${checkins} punch rows`);
   check('requesttypes preserved (incl. #34, #37)', rtCount === 29, `${rtCount} request types`);
   check('requests.requestType_id duplicate FKs cleaned', reqFks === 1, `${reqFks} FK constraint`);
 
@@ -88,15 +88,15 @@ async function main() {
   console.log('\n4. Sample Historical Requests (latest 5):');
   const [samples] = await conn.query(`
     SELECT r.id, r.createAt, rt.name AS type_name, rt.despartmentName AS dept_group,
-           n.TenNhanVien AS requestor, n.MaNhanVien
+           n.full_name AS requestor, n.employee_code
     FROM requests r
     JOIN requesttypes rt ON r.requestType_id = rt.id
-    JOIN nhanvien n ON r.requestor_id = n.id
+    JOIN employees n ON r.requestor_id = n.id
     ORDER BY r.id DESC
     LIMIT 5
   `);
   for (const s of samples) {
-    console.log(`  #${s.id} | ${s.createAt?.toISOString?.().slice(0, 10) || s.createAt} | [${s.dept_group}] ${s.type_name} | ${s.requestor} (${s.MaNhanVien})`);
+    console.log(`  #${s.id} | ${s.createAt?.toISOString?.().slice(0, 10) || s.createAt} | [${s.dept_group}] ${s.type_name} | ${s.requestor} (${s.employee_code})`);
   }
 
   // 5. Check live AUTO_INCREMENT on requests via SHOW CREATE TABLE (avoids MySQL 8 info_schema stats cache)

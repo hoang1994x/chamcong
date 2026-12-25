@@ -130,8 +130,8 @@ export class AttendanceAuthGuard implements CanActivate {
           this.configService.get<string>('jwt.secret') ||
           process.env.JWT_SECRET ||
           process.env.SECRET_KEY ||
-          'default_secret_dkrequest_key';
-        try {
+          '';
+        if (jwtSecret) try {
           const decoded = jwt.verify(token, jwtSecret) as Record<string, any>;
           if (decoded && (decoded.id || decoded.username || decoded.employee_code)) {
             const empCode = String(decoded.employee_code || decoded.username || decoded.id || '');

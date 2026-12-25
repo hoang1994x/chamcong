@@ -1,10 +1,17 @@
+import { randomBytes } from 'node:crypto';
+
+const ephemeralDevJwtSecret = randomBytes(32).toString('hex');
+
 export default () => {
   const isProd = process.env.NODE_ENV === 'production';
-  const jwtSecret = process.env.JWT_SECRET || process.env.SECRET_KEY;
-  if (isProd && (!jwtSecret || jwtSecret.includes('default_secret'))) {
-    console.warn(
-      '⚠️ [Security Warning] JWT_SECRET is not configured securely for production! Please set JWT_SECRET in .env.',
+  const jwtSecret = (process.env.JWT_SECRET || process.env.SECRET_KEY || '').trim();
+  if (isProd && (!jwtSecret || jwtSecret.length < 16 || jwtSecret.includes('default_secret'))) {
+    throw new Error(
+      'FATAL: JWT_SECRET must be set (>= 16 chars, non-default) in production.',
     );
+  }
+  if (isProd && !process.env.SYNC_SECRET_KEY?.trim()) {
+    throw new Error('FATAL: SYNC_SECRET_KEY must be set in production.');
   }
 
   return {
@@ -13,7 +20,7 @@ export default () => {
     appUrl: process.env.APP_URL || 'http://localhost:3002',
     defaultEmailDomain: process.env.DEFAULT_EMAIL_DOMAIN || 'dkpharma.io.vn',
     defaultDepartment: process.env.DEFAULT_DEPARTMENT || 'Tổ chức ',
-    defaultUserPassword: process.env.DEFAULT_USER_PASSWORD || '123456@',
+    defaultUserPassword: process.env.DEFAULT_USER_PASSWORD?.trim() || '',
     database: {
       host: process.env.DB_HOST || process.env.MYSQL_HOST || '127.0.0.1',
       port: parseInt(process.env.DB_PORT || process.env.MYSQL_PORT || '3306', 10),
@@ -30,7 +37,7 @@ export default () => {
       database: process.env.DB_NAME || process.env.MYSQL_DATABASE || 'dkpharma_db',
     },
     jwt: {
-      secret: jwtSecret || 'default_secret_dkrequest_key',
+      secret: jwtSecret || ephemeralDevJwtSecret,
       expiresIn:
         process.env.JWT_EXPIRES_IN || process.env.TOKEN_TIME_LIFE || '100h',
       refreshExpiresIn:
