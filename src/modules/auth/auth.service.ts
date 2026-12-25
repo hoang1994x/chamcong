@@ -181,6 +181,28 @@ export class AuthService {
     });
   }
 
+  async exchangeHrmProfileToRequestSession(hrmProfile: any) {
+    const identifier = String(
+      hrmProfile?.employeeCode ||
+        hrmProfile?.username ||
+        hrmProfile?.email ||
+        hrmProfile?.employeeName ||
+        '',
+    ).trim();
+    if (!identifier) {
+      throw new UnauthorizedException('Không xác định được tài khoản từ phiên đăng nhập.');
+    }
+    const user = await this.findOrSyncUserFromHrm(hrmProfile, identifier);
+    const loginRes = await this.login(user);
+    return {
+      valid: true,
+      token: loginRes.token,
+      accessToken: loginRes.token,
+      refreshToken: loginRes.refreshToken,
+      userInfo: loginRes.userInfo,
+    };
+  }
+
   async login(user: any) {
     const safePosition = user.position || 'Nhân viên';
     const payload = {

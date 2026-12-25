@@ -1458,7 +1458,6 @@ export default function EmployeesPage() {
     <div className="flex min-w-0 flex-col gap-4">
       <PageHeader
         title="Hồ sơ nhân viên và tổ chức"
-        subtitle="Hồ sơ nhân sự chi tiết (Thông tin cá nhân, Công việc, Lương & Phụ cấp, Mã máy chấm công) — tự động ẩn nhân sự Đã nghỉ việc khỏi bảng công/lương"
         actions={
           <div className="flex flex-wrap gap-2">
             <Button type="button" variant="outline" onClick={handleExportExcel}>

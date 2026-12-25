@@ -41,7 +41,6 @@ export default function AboutPage() {
     <div className="flex min-w-0 flex-col gap-4">
       <PageHeader
         title="Giới thiệu hệ thống"
-        subtitle="Hệ thống Chấm công Trực tiếp & Đồng bộ Dữ liệu Nội bộ - DK Pharma"
       />
 
       <Card className="max-w-[800px] gap-5 leading-relaxed">

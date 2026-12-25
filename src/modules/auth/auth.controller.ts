@@ -137,9 +137,12 @@ export class AuthController {
       password,
     );
     const loginRes = await this.authService.login(user);
-    if (user?._hrmAccessToken) {
-      const cookieOpts = this.buildCookieOptions(req);
-      res.cookie('dk_access_token', user._hrmAccessToken, cookieOpts);
+    // Luôn set HttpOnly Cookie dùng chung để chuyển sang Chấm công không phải đăng nhập lại
+    const cookieOpts = this.buildCookieOptions(req);
+    const sharedToken = user?._hrmAccessToken || loginRes.token;
+    if (sharedToken) {
+      res.cookie('dk_access_token', sharedToken, cookieOpts);
+      res.cookie('access_token', sharedToken, cookieOpts);
     }
     return loginRes;
   }
@@ -206,14 +209,40 @@ export class AuthController {
   @ApiBearerAuth('JWT-auth')
   @Get(['checktoken', 'checktoken/'])
   async checkToken(
+    @Req() req: HttpRequestLike,
     @Query('token') queryToken?: string,
     @Headers('authorization') authHeader?: string,
   ) {
     let token = queryToken;
     if (!token && authHeader && authHeader.startsWith('Bearer ')) {
-      token = authHeader.substring(7);
+      token = authHeader.substring(7).trim();
     }
-    return this.authService.checkToken(token);
+    if (!token) {
+      token = extractToken(req);
+    }
+
+    // 1. Thử xác thực bằng JWT nội bộ (DK Request)
+    if (token) {
+      try {
+        const res = await this.authService.checkToken(token);
+        return {
+          ...res,
+          token,
+          accessToken: token,
+        };
+      } catch {
+        // Có thể là HRM JWT từ phiên Chấm công -> fallback sang bước 2
+      }
+    }
+
+    // 2. Fallback SSO từ phiên Chấm công / HRM Cookie (dk_access_token)
+    const cookieHeader =
+      typeof req.headers.cookie === 'string' ? req.headers.cookie : undefined;
+    const hrmProfile = await this.attendanceAuthService.getMeFromHrmOrToken(
+      token,
+      cookieHeader,
+    );
+    return this.authService.exchangeHrmProfileToRequestSession(hrmProfile);
   }
 
   @ApiOperation({ summary: 'Đăng nhập một lần (SSO) từ HRM qua POST (DK Request)' })
@@ -243,7 +272,16 @@ export class AuthController {
   @ApiOperation({ summary: 'Đăng xuất tài khoản và thu hồi Refresh Token (DK Request)' })
   @Delete(['logout', 'logout/'])
   @HttpCode(HttpStatus.OK)
-  async logoutRequest(@Body() body: any) {
+  async logoutRequest(
+    @Body() body: any,
+    @Res({ passthrough: true }) res: HttpResponseLike,
+  ) {
+    const domain =
+      this.configService.get<string>('COOKIE_DOMAIN')?.trim() || undefined;
+    const clearOpts = { path: '/', ...(domain ? { domain } : {}) };
+    for (const name of COOKIE_NAMES) {
+      res.clearCookie(name, clearOpts);
+    }
     const id = body?.id || body?.user_id;
     return this.authService.logout(id);
   }

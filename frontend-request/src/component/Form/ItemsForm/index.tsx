@@ -83,7 +83,7 @@ function ItemsForm({ initialValues, onClose, type }: any) {
                 {type === 'edit' ? 'CHỈNH SỬA' : 'THÊM'} HÀNG HÓA
             </h2>
 
-            <div className="grid items-center gap-2 sm:grid-cols-[120px_minmax(0,1fr)]">
+            <div className="grid items-center gap-2 sm:grid-cols-[160px_minmax(0,1fr)]">
                 <Label htmlFor={`${baseId}-product_code`} className="text-sm">
                     Mã Hàng
                 </Label>
@@ -98,7 +98,7 @@ function ItemsForm({ initialValues, onClose, type }: any) {
                 />
             </div>
 
-            <div className="grid items-center gap-2 sm:grid-cols-[120px_minmax(0,1fr)]">
+            <div className="grid items-center gap-2 sm:grid-cols-[160px_minmax(0,1fr)]">
                 <Label htmlFor={`${baseId}-product_name`} className="text-sm">
                     Tên hàng
                 </Label>
@@ -112,7 +112,7 @@ function ItemsForm({ initialValues, onClose, type }: any) {
                 />
             </div>
 
-            <div className="grid items-center gap-2 sm:grid-cols-[120px_minmax(0,1fr)]">
+            <div className="grid items-center gap-2 sm:grid-cols-[160px_minmax(0,1fr)]">
                 <Label htmlFor={`${baseId}-unit`} className="text-sm">
                     Đơn vị tính
                 </Label>

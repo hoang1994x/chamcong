@@ -254,7 +254,6 @@ export default function AnnualTaxReportPage() {
     <div className="flex min-w-0 flex-col gap-4">
       <PageHeader
         title={`Báo cáo quyết toán thuế TNCN & Bảo hiểm năm ${year}`}
-        subtitle="Tổng hợp trích nộp bảo hiểm bắt buộc theo 12 tháng & Quyết toán thuế thu nhập cá nhân theo từng người lao động"
       />
 
       {/* KPI năm */}

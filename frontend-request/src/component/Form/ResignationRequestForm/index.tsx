@@ -59,7 +59,7 @@ function ResignationRequestForm() {
                 const value = resignationRequest[field.name] || '';
 
                 return (
-                    <div key={field.name} className="grid min-w-0 items-start gap-2 sm:grid-cols-[150px_minmax(0,1fr)]">
+                    <div key={field.name} className="grid min-w-0 items-start gap-2 sm:grid-cols-[160px_minmax(0,1fr)]">
                         <Label htmlFor={inputId} className="text-sm leading-snug sm:min-h-9">
                             {field.label}
                         </Label>

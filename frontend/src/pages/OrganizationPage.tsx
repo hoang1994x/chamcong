@@ -85,7 +85,6 @@ export default function OrganizationPage() {
     <div className="space-y-4">
       <PageHeader
         title="Cơ cấu Tổ chức & Phê duyệt (HRMS VIP)"
-        subtitle="Quản trị cây Công ty → Chi nhánh / Nhà máy → Khối → Phòng → Mảng → Tổ / Nhóm, tuyến báo cáo trực tiếp, kiêm nhiệm và mô phỏng luồng duyệt Request."
         actions={
           <Button variant="outline" size="sm" onClick={() => void loadAll()} disabled={loading}>
             <RefreshCw className={`size-4 mr-1.5 ${loading ? 'animate-spin' : ''}`} />

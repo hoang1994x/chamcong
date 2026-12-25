@@ -110,7 +110,7 @@ function RecruitmentForm() {
     const computerSkills = getFieldOptions('computer_skill', ['Không yêu cầu', 'Tin học cơ bản', 'Lập trình']);
 
     const recruitment = requestFormData?.recruitment_request || {};
-    const rowClassName = 'grid min-w-0 items-start gap-2 sm:grid-cols-[150px_minmax(0,1fr)]';
+    const rowClassName = 'grid min-w-0 items-start gap-2 sm:grid-cols-[160px_minmax(0,1fr)]';
     const labelClassName = 'text-sm leading-snug sm:min-h-9';
 
     const renderSelectRow = (name: string, label: string, options: string[]) => {

@@ -81,7 +81,7 @@ function DynamicFormRenderer({
                         Đề xuất này chưa cấu hình các trường nhập động trong CSDL. Vui lòng nhập mô tả chi tiết ở ô nội dung bên dưới.
                     </p>
                 </div>
-                <div className="grid items-start gap-2 sm:grid-cols-[140px_minmax(0,1fr)]">
+                <div className="grid items-start gap-2 sm:grid-cols-[160px_minmax(0,1fr)]">
                     <Label htmlFor={contentId} className="text-sm sm:pt-2">
                         Nội dung chi tiết: (*)
                     </Label>
@@ -133,7 +133,7 @@ function DynamicFormRenderer({
                             : String(fieldValue);
 
                     return (
-                        <div key={fieldName} className="grid items-start gap-2 sm:grid-cols-[140px_minmax(0,1fr)]">
+                        <div key={fieldName} className="grid items-start gap-2 sm:grid-cols-[160px_minmax(0,1fr)]">
                             <Label htmlFor={inputId} className="text-sm sm:min-h-9">
                                 {labelText}
                             </Label>
@@ -178,7 +178,7 @@ function DynamicFormRenderer({
 
                 if (fieldType === 'textarea') {
                     return (
-                        <div key={fieldName} className="grid items-start gap-2 sm:grid-cols-[140px_minmax(0,1fr)]">
+                        <div key={fieldName} className="grid items-start gap-2 sm:grid-cols-[160px_minmax(0,1fr)]">
                             <Label htmlFor={inputId} className="text-sm sm:pt-2">
                                 {labelText}
                             </Label>
@@ -205,7 +205,7 @@ function DynamicFormRenderer({
 
                 if (fieldType === 'datetime' || fieldType === 'datetime-local') {
                     return (
-                        <div key={fieldName} className="grid items-start gap-2 sm:grid-cols-[140px_minmax(0,1fr)]">
+                        <div key={fieldName} className="grid items-start gap-2 sm:grid-cols-[160px_minmax(0,1fr)]">
                             <Label className="text-sm sm:min-h-9">{labelText}</Label>
                             <DateTimeInput
                                 name={fieldName}
@@ -219,7 +219,7 @@ function DynamicFormRenderer({
                 }
 
                 return (
-                    <div key={fieldName} className="grid items-start gap-2 sm:grid-cols-[140px_minmax(0,1fr)]">
+                    <div key={fieldName} className="grid items-start gap-2 sm:grid-cols-[160px_minmax(0,1fr)]">
                         <Label htmlFor={inputId} className="text-sm sm:min-h-9">
                             {labelText}
                         </Label>

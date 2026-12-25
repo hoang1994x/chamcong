@@ -56,7 +56,6 @@ export default function AccountsPage() {
     <div className="flex min-w-0 flex-col gap-4">
       <PageHeader
         title="Tài khoản & Phân quyền"
-        subtitle="Quản lý tài khoản đăng nhập và gán vai trò truy cập ứng dụng chấm công"
       />
 
       <Alert className="border-warning/30 border-l-4 border-l-warning bg-warning-soft text-foreground">

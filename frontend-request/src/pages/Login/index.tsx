@@ -23,31 +23,45 @@ export default function LoginPage() {
     const [isLoading, setIsLoading] = useState(false);
     const [errorMessage, setErrorMessage] = useState('');
 
-    // Tự động nhận diện token SSO nếu được chuyển hướng từ HRM sang (?token=... hoặc ?accessToken=...)
+    // Tự động nhận diện token SSO từ URL (?token=...) hoặc Cookie phiên dùng chung từ Chấm công (dk_access_token)
     useEffect(() => {
         const urlParams = new URLSearchParams(window.location.search);
         const ssoToken = urlParams.get('token') || urlParams.get('accessToken') || urlParams.get('sso_token');
+        let active = true;
 
-        if (ssoToken) {
-            setIsLoading(true);
-            checkTokenService(ssoToken)
-                .then((data) => {
-                    if (data?.userInfo) {
-                        dispatch(setUserInfo(data.userInfo));
-                        Cookies.set('accessToken', ssoToken, cookieOptions);
-                        if (data.userInfo?.id) {
-                            Cookies.set('id', data.userInfo.id, cookieOptions);
-                        }
-                        const cleanUrl = window.location.pathname;
-                        window.history.replaceState({}, document.title, cleanUrl);
-                        window.location.href = '/';
+        setIsLoading(true);
+        checkTokenService(ssoToken || undefined)
+            .then((data) => {
+                if (!active) return;
+                const resolvedToken = data?.accessToken || data?.token || ssoToken;
+                if (data?.userInfo && resolvedToken) {
+                    dispatch(setUserInfo(data.userInfo));
+                    Cookies.set('accessToken', resolvedToken, cookieOptions);
+                    if (data?.refreshToken) {
+                        Cookies.set('refreshToken', data.refreshToken, cookieOptions);
                     }
-                })
-                .catch(() => {
-                    setErrorMessage('Token SSO từ HRM không hợp lệ hoặc đã hết hạn.');
+                    if (data.userInfo?.id) {
+                        Cookies.set('id', data.userInfo.id, cookieOptions);
+                    }
+                    if (ssoToken) {
+                        window.history.replaceState({}, document.title, window.location.pathname);
+                    }
+                    window.location.href = '/';
+                } else {
                     setIsLoading(false);
-                });
-        }
+                }
+            })
+            .catch(() => {
+                if (!active) return;
+                if (ssoToken) {
+                    setErrorMessage('Token SSO từ HRM không hợp lệ hoặc đã hết hạn.');
+                }
+                setIsLoading(false);
+            });
+
+        return () => {
+            active = false;
+        };
     }, [dispatch]);
 
     const onSubmit = async (e) => {

@@ -1076,7 +1076,7 @@ export const CareerLadderTab: React.FC<Props> = ({
                     value={profileForm.orgUnitId}
                     onValueChange={(v) => setProfileForm((f) => ({ ...f, orgUnitId: v }))}
                   >
-                    <SelectTrigger>
+                    <SelectTrigger className="w-full">
                       <SelectValue placeholder="Chọn bộ phận" />
                     </SelectTrigger>
                     <SelectContent>
@@ -1097,7 +1097,7 @@ export const CareerLadderTab: React.FC<Props> = ({
                     value={profileForm.salaryGradeId}
                     onValueChange={(v) => setProfileForm((f) => ({ ...f, salaryGradeId: v }))}
                   >
-                    <SelectTrigger>
+                    <SelectTrigger className="w-full">
                       <SelectValue placeholder="Chọn ngạch" />
                     </SelectTrigger>
                     <SelectContent>
@@ -1117,7 +1117,7 @@ export const CareerLadderTab: React.FC<Props> = ({
                     value={profileForm.jobLevelId}
                     onValueChange={(v) => setProfileForm((f) => ({ ...f, jobLevelId: v }))}
                   >
-                    <SelectTrigger>
+                    <SelectTrigger className="w-full">
                       <SelectValue placeholder="Chọn cấp bậc" />
                     </SelectTrigger>
                     <SelectContent>
@@ -1154,7 +1154,7 @@ export const CareerLadderTab: React.FC<Props> = ({
                   value={profileForm.nextProfileId}
                   onValueChange={(v) => setProfileForm((f) => ({ ...f, nextProfileId: v }))}
                 >
-                  <SelectTrigger>
+                  <SelectTrigger className="w-full">
                     <SelectValue placeholder="Không có" />
                   </SelectTrigger>
                   <SelectContent>

@@ -200,7 +200,6 @@ export default function ReportsCenterPage() {
     <div className="space-y-4">
       <PageHeader
         title="Trung tâm Báo cáo Tổng hợp"
-        subtitle="Xem tập trung toàn bộ báo cáo Nhân sự, Tổ chức, Tuyển dụng, Thử việc, Hợp đồng, Chấm công, Công ăn & Thuế TNCN tại một nơi duy nhất."
         actions={
           <div className="flex flex-wrap items-center gap-2">
             {companies.length > 0 && (

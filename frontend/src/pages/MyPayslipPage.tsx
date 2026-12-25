@@ -198,7 +198,6 @@ export default function MyPayslipPage() {
     <div className="flex min-w-0 flex-col gap-4">
       <PageHeader
         title="Phiếu lương của tôi"
-        subtitle="Tra cứu chi tiết thu nhập, tiền công thực tế, bảo hiểm và thuế TNCN theo tháng"
       />
 
       <div className="flex flex-wrap items-center justify-between gap-4 rounded-[10px] border border-border bg-card px-5 py-4 shadow-xs print:hidden">

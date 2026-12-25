@@ -28,7 +28,7 @@ function LunchStopForm() {
 
     return (
         <>
-            <div className="grid min-w-0 items-start gap-2 sm:grid-cols-[120px_minmax(0,1fr)]">
+            <div className="grid min-w-0 items-start gap-2 sm:grid-cols-[160px_minmax(0,1fr)]">
                 <Label className="text-sm sm:min-h-9" htmlFor={fieldId + '-from_date'}>Thời gian bắt đầu: (*)</Label>
                 <DateTimeInput
                     id={fieldId + '-from_date'}
@@ -40,7 +40,7 @@ function LunchStopForm() {
                     helperText={errors?.from_date || ''}
                 />
             </div>
-            <div className="grid min-w-0 items-start gap-2 sm:grid-cols-[120px_minmax(0,1fr)]">
+            <div className="grid min-w-0 items-start gap-2 sm:grid-cols-[160px_minmax(0,1fr)]">
                 <Label className="text-sm sm:min-h-9" htmlFor={fieldId + '-to_date'}>Thời gian kết thúc: (*)</Label>
                 <DateTimeInput
                     id={fieldId + '-to_date'}
@@ -52,7 +52,7 @@ function LunchStopForm() {
                     helperText={errors?.to_date || ''}
                 />
             </div>
-            <div className="grid min-w-0 items-start gap-2 sm:grid-cols-[120px_minmax(0,1fr)]">
+            <div className="grid min-w-0 items-start gap-2 sm:grid-cols-[160px_minmax(0,1fr)]">
                 <Label className="text-sm sm:min-h-9" htmlFor={fieldId + '-reason'}>Lý do: (*)</Label>
                 <div className="grid min-w-0 gap-1">
                     <Input

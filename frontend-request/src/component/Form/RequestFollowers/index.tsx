@@ -94,7 +94,7 @@ function RequestFollowers() {
     };
 
     return (
-        <div className="grid items-start gap-2 sm:grid-cols-[130px_minmax(0,1fr)]">
+        <div className="grid items-start gap-2 sm:grid-cols-[160px_minmax(0,1fr)]">
             <Label htmlFor={selectId} className="text-sm sm:min-h-9">
                 Người theo dõi:
             </Label>

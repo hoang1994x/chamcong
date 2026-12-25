@@ -402,7 +402,7 @@ export const ShiftRotationDialog: React.FC<Props> = ({
               <div>
                 <Label className="text-xs">Nhịp đổi ca</Label>
                 <Select value={rotationMode} onValueChange={(v) => setRotationMode(v as 'DAYS' | 'WEEKLY')}>
-                  <SelectTrigger className="h-8 text-xs">
+                  <SelectTrigger className="w-full h-8 text-xs">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>

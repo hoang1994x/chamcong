@@ -88,7 +88,6 @@ export default function PeriodLockPage({ embedded = false }: Props) {
       {!embedded && (
         <PageHeader
           title="Chốt công tháng"
-          subtitle="Khóa dữ liệu chấm công sau khi kiểm tra xong để chuyển bộ phận kế toán tính lương"
         />
       )}
 

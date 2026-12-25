@@ -213,7 +213,6 @@ export default function SalaryGradeP2Page({ embeddedTab }: SalaryGradeP2PageProp
         <>
           <PageHeader
             title="Đánh giá Năng lực BM01_P2"
-            subtitle="Chấm điểm, rà soát và phê duyệt tỷ lệ năng lực P2 (P1 × %P2 = Lương đóng BHXH). Mọi cấu hình Ngạch, Khung vị trí, Từ điển và Lương khoán nằm trong Cài đặt hệ thống."
             actions={
               <div className="flex flex-wrap items-center gap-2">
                 {activeTab === 'assessments' && !readOnly && (

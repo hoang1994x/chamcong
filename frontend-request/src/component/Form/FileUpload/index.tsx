@@ -83,7 +83,7 @@ function FileUpload({ fieldName, label, accept = '*/*', multiple = true, maxSize
     return (
         <div className="flex flex-col gap-3">
             {/* Upload Button */}
-            <div className="grid items-center gap-2 sm:grid-cols-[130px_minmax(0,1fr)]">
+            <div className="grid items-center gap-2 sm:grid-cols-[160px_minmax(0,1fr)]">
                 <Label htmlFor={inputId} className="text-sm">
                     {label}:
                 </Label>
@@ -110,7 +110,7 @@ function FileUpload({ fieldName, label, accept = '*/*', multiple = true, maxSize
 
             {/* Error Message */}
             {error && (
-                <div className="sm:pl-[138px]">
+                <div className="sm:pl-[168px]">
                     <Alert variant="destructive">
                         <AlertCircle className="size-4" aria-hidden="true" />
                         <AlertDescription>{error}</AlertDescription>
@@ -120,7 +120,7 @@ function FileUpload({ fieldName, label, accept = '*/*', multiple = true, maxSize
 
             {/* Files Preview */}
             {currentFiles.length > 0 && (
-                <div className="flex flex-col gap-2 sm:pl-[138px]">
+                <div className="flex flex-col gap-2 sm:pl-[168px]">
                     {currentFiles.map((fileItem: any) => (
                         <div
                             key={fileItem.id}

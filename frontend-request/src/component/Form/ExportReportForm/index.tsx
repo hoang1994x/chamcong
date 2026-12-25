@@ -65,7 +65,7 @@ function ExportReportForm({ onClose }: { onClose: () => void }) {
         >
             <h2 className="text-center text-xl font-bold text-primary">XUẤT BÁO CÁO</h2>
 
-            <div className="grid items-start gap-2 sm:grid-cols-[120px_minmax(0,1fr)]">
+            <div className="grid items-start gap-2 sm:grid-cols-[160px_minmax(0,1fr)]">
                 <Label htmlFor={`${baseId}-startDate`} className="text-sm sm:min-h-9">
                     Từ ngày: (*)
                 </Label>
@@ -88,7 +88,7 @@ function ExportReportForm({ onClose }: { onClose: () => void }) {
                 </div>
             </div>
 
-            <div className="grid items-start gap-2 sm:grid-cols-[120px_minmax(0,1fr)]">
+            <div className="grid items-start gap-2 sm:grid-cols-[160px_minmax(0,1fr)]">
                 <Label htmlFor={`${baseId}-endDate`} className="text-sm sm:min-h-9">
                     Đến ngày: (*)
                 </Label>
@@ -111,7 +111,7 @@ function ExportReportForm({ onClose }: { onClose: () => void }) {
                 </div>
             </div>
 
-            <div className="grid items-center gap-2 sm:grid-cols-[120px_minmax(0,1fr)]">
+            <div className="grid items-center gap-2 sm:grid-cols-[160px_minmax(0,1fr)]">
                 <Label htmlFor={`${baseId}-status`} className="text-sm">
                     Trạng thái:
                 </Label>

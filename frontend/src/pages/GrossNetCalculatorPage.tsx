@@ -135,7 +135,6 @@ export default function GrossNetCalculatorPage() {
     <div className="flex min-w-0 flex-col gap-4">
       <PageHeader
         title="Công cụ tính nhanh Lương Gross ⇄ Net (Quy định 2026)"
-        subtitle="Áp dụng mức giảm trừ gia cảnh mới (Bản thân: 15.5 triệu · Người phụ thuộc: 6.2 triệu) & Biểu thuế lũy tiến từng phần"
       />
 
       <div className="grid grid-cols-1 gap-6 md:grid-cols-[repeat(auto-fit,minmax(340px,1fr))]">

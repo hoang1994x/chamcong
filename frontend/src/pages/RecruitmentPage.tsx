@@ -490,7 +490,6 @@ export default function RecruitmentPage() {
     <div className="space-y-4">
       <PageHeader
         title="Tuyển dụng (ATS), Kho CV & Kết quả Thử việc"
-        subtitle="Đồng bộ trực tiếp Đề nghị tuyển dụng từ DK Request → Nộp & đánh giá CV → 1-Click Pass phỏng vấn thành Hồ sơ Nhân sự & Thử việc."
         actions={
           <div className="flex items-center gap-2">
             {canManage && (

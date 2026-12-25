@@ -69,6 +69,30 @@ async function refreshAccessToken(failedAccessToken?: string) {
     return refreshPromise;
 }
 
+async function restoreFromSharedCookie() {
+    const authBaseUrl =
+        process.env.REACT_APP_AUTH_URL ||
+        (process.env.REACT_APP_BACKEND_URL ? process.env.REACT_APP_BACKEND_URL + '/api/v1' : '/api/v1');
+
+    const response = await axios.get(`${authBaseUrl}/auth/checktoken`, {
+        withCredentials: true,
+        timeout: 10000,
+    });
+    const data = response.data;
+    const newAccessToken = data?.accessToken || data?.token;
+    if (!newAccessToken) {
+        throw new Error('Không tìm thấy phiên cookie dùng chung');
+    }
+    Cookies.set('accessToken', newAccessToken, cookieOptions);
+    if (data?.refreshToken) {
+        Cookies.set('refreshToken', data.refreshToken, cookieOptions);
+    }
+    if (data?.userInfo?.id) {
+        Cookies.set('id', data.userInfo.id, cookieOptions);
+    }
+    return newAccessToken;
+}
+
 function restoreAccessToken() {
     const accessToken = Cookies.get('accessToken');
 
@@ -76,7 +100,7 @@ function restoreAccessToken() {
         return Promise.resolve(accessToken);
     }
 
-    return refreshAccessToken();
+    return restoreFromSharedCookie().catch(() => refreshAccessToken());
 }
 
 function clearSessionAndRedirect() {

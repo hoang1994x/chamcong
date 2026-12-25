@@ -155,7 +155,7 @@ function BusinessAdvanceMoneyRequestForm() {
     // Thêm options cho lý do tạm ứng (đọc động từ Cài đặt form_schema)
     const reasonOptions = getFieldOptions('reason', ['Tạm ứng tiền mua vật tư', 'Tạm ứng lương']);
 
-    const rowClassName = 'grid min-w-0 items-start gap-2 sm:grid-cols-[150px_minmax(0,1fr)]';
+    const rowClassName = 'grid min-w-0 items-start gap-2 sm:grid-cols-[160px_minmax(0,1fr)]';
     const labelClassName = 'text-sm sm:min-h-9';
     const amountWords = amountInWords();
 

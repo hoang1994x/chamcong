@@ -32,9 +32,11 @@ export async function loginService(username, password) {
     return data;
 }
 
-export async function checkTokenService(token) {
+export async function checkTokenService(token?: string) {
     const response = await axios.get('/auth/checktoken', {
-        params: { token },
-    });
+        params: token ? { token } : undefined,
+        withCredentials: true,
+        _retry: true,
+    } as any);
     return response.data;
 }

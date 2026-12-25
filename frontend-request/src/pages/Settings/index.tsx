@@ -4,10 +4,8 @@ import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import {
     Shield,
-    Users,
     ListChecks,
     Plus,
-    ShieldCheck,
     UserCog,
     GitBranch,
     SlidersHorizontal,
@@ -17,7 +15,6 @@ import {
 } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import {
     Dialog,
@@ -312,99 +309,27 @@ function Settings() {
     const loading = loadingRbac || isLoadingTypes || isLoadingWorkflows;
 
     return (
-        <div className="mx-auto min-h-screen max-w-[1400px] bg-slate-50 p-3 sm:p-6">
-            {/* Banner Header */}
-            <div className="mb-6 flex flex-wrap items-center justify-between gap-4 rounded-xl bg-gradient-to-br from-[#1e3a8a] via-[#2563eb] to-[#3b82f6] p-6 text-white shadow-sm">
-                <div className="flex items-center gap-4">
-                    <div className="flex size-[54px] shrink-0 items-center justify-center rounded-full bg-white/20">
-                        <ShieldCheck className="size-8 text-white" aria-hidden="true" />
-                    </div>
-                    <div>
-                        <h1 className="text-2xl font-bold text-white">Cài Đặt Hệ Thống &amp; Quản Trị Động</h1>
-                        <p className="mt-1 text-sm text-white/90">
-                            Cấu hình loại đề nghị động, biểu mẫu form, luồng phê duyệt và phân quyền nhân sự
-                        </p>
-                    </div>
-                </div>
-
-                <div className="flex flex-wrap gap-3">
+        <div className="mx-auto min-h-screen max-w-[1400px] bg-slate-50 p-3 sm:p-5">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+                <h1 className="text-xl font-bold tracking-tight text-foreground sm:text-2xl">
+                    Cài đặt hệ thống
+                </h1>
+                <div className="flex flex-wrap items-center gap-2">
                     <Button
-                        onClick={() => {
-                            setSelectedRequestType(null);
-                            setRequestTypeModalOpen(true);
-                        }}
-                        className="bg-white font-semibold text-[#1e3a8a] hover:bg-slate-100"
-                    >
-                        <Plus className="size-4" aria-hidden="true" />
-                        Thêm Loại Đề Nghị Mới
-                    </Button>
-                    <Button
+                        size="sm"
                         variant="outline"
                         onClick={() => {
                             setSelectedRole(null);
                             setRoleModalOpen(true);
                         }}
-                        className="border-white/60 bg-white/15 font-semibold text-white hover:border-white hover:bg-white/25 hover:text-white"
                     >
                         <Plus className="size-4" aria-hidden="true" />
-                        Tạo Vai Trò Mới
+                        Tạo vai trò
                     </Button>
                 </div>
             </div>
 
-            {/* Thống kê nhanh */}
-            <div className="mb-6 grid grid-cols-2 gap-4 sm:grid-cols-4">
-                <Card className="gap-0 rounded-lg border-slate-200 py-0 shadow-none">
-                    <CardContent className="flex items-center gap-4 p-4">
-                        <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-sky-100 text-sky-600">
-                            <SlidersHorizontal className="size-5" aria-hidden="true" />
-                        </div>
-                        <div className="min-w-0">
-                            <div className="text-xl font-bold leading-tight text-slate-900">{requestTypes.length}</div>
-                            <div className="text-sm text-muted-foreground">Loại đề nghị động</div>
-                        </div>
-                    </CardContent>
-                </Card>
-
-                <Card className="gap-0 rounded-lg border-slate-200 py-0 shadow-none">
-                    <CardContent className="flex items-center gap-4 p-4">
-                        <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-purple-100 text-purple-700">
-                            <GitBranch className="size-5" aria-hidden="true" />
-                        </div>
-                        <div className="min-w-0">
-                            <div className="text-xl font-bold leading-tight text-slate-900">{workflows.length}</div>
-                            <div className="text-sm text-muted-foreground">Luồng duyệt cấu hình</div>
-                        </div>
-                    </CardContent>
-                </Card>
-
-                <Card className="gap-0 rounded-lg border-slate-200 py-0 shadow-none">
-                    <CardContent className="flex items-center gap-4 p-4">
-                        <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-blue-100 text-blue-700">
-                            <Shield className="size-5" aria-hidden="true" />
-                        </div>
-                        <div className="min-w-0">
-                            <div className="text-xl font-bold leading-tight text-slate-900">{roles.length}</div>
-                            <div className="text-sm text-muted-foreground">Vai trò hệ thống</div>
-                        </div>
-                    </CardContent>
-                </Card>
-
-                <Card className="gap-0 rounded-lg border-slate-200 py-0 shadow-none">
-                    <CardContent className="flex items-center gap-4 p-4">
-                        <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-amber-100 text-amber-700">
-                            <Users className="size-5" aria-hidden="true" />
-                        </div>
-                        <div className="min-w-0">
-                            <div className="text-xl font-bold leading-tight text-slate-900">{users.length}</div>
-                            <div className="text-sm text-muted-foreground">Nhân sự hệ thống</div>
-                        </div>
-                    </CardContent>
-                </Card>
-            </div>
-
-            {/* Khung nội dung chính với 8 Tabs Modular */}
-            <div className="overflow-hidden rounded-xl border border-slate-200 bg-card shadow-xs">
+            <div className="overflow-hidden rounded-xl border border-border bg-card shadow-xs">
                 {loading && (
                     <div className="h-1 w-full overflow-hidden bg-primary/20">
                         <div className="h-full w-1/2 animate-pulse bg-primary" />
@@ -416,63 +341,66 @@ function Settings() {
                     onValueChange={(val) => setCurrentTab(Number(val))}
                     className="gap-0"
                 >
-                    <div className="border-b border-border bg-white px-4 pt-2">
-                        <TabsList variant="line" className="h-auto w-full flex-wrap justify-start gap-1 bg-transparent p-0">
+                    <div className="overflow-x-auto border-b border-border bg-card px-3">
+                        <TabsList
+                            variant="line"
+                            className="inline-flex h-11 w-max min-w-full flex-nowrap items-center justify-start gap-1 bg-transparent p-0"
+                        >
                             <TabsTrigger
                                 value="0"
-                                className="flex-none gap-2 px-3 py-2.5 text-sm font-semibold after:bottom-0 data-[state=active]:text-primary data-[state=active]:after:bg-primary"
+                                className="h-11 flex-none gap-1.5 whitespace-nowrap px-3 text-sm font-semibold after:bottom-0 data-[state=active]:text-primary data-[state=active]:after:bg-primary"
                             >
                                 <SlidersHorizontal className="size-4" aria-hidden="true" />
-                                1. Loại Đề Nghị &amp; Biểu Mẫu
+                                Loại đề nghị
                             </TabsTrigger>
                             <TabsTrigger
                                 value="1"
-                                className="flex-none gap-2 px-3 py-2.5 text-sm font-semibold after:bottom-0 data-[state=active]:text-primary data-[state=active]:after:bg-primary"
+                                className="h-11 flex-none gap-1.5 whitespace-nowrap px-3 text-sm font-semibold after:bottom-0 data-[state=active]:text-primary data-[state=active]:after:bg-primary"
                             >
                                 <Building2 className="size-4" aria-hidden="true" />
-                                2. Phòng Ban &amp; Phân Bổ Nghiệp Vụ
+                                Phòng ban
                             </TabsTrigger>
                             <TabsTrigger
                                 value="2"
-                                className="flex-none gap-2 px-3 py-2.5 text-sm font-semibold after:bottom-0 data-[state=active]:text-primary data-[state=active]:after:bg-primary"
+                                className="h-11 flex-none gap-1.5 whitespace-nowrap px-3 text-sm font-semibold after:bottom-0 data-[state=active]:text-primary data-[state=active]:after:bg-primary"
                             >
                                 <GitBranch className="size-4" aria-hidden="true" />
-                                3. Cấu hình Luồng Duyệt (Workflows)
+                                Luồng duyệt
                             </TabsTrigger>
                             <TabsTrigger
                                 value="3"
-                                className="flex-none gap-2 px-3 py-2.5 text-sm font-semibold after:bottom-0 data-[state=active]:text-primary data-[state=active]:after:bg-primary"
+                                className="h-11 flex-none gap-1.5 whitespace-nowrap px-3 text-sm font-semibold after:bottom-0 data-[state=active]:text-primary data-[state=active]:after:bg-primary"
                             >
                                 <Package className="size-4" aria-hidden="true" />
-                                4. Danh Mục Văn Phòng Phẩm
+                                Văn phòng phẩm
                             </TabsTrigger>
                             <TabsTrigger
                                 value="4"
-                                className="flex-none gap-2 px-3 py-2.5 text-sm font-semibold after:bottom-0 data-[state=active]:text-primary data-[state=active]:after:bg-primary"
+                                className="h-11 flex-none gap-1.5 whitespace-nowrap px-3 text-sm font-semibold after:bottom-0 data-[state=active]:text-primary data-[state=active]:after:bg-primary"
                             >
                                 <Shield className="size-4" aria-hidden="true" />
-                                5. Vai trò &amp; Nhóm quyền
+                                Vai trò
                             </TabsTrigger>
                             <TabsTrigger
                                 value="5"
-                                className="flex-none gap-2 px-3 py-2.5 text-sm font-semibold after:bottom-0 data-[state=active]:text-primary data-[state=active]:after:bg-primary"
+                                className="h-11 flex-none gap-1.5 whitespace-nowrap px-3 text-sm font-semibold after:bottom-0 data-[state=active]:text-primary data-[state=active]:after:bg-primary"
                             >
                                 <UserCog className="size-4" aria-hidden="true" />
-                                6. Phân quyền Nhân sự
+                                Phân quyền
                             </TabsTrigger>
                             <TabsTrigger
                                 value="6"
-                                className="flex-none gap-2 px-3 py-2.5 text-sm font-semibold after:bottom-0 data-[state=active]:text-primary data-[state=active]:after:bg-primary"
+                                className="h-11 flex-none gap-1.5 whitespace-nowrap px-3 text-sm font-semibold after:bottom-0 data-[state=active]:text-primary data-[state=active]:after:bg-primary"
                             >
                                 <ListChecks className="size-4" aria-hidden="true" />
-                                7. Ma trận Quyền chức năng
+                                Ma trận quyền
                             </TabsTrigger>
                             <TabsTrigger
                                 value="7"
-                                className="flex-none gap-2 px-3 py-2.5 text-sm font-semibold after:bottom-0 data-[state=active]:text-primary data-[state=active]:after:bg-primary"
+                                className="h-11 flex-none gap-1.5 whitespace-nowrap px-3 text-sm font-semibold after:bottom-0 data-[state=active]:text-primary data-[state=active]:after:bg-primary"
                             >
                                 <History className="size-4" aria-hidden="true" />
-                                8. Nhật ký Kiểm toán
+                                Nhật ký
                             </TabsTrigger>
                         </TabsList>
                     </div>

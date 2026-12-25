@@ -114,7 +114,7 @@ export default function InvoiceRequestForm() {
         }, 0);
     };
 
-    const rowClassName = 'grid min-w-0 items-start gap-2 sm:grid-cols-[140px_minmax(0,1fr)]';
+    const rowClassName = 'grid min-w-0 items-start gap-2 sm:grid-cols-[160px_minmax(0,1fr)]';
     const labelClassName = 'text-sm sm:min-h-9';
 
     return (
@@ -246,7 +246,7 @@ export default function InvoiceRequestForm() {
 
             <InvoiceItemForm />
 
-            <div className="grid min-w-0 items-center gap-2 sm:grid-cols-[180px_minmax(0,1fr)]">
+            <div className="grid min-w-0 items-center gap-2 sm:grid-cols-[160px_minmax(0,1fr)]">
                 <span className="text-sm">Tổng giá trị hoá đơn:</span>
                 <span className="text-sm font-semibold text-primary">
                     {getTotalInvoiceAmount().toLocaleString('vi-VN')} đ

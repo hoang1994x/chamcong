@@ -1327,21 +1327,6 @@ function AdminDashboard() {
             />
           </CardContent>
         </Card>
-
-        <Card className="gap-4 py-5">
-          <CardHeader className="px-5">
-            <CardTitle className="text-base font-semibold">Việc cần làm</CardTitle>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-2.5 px-5">
-            <NoticeCard tone="info" title="Xác thực HRM (JWT Cookie)">
-              Hệ thống đang sử dụng đăng nhập chính thống và phân quyền theo vai trò tài khoản HRM.
-            </NoticeCard>
-            <NoticeCard tone="info" title="Phân quyền & Cấu hình">
-              Mọi thiết lập cấu hình và phân quyền hệ thống được quản lý tập trung tại mục Cài đặt
-              hệ thống.
-            </NoticeCard>
-          </CardContent>
-        </Card>
       </div>
     </div>
   );

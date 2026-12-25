@@ -15,7 +15,7 @@ function InnovationProposalForm({
     errors = {},
 }: InnovationProposalFormProps) {
     const fieldId = useId();
-    const rowClassName = 'grid min-w-0 items-start gap-2 sm:grid-cols-[150px_minmax(0,1fr)]';
+    const rowClassName = 'grid min-w-0 items-start gap-2 sm:grid-cols-[160px_minmax(0,1fr)]';
     const labelClassName = 'text-sm sm:min-h-9';
 
     return (

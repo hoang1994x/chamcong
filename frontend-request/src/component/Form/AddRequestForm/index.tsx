@@ -524,8 +524,8 @@ function AddRequestForm({ onClose }: { onClose: () => void }) {
                 </Button>
             </header>
 
-            <div className="grid min-h-0 flex-1 gap-4 overflow-y-auto p-4 sm:p-6">
-                <div className="grid items-start gap-2 sm:grid-cols-[130px_minmax(0,1fr)]">
+            <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overflow-x-hidden p-4 sm:p-6">
+                <div className="grid items-start gap-2 sm:grid-cols-[160px_minmax(0,1fr)]">
                     <Label htmlFor={fieldId + '-name'} className="text-sm sm:min-h-9">Tên đề xuất (*):</Label>
                     <div className="grid gap-1">
                         <Textarea
@@ -574,7 +574,7 @@ function AddRequestForm({ onClose }: { onClose: () => void }) {
                     </Alert>
                 ))}
                 {!isInnovationRequest && (
-                    <div className="grid items-start gap-2 sm:grid-cols-[130px_minmax(0,1fr)]">
+                    <div className="grid items-start gap-2 sm:grid-cols-[160px_minmax(0,1fr)]">
                         <Label htmlFor={fieldId + '-description'} className="text-sm sm:min-h-9">Mô tả (nếu có):</Label>
                         <div className="grid gap-1">
                             <Textarea

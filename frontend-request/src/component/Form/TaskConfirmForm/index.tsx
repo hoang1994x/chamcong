@@ -73,7 +73,7 @@ function TaskRequestForm() {
 
     return (
         <>
-            <div className="grid min-w-0 items-start gap-2 sm:grid-cols-[120px_minmax(0,1fr)]">
+            <div className="grid min-w-0 items-start gap-2 sm:grid-cols-[160px_minmax(0,1fr)]">
                 <Label className="text-sm sm:min-h-9" htmlFor={fieldId + '-start_time'}>Thời gian bắt đầu: (*)</Label>
                 <DateTimeInput
                     id={fieldId + '-start_time'}
@@ -85,7 +85,7 @@ function TaskRequestForm() {
                     helperText={errors?.start_time || ''}
                 />
             </div>
-            <div className="grid min-w-0 items-start gap-2 sm:grid-cols-[120px_minmax(0,1fr)]">
+            <div className="grid min-w-0 items-start gap-2 sm:grid-cols-[160px_minmax(0,1fr)]">
                 <Label className="text-sm sm:min-h-9" htmlFor={fieldId + '-end_time'}>Thời gian kết thúc: (*)</Label>
                 <DateTimeInput
                     id={fieldId + '-end_time'}
@@ -97,7 +97,7 @@ function TaskRequestForm() {
                     helperText={errors?.end_time || ''}
                 />
             </div>
-            <div className="grid min-w-0 items-start gap-2 sm:grid-cols-[120px_minmax(0,1fr)]">
+            <div className="grid min-w-0 items-start gap-2 sm:grid-cols-[160px_minmax(0,1fr)]">
                 <Label className="text-sm sm:min-h-9" htmlFor={fieldId + '-hoursText'}>Thời gian xác nhận: (*)</Label>
                 <NativeSelect
                     id={fieldId + '-hoursText'}
@@ -114,7 +114,7 @@ function TaskRequestForm() {
                     ))}
                 </NativeSelect>
             </div>
-            <div className="grid min-w-0 items-start gap-2 sm:grid-cols-[120px_minmax(0,1fr)]">
+            <div className="grid min-w-0 items-start gap-2 sm:grid-cols-[160px_minmax(0,1fr)]">
                 <Label className="text-sm sm:min-h-9" htmlFor={fieldId + '-reason'}>Lý do xác nhận:(*)</Label>
                 <NativeSelect
                     id={fieldId + '-reason'}

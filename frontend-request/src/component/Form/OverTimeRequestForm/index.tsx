@@ -83,7 +83,7 @@ function OvertimeRequestForm() {
 
     return (
         <>
-            <div className="grid min-w-0 items-start gap-2 sm:grid-cols-[120px_minmax(0,1fr)]">
+            <div className="grid min-w-0 items-start gap-2 sm:grid-cols-[160px_minmax(0,1fr)]">
                 <Label className="text-sm sm:min-h-9" htmlFor={fieldId + '-start_time'}>Thời gian bắt đầu: (*)</Label>
                 <DateTimeInput
                     id={fieldId + '-start_time'}
@@ -95,7 +95,7 @@ function OvertimeRequestForm() {
                     helperText={errors?.start_time || ''}
                 />
             </div>
-            <div className="grid min-w-0 items-start gap-2 sm:grid-cols-[120px_minmax(0,1fr)]">
+            <div className="grid min-w-0 items-start gap-2 sm:grid-cols-[160px_minmax(0,1fr)]">
                 <Label className="text-sm sm:min-h-9" htmlFor={fieldId + '-end_time'}>Thời gian kết thúc: (*)</Label>
                 <DateTimeInput
                     id={fieldId + '-end_time'}
@@ -107,7 +107,7 @@ function OvertimeRequestForm() {
                     helperText={errors?.end_time || ''}
                 />
             </div>
-            <div className="grid min-w-0 items-start gap-2 sm:grid-cols-[120px_minmax(0,1fr)]">
+            <div className="grid min-w-0 items-start gap-2 sm:grid-cols-[160px_minmax(0,1fr)]">
                 <Label className="text-sm sm:min-h-9" htmlFor={fieldId + '-hoursText'}>Thời gian làm thêm: (*)</Label>
                 <NativeSelect
                     id={fieldId + '-hoursText'}
@@ -128,7 +128,7 @@ function OvertimeRequestForm() {
                     ))}
                 </NativeSelect>
             </div>
-            <div className="grid min-w-0 items-start gap-2 sm:grid-cols-[120px_minmax(0,1fr)]">
+            <div className="grid min-w-0 items-start gap-2 sm:grid-cols-[160px_minmax(0,1fr)]">
                 <Label className="text-sm sm:min-h-9" htmlFor={fieldId + '-reason'}>Nội dung công việc: (*)</Label>
                 <div className="grid min-w-0 gap-1">
                     <Textarea
@@ -141,7 +141,7 @@ function OvertimeRequestForm() {
                     {errors?.reason && <p className="text-xs text-destructive">{errors.reason}</p>}
                 </div>
             </div>
-            <div className="grid min-w-0 items-start gap-2 sm:grid-cols-[120px_minmax(0,1fr)]">
+            <div className="grid min-w-0 items-start gap-2 sm:grid-cols-[160px_minmax(0,1fr)]">
                 <Label className="text-sm sm:min-h-9" htmlFor={fieldId + '-monthlyOverTime'}>Đã làm thêm/tháng:</Label>
                 <Input
                     id={fieldId + '-monthlyOverTime'}
@@ -150,7 +150,7 @@ function OvertimeRequestForm() {
                     disabled
                 />
             </div>
-            <div className="grid min-w-0 items-start gap-2 sm:grid-cols-[120px_minmax(0,1fr)]">
+            <div className="grid min-w-0 items-start gap-2 sm:grid-cols-[160px_minmax(0,1fr)]">
                 <Label className="text-sm sm:min-h-9" htmlFor={fieldId + '-totalOverTimeHours'}>Đã làm thêm/năm:</Label>
                 <Input
                     id={fieldId + '-totalOverTimeHours'}
